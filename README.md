@@ -2,7 +2,7 @@
 
 A browser-based pressurized water reactor simulator that one person can operate. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** M3 (secondary plant) is complete. The whole plant is now modelled: core, reactor coolant system, pressurizer, CVCS, simplified RHR, steam generators, steam header, turbine-generator, steam dumps, relief valves, and main and auxiliary feedwater. Automatic rod control and the full protection system come in M4.
+**Status:** M4 (control and protection) is complete. The full plant runs with automatic rod control, a reactor protection system, safety injection, feedwater isolation and an alarm annunciator. The operator controls were also slimmed down so the plant is manageable as a game: routine plumbing runs itself, and you make the decisions that matter.
 
 ## Development
 
@@ -27,10 +27,13 @@ npm run build      # production build in dist/
 | `src/sim/primary/` | RCS loops and pumps (`rcs.ts`), pressurizer (`pressurizer.ts`), CVCS (`cvcs.ts`) |
 | `src/sim/water/` | IAPWS-97 water/steam property tables and the two-phase solver (`scripts/gen_water_tables.py` regenerates them) |
 | `src/sim/secondary/` | Steam generator shell side (`steamGenerator.ts`), steam header and MSIVs (`steamHeader.ts`), turbine-generator and EHC (`turbine.ts`), plant wiring, inputs and tags (`secondary.ts`) |
-| `src/control/pzrControl.ts` | Pressurizer pressure and level controllers (MAN/AUTO) |
+| `src/control/pzrControl.ts` | Pressurizer pressure and level controllers |
 | `src/control/secondaryControl.ts` | Steam dumps (pressure and Tavg modes), ARVs, 3-element feedwater, AFW |
 | `src/sim/initialConditions.ts` | Starting-state definitions (cold shutdown through 100 % power) |
-| `src/sim/unit1.ts` | The Unit 1 `PlantModel`: wiring, interlocks, interim trips, tags and inputs |
+| `src/sim/unit1/` | The Unit 1 `PlantModel`: state, inputs, tags, initial conditions, step order, protection wiring, alarms |
+| `src/control/rodControl.ts` | Automatic rod control (Tavg/Tref, 8–72 steps/min, C-5 withdrawal block) |
+| `src/control/rps.ts` | Reactor trips, permissives, SI signal |
+| `src/control/annunciator.ts` | Alarm windows: alert, acknowledge, ringback |
 | `src/ui/debug/` | Developer panel: controls, tag table, trend and event log |
 
 The simulation runs in a Web Worker. The UI sends commands to the worker and receives about 20 frames per second of tag values.
@@ -46,7 +49,7 @@ The simulation runs in a Web Worker. The UI sends commands to the worker and rec
 | Coefficients | MTC −23 pcm/K at HZP and −30 pcm/K at HFP; Doppler about −2.5 pcm/K |
 | Xenon | −2700 pcm equilibrium at 100 %, peaks about 9 h after a trip |
 | Decay heat | 8-group fit to Way–Wigner (about 6 % right after a trip) |
-| Interim trips | Manual, high flux (109 %), high startup rate (5 DPM), pressurizer pressure high (16.55 MPa) and low (13.4 MPa), low flow (87 %); low pressure and low flow are blocked below 10 % power. The full RPS arrives in M4 |
+| Protection | See *Control and protection* below |
 
 ### Primary system at a glance
 
@@ -71,14 +74,39 @@ The simulation runs in a Web Worker. The UI sends commands to the worker and rec
 | Relief | ARV per SG (auto at 7.85 MPa); SG safety valves at 8.2 MPa |
 | Feedwater | 2 main feed pumps (one carries about 65 % power), 3-element level control per SG, feed heating with turbine load (227 °C at full power) |
 | Auxiliary feedwater | 80 kg/s from the condensate storage tank at 40 °C; auto-starts on SG low-low level or loss of both main feed pumps |
-| Interim trips added | SG low-low level (15 %); turbine trip above 50 % power. A reactor trip trips the turbine; SG high-high level (85 %) trips the turbine |
+| Turbine trips | Reactor trip, SG high-high level (85 %), overspeed, manual |
+
+### Operator controls (29)
+
+| Area | Controls |
+|---|---|
+| Reactor | Rod control Auto/Manual; manual bank (control or shutdown banks); Rods OUT and IN; **boron target** (the plant dilutes or borates toward it) |
+| Protection | Reactor trip and reset; manual SI, SI reset, low-pressure SI block (below 13.8 MPa); acknowledge alarms |
+| Primary | RCP 1 and 2; pressure control Auto/Manual, setpoint, manual heaters and spray; PORVs Closed/Auto/Open; RHR (cools to cold shutdown at about 25 K/h) |
+| Turbine | Latch (rolls to 1800 rpm), synchronise, trip, load setpoint, ramp rate |
+| Steam and feedwater | Steam dumps Off/Auto, steam pressure setpoint (off line), MSIVs, main feedwater pumps, AFW Off/Auto/Run |
+
+Always automatic: pressurizer level and letdown, SG feedwater valves, AFW valves, ARVs, and the steam dump mode (steam pressure off line, Tavg on line).
+
+### Control and protection
+
+| Item | Behaviour |
+|---|---|
+| Automatic rods | Hold Tavg on Tref (from turbine load): start at 0.85 K error, stop at 0.55 K, 8–72 steps/min; no automatic withdrawal below 15 % turbine load |
+| Permissives | P-6 (IR above 1e-10 A) blocks the source range trip. P-10 (10 %) enables the at-power trips; the 25 % IR and PR low-setpoint trips block when the generator is on line and stay blocked until power falls below 10 %. P-8 (35 %) enables the single-loop flow trip; P-9 (50 %) enables the turbine-trip reactor trip |
+| Reactor trips | Manual, SI, source range (1e5 cps), IR and PR low setpoint (25 %), PR high (109 %), overtemperature ΔT, overpower ΔT, pressurizer pressure high (16.55 MPa) and low (13.4 MPa), pressurizer level high (92 %), RCS flow low (87 %), SG level low-low (15 %), turbine trip. The first-out is recorded |
+| Safety injection | On pressurizer pressure below 12.7 MPa (blockable below 13.8 MPa) or manually. It trips the reactor, injects 2400 ppm borated water (high-head pumps, 17.5 MPa shutoff), isolates feedwater and starts AFW |
+| Feedwater isolation | On SI, SG high-high level, or a reactor trip with Tavg below 295 °C (cleared by trip reset) |
+| Rod stop | Withdrawal blocked above 103 % power |
+| Alarms | 35 windows (flashing, acknowledged, ringback); important ones also post to the event log |
 
 **Try it:**
-- **Approach to criticality:** start from **Hot standby**, set rod speed to 72, and hold **Rods OUT** at 20x. Criticality is expected with control bank D near 120 steps.
+- **Approach to criticality:** start from **Hot standby** and hold **Rods OUT** at 20x. Criticality is expected with control bank D near 120 steps.
+- **Load following:** at **100% power**, set the turbine **Load setpoint** to 600 MWe. Automatic rods follow, and Tavg tracks Tref.
 - **Reactor trip:** start from **100% power** and press **Reactor trip**. The turbine trips, the steam dumps open and SG levels shrink, then everything settles at no-load.
-- **Load change:** at **50% power** raise the turbine **Load setpoint**. Watch the SG level swell, then 3-element control restore it. With rods in manual, Tavg falls below Tref.
-- **Turbine trip and re-sync:** at **50% power** trip the turbine (the reactor stays up and the dumps carry the steam). Then latch, wait for 1800 rpm, synchronise and reload.
-- **Heatup:** start from **Cold shutdown**, switch off **RHR in service**, and run at 100x. The plant heats up at about 30 K/h on pump heat. Raise the pressure setpoint ahead of temperature to keep subcooling margin.
+- **Load change with manual rods:** at **50% power** set rod control to **Manual** and raise the **Load setpoint**. Watch the SG level swell, then recover; Tavg falls below Tref until you withdraw rods or dilute.
+- **Turbine trip and re-sync:** at **50% power** trip the turbine. The reactor stays up, the dumps carry the steam and auto rods cut power. Then latch, wait for 1800 rpm, synchronise and reload.
+- **Heatup:** start from **Cold shutdown**, switch off **RHR**, and run at 100x. The plant heats up at about 30 K/h on pump heat. Raise the pressure setpoint ahead of temperature to keep subcooling margin. Above 13.8 MPa the SI block clears by itself.
 
 ### Keyboard shortcuts
 

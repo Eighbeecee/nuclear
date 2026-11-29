@@ -206,7 +206,9 @@ With every subsystem in AUTO, one person can supervise the plant; switching subs
 
 ## 7. Milestones
 
-**Progress:** M0–M3 are complete.
+**Progress:** M0–M4 are complete.
+
+**Design direction (from M4 on):** the plant should be playable by one person. Physics stays detailed, but the operator surface stays small: routine plumbing is automatic, and controls exist only where the decision is interesting (rods, boron, load, pumps, turbine, safety systems). New features should follow this rule.
 
 | # | Milestone | Deliverable |
 |---|---|---|

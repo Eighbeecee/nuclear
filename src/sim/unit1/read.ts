@@ -1,0 +1,126 @@
+/** Writes plant indications (tags) from state. */
+import { unacknowledgedCount } from '../../control/annunciator';
+import { levelProgram } from '../../control/pzrControl';
+import { opdtSetpoint, otdtSetpoint, TRIPS } from '../../control/rps';
+import type { TagValues } from '../../engine/types';
+import { decayHeatPower, fissionPower, fuelCentreline, keff, thermalPower } from '../core/core';
+import { dopplerCoefficient, moderatorCoefficient } from '../core/feedback';
+import { intermediateRangeAmps, periodFromSur, powerRangePct, sourceRangeCps } from '../core/instruments';
+import { equilibriumXenon } from '../core/poisons';
+import { overlapCounter } from '../core/rods';
+import { BANKS, GAMMA_I, LAMBDA_I, LOOP_FLOW_RATED, N_LOOPS, RATED_THERMAL_MW } from '../params';
+import { makeupLabel } from '../primary/cvcs';
+import { CL, CORE, coreFlowFrac, coreModTemp, HL, loopTavg, LP } from '../primary/rcs';
+import { readSecondary, trefFor, turbineLoad } from '../secondary/secondary';
+import { tsat } from '../water/water';
+import { ALARMS, rodInsertionLimit } from './alarms';
+import { loopDtPct, plantPermissives } from './protection';
+import { rcsTotalMass, type Unit1State } from './state';
+
+const XE_EQ_100 = equilibriumXenon(1);
+const I_EQ_100 = GAMMA_I / LAMBDA_I;
+
+export function readPlant(s: Unit1State, out: TagValues): void {
+  const c = s.core;
+  const rcs = s.rcs;
+  const n = c.kinetics.n;
+  const pth = thermalPower(c);
+  out['NI.SR.CPS'] = sourceRangeCps(n);
+  out['NI.IR.AMPS'] = intermediateRangeAmps(n);
+  out['NI.PR.PCT'] = powerRangePct(n);
+  out['NI.SUR.DPM'] = c.nis.sur;
+  const period = periodFromSur(c.nis.sur);
+  out['NI.PERIOD.S'] = Math.abs(period) > 9999 ? Infinity : period;
+  out['CORE.POWER.THERMAL.PCT'] = pth * 100;
+  out['CORE.POWER.THERMAL.MW'] = pth * RATED_THERMAL_MW;
+  out['CORE.POWER.FISSION.PCT'] = fissionPower(c) * 100;
+  out['CORE.DECAY_HEAT.MW'] = decayHeatPower(c) * RATED_THERMAL_MW;
+  out['CORE.HEAT_TO_COOLANT.MW'] = s.coreHeat;
+  out['CORE.KEFF'] = keff(c.rho.total);
+  out['CORE.FUEL.TAVG'] = c.fuel.fuel;
+  out['CORE.FUEL.TCL'] = fuelCentreline(c);
+  out['CORE.CLAD.T'] = c.fuel.clad;
+  out['CORE.TIN'] = rcs.t[LP]!;
+  out['CORE.TOUT'] = rcs.t[CORE]!;
+  out['CORE.SUBCOOLING'] = tsat(s.pzr.p) - rcs.t[CORE]!;
+  const r = c.rho;
+  out['RX.RHO.TOTAL'] = r.total;
+  out['RX.RHO.RODS'] = r.rods;
+  out['RX.RHO.BORON'] = r.boron;
+  out['RX.RHO.DOPPLER'] = r.doppler;
+  out['RX.RHO.MOD'] = r.moderator;
+  out['RX.RHO.XENON'] = r.xenon;
+  out['RX.RHO.SAMARIUM'] = r.samarium;
+  out['RX.MTC'] = moderatorCoefficient(coreModTemp(rcs), s.boron);
+  out['RX.DTC'] = dopplerCoefficient(c.fuel.fuel);
+  out['RX.XENON.REL'] = (c.poisons.xenon / XE_EQ_100) * 100;
+  out['RX.IODINE.REL'] = (c.poisons.iodine / I_EQ_100) * 100;
+  BANKS.forEach((b, i) => (out[`ROD.${b.id}.POS`] = c.rods.pos[i]!));
+  out['ROD.OVERLAP.COUNTER'] = overlapCounter(c.rods);
+  out['ROD.INSERTION_LIMIT'] = rodInsertionLimit(powerRangePct(n));
+  out['ROD.MODE'] = s.rodCtl.auto ? 'Auto' : 'Manual';
+  out['ROD.SPEED'] = s.rodSpeed;
+  out['ROD.TAVG_ERROR'] = loopTavg(rcs) - trefFor(turbineLoad(s.sec));
+
+  const tavg = loopTavg(rcs);
+  out['RCS.TAVG'] = tavg;
+  out['RCS.TREF'] = trefFor(turbineLoad(s.sec));
+  out['RCS.FLOW.PCT'] = coreFlowFrac(rcs) * 100;
+  out['RCS.BORON.PPM'] = s.boron;
+  out['RCS.MASS'] = rcsTotalMass(s) / 1000;
+  for (let i = 0; i < N_LOOPS; i++) {
+    const n1 = i + 1;
+    const th = rcs.t[HL(i)]!;
+    const tc = rcs.t[CL(i)]!;
+    out[`RCS.L${n1}.THOT`] = th;
+    out[`RCS.L${n1}.TCOLD`] = tc;
+    out[`RCS.L${n1}.DT`] = th - tc;
+    out[`RCS.L${n1}.FLOW`] = (rcs.flow[i]! / LOOP_FLOW_RATED) * 100;
+    out[`RCP.${n1}.SPEED`] = rcs.pumpSpeed[i]! * 100;
+    out[`RCP.${n1}.RUNNING`] = rcs.pumpRunning[i]!;
+  }
+
+  const pzr = s.pzr;
+  out['PZR.PRESS'] = pzr.p;
+  out['PZR.LEVEL'] = pzr.level;
+  out['PZR.LEVEL.SP'] = levelProgram(tavg);
+  out['PZR.TEMP'] = pzr.t;
+  out['PZR.HEATERS.MW'] = pzr.heaterMW;
+  out['PZR.SPRAY.FLOW'] = pzr.spray;
+  out['PZR.SURGE.FLOW'] = pzr.surge;
+  out['PZR.PORV.OPEN'] = pzr.porvOpen;
+  out['PZR.SAFETY.OPEN'] = pzr.safetyOpen;
+  out['PZR.RELIEF.FLOW'] = pzr.relief;
+  out['PZR.PRT.MASS'] = pzr.prtMass;
+  out['PZR.CTL.OUTPUT'] = s.pressureCtl.output;
+
+  const cv = s.cvcs;
+  out['CVCS.CHG.FLOW'] = cv.charging;
+  out['CVCS.LD.FLOW'] = cv.letdown;
+  out['CVCS.MU.FLOW'] = cv.makeup;
+  out['CVCS.MU.MODE'] = makeupLabel(cv);
+
+  out['RHR.IN_SERVICE'] = s.rhr.inService;
+  out['RHR.HEAT'] = rcs.rhrHeat;
+  readSecondary(s.sec, pth * RATED_THERMAL_MW, out);
+  out['RPS.TRIPPED'] = c.tripped;
+  out['RPS.TRIP_CAUSE'] = s.rps.firstOut ? TRIPS[s.rps.firstOut] : '—';
+  out['RPS.ACTIVE'] = s.rps.active.length ? s.rps.active.map((t) => TRIPS[t]).join(', ') : '—';
+  const perm = plantPermissives(s);
+  out['RPS.P6'] = perm.p6;
+  out['RPS.P8'] = perm.p8;
+  out['RPS.P9'] = perm.p9;
+  out['RPS.P10'] = perm.p10;
+  out['RPS.P11'] = perm.p11;
+  out['RPS.LOW_SP_BLOCKED'] = s.rps.lowSetpointsBlocked;
+  out['RPS.DT.PCT'] = loopDtPct(s);
+  out['RPS.OTDT.SP'] = otdtSetpoint(tavg, s.pzr.p);
+  out['RPS.OPDT.SP'] = opdtSetpoint(tavg);
+  out['ESF.SI.ACTIVE'] = s.esf.siActive;
+  out['ESF.SI.FLOW'] = s.esf.siFlow;
+  out['ESF.SI.BLOCKED'] = s.esf.siBlocked;
+  out['ALARM.UNACKED'] = unacknowledgedCount(s.ann);
+  const present = ALARMS.filter((a) => (s.ann.windows[a.id] ?? 0) !== 0).map((a) => a.label);
+  out['ALARM.LIST'] = present.length ? present.join('; ') : '—';
+  for (const a of ALARMS) out[`ALM.${a.id}`] = s.ann.windows[a.id] ?? 0;
+}

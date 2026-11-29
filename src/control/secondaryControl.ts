@@ -139,13 +139,15 @@ export function afwStartLogic(
   mode: number,
   lowLowLevel: boolean,
   mfwRunning: boolean,
+  esfSignal?: string,
 ): string | undefined {
   let started: string | undefined;
   if (mode === AFW_OFF) s.running = false;
   else if (mode === AFW_RUN) s.running = true;
   else if (!s.running) {
     if (lowLowLevel) started = 'SG low-low level';
-    else if (s.mfwWasRunning && !mfwRunning) started = 'loss of main feedwater pumps';
+    else if (esfSignal) started = esfSignal;
+    else if (s.mfwWasRunning && !mfwRunning) started = 'loss of main feedwater';
     if (started) s.running = true;
   }
   s.mfwWasRunning = mfwRunning;

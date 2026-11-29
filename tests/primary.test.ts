@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { levelProgram, MODE_AUTO, stepLevelCtl } from '../src/control/pzrControl';
 import { BORIC_ACID_PPM, LOOP_FLOW_RATED, PZR_VOLUME, RCP_COASTDOWN_TAU } from '../src/sim/params';
-import { initCvcs, MAKEUP_AUTO, MAKEUP_DILUTE, stepCvcs, vctLevel } from '../src/sim/primary/cvcs';
+import { initCvcs, makeupLabel, stepCvcs } from '../src/sim/primary/cvcs';
 import { initPzr, pzrTrueEnergy, stepPzr } from '../src/sim/primary/pressurizer';
 import { coreFlowFrac, loopFlows, steadyRcs, stepPumps, stepRcs } from '../src/sim/primary/rcs';
 import { hL, satP } from '../src/sim/water/water';
@@ -87,46 +87,37 @@ describe('pressurizer', () => {
   });
 });
 
-describe('CVCS', () => {
-  const inputs = {
-    chargingDemand: 4.5,
-    letdownSelect: 1,
-    makeupMode: MAKEUP_AUTO,
-    makeupRate: 4,
-    batchSize: 1000,
-    start: false,
-    stop: false,
-    rcsBoron: 1000,
-    pzrLevel: 50,
-  };
+describe('CVCS boron control', () => {
   const noop = () => {};
+  const base = { chargingDemand: 4.5, boronTarget: 1000, rcsBoron: 1000, rcsMass: 150_000, pzrLevel: 50 };
 
-  it('a dilution batch delivers exactly the batch mass of pure water', () => {
-    const s = initCvcs(1000);
-    const m0 = s.vctMass;
-    stepCvcs(s, { ...inputs, makeupMode: MAKEUP_DILUTE, start: true }, 0.05, noop);
-    for (let i = 0; i < 20 * 400; i++) stepCvcs(s, { ...inputs, makeupMode: MAKEUP_DILUTE }, 0.05, noop);
-    expect(s.batchRemaining).toBe(0);
-    expect(s.vctMass - m0).toBeCloseTo(1000, 3); // charging = letdown
-    expect(s.vctBoron).toBeLessThan(1000);
+  it('holds when on target and feeds-and-bleeds toward a new target without overshoot', () => {
+    const s = initCvcs();
+    expect(stepCvcs(s, base, 0.05, noop)).toBe(0);
+    expect(makeupLabel(s)).toBe('Holding');
+    let b = 1000;
+    for (let i = 0; i < 20 * 3600; i++) b += stepCvcs(s, { ...base, rcsBoron: b, boronTarget: 950 }, 0.05, noop);
+    expect(b).toBeGreaterThanOrEqual(950);
+    expect(b).toBeLessThan(950.1);
+    expect(makeupLabel(s)).toBe('Holding');
   });
 
-  it('auto makeup restores a low VCT at RCS boron; high level diverts letdown', () => {
-    const s = initCvcs(1000);
-    s.vctMass = 0.15 * 12000;
-    for (let i = 0; i < 20 * 900; i++) stepCvcs(s, inputs, 0.05, noop); // 4 kg/s × 900 s = 30 % of level
-    expect(vctLevel(s)).toBeGreaterThan(39);
-    expect(s.vctBoron).toBeCloseTo(1000, 6);
-    s.vctMass = 0.75 * 12000;
-    stepCvcs(s, inputs, 0.05, noop);
-    expect(s.diverting).toBe(true);
-    expect(s.divert).toBeGreaterThan(0);
+  it('dilutes at about 2–3 ppm/min and borates several times faster', () => {
+    const s = initCvcs();
+    const dil = -stepCvcs(s, { ...base, boronTarget: 0 }, 60, noop);
+    const bor = stepCvcs(s, { ...base, boronTarget: 2500 }, 60, noop);
+    expect(dil).toBeGreaterThan(2);
+    expect(dil).toBeLessThan(4);
+    expect(bor).toBeGreaterThan(4 * dil);
+    expect(BORIC_ACID_PPM).toBe(7000);
   });
 
-  it('boration uses boric acid at the stated concentration', () => {
-    const s = initCvcs(0);
-    stepCvcs(s, { ...inputs, rcsBoron: 0, makeupMode: 2, start: true }, 0.05, noop);
-    expect(s.makeupBoron).toBe(BORIC_ACID_PPM);
+  it('isolates letdown on low pressurizer level', () => {
+    const s = initCvcs();
+    stepCvcs(s, { ...base, pzrLevel: 10 }, 0.05, noop);
+    expect(s.letdown).toBe(0);
+    stepCvcs(s, { ...base, pzrLevel: 30 }, 0.05, noop);
+    expect(s.letdown).toBeGreaterThan(0);
   });
 
   it('level controller settles charging at letdown with zero error', () => {

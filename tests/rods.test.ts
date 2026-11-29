@@ -62,11 +62,12 @@ describe('rod motion', () => {
     expect(rods.pos[0]).toBe(ROD_STEPS); // shutdown banks untouched
   });
 
-  it('moves only the selected bank in individual mode', () => {
+  it('moves both shutdown banks together, and nothing else', () => {
     const rods = makeRods(false, 0);
     for (let i = 0; i < 20 * 60; i++) stepRods(rods, { select: 1, direction: 1, speed: 60 }, false, dt);
     expect(rods.pos[0]).toBeCloseTo(60, 6);
-    expect(rods.pos.slice(1).every((p) => p === 0)).toBe(true);
+    expect(rods.pos[1]).toBeCloseTo(60, 6);
+    expect(rods.pos.slice(2).every((p) => p === 0)).toBe(true);
   });
 
   it('drops every rod to the bottom within the drop time on a trip', () => {

@@ -83,6 +83,9 @@ export interface RcsInputs {
   sgTsat: readonly number[];
   /** Fraction of the tube bundle covered by water per SG (scales UA). */
   sgUaFactor: readonly number[];
+  /** Injection into the lower plenum (safety injection), kg/s and kJ/kg. Its mass goes to the pressurizer balance. */
+  injectionFlow?: number;
+  injectionEnthalpy?: number;
 }
 
 export const pumpHeat = (speed: number) => RCP_HEAT_MW * speed ** 3;
@@ -146,7 +149,9 @@ export function stepRcs(s: RcsState, inp: RcsInputs, dt: number): number {
   // Lower plenum: mixing of the cold legs; RHR heat exchanger takes suction here.
   s.rhrHeat = inp.rhrFlow > 0 ? inp.rhrFlow * RHR_UA * (t[LP]! - RHR_SINK_TEMP) : 0;
   const hMix = wCore > 0 ? (s.flow[0]! * hL(t[CL(0)]!) + s.flow[1]! * hL(t[CL(1)]!)) / wCore : hL(t[LP]!);
-  updateNode(t, LP, hMix, wCore, -s.rhrHeat, dt);
+  // Injected water displaces its own volume (to the pressurizer); here it only cools the plenum.
+  const qInj = inp.injectionFlow ? (inp.injectionFlow * ((inp.injectionEnthalpy ?? 0) - hL(t[LP]!))) / 1000 : 0;
+  updateNode(t, LP, hMix, wCore, qInj - s.rhrHeat, dt);
   updateNode(t, CORE, hL(t[LP]!), wCore, inp.coreHeat, dt);
   updateNode(t, UP, hL(t[CORE]!), wCore, 0, dt);
 
