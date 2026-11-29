@@ -137,6 +137,7 @@ export function readPlant(s: Unit1State, out: TagValues): void {
   out['SCN.STATE'] = scenarioSummary(s);
   out['GRID.STATE'] = gridSummary(s);
   out['TUT.STATE'] = tutorialSummary(s);
+  out['ADVISOR.HINTS'] = JSON.stringify(s.advisor.active);
   const ecp = estimatedCriticalCounter(s);
   out['RX.ECP.COUNTER'] = ecp;
   out['RX.ECP.BANK_D'] = bankDForCounter(ecp);

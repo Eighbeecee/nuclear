@@ -195,7 +195,13 @@ export class SimEngine<S> {
     if (snapshot.modelId !== this.model.id) {
       throw new Error(`Save is for model "${snapshot.modelId}", not "${this.model.id}"`);
     }
-    this.state = structuredClone(snapshot.state) as S;
+    // Saves from older builds may lack state sections added since: fill them from a fresh start.
+    const state = structuredClone(snapshot.state) as S;
+    if (state && typeof state === 'object') {
+      const fresh = this.model.init(snapshot.initialCondition) as Record<string, unknown>;
+      for (const k of Object.keys(fresh)) if (!(k in state)) (state as Record<string, unknown>)[k] = fresh[k];
+    }
+    this.state = state;
     this.initialCondition = snapshot.initialCondition;
     this.inputs = { ...this.defaultInputs(snapshot.initialCondition), ...snapshot.inputs };
     this.stepCount = snapshot.stepCount;

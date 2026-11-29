@@ -2,7 +2,7 @@
 
 A browser-based pressurized water reactor simulator that one person can operate. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** M9 (retro control-panel theme) is complete. Every screen can be shown as a modern HMI or as a 1970s analog control board, per window. Four in-game tutorials and a written [operator guide](docs/operator-guide.md) teach the operating procedures. Next up: balance and polish (M10).
+**Status:** all planned milestones (M0–M10) are complete. The last one added an advisor that gives contextual hints when the plant needs attention, keyboard control of rods, boron, load and trip, an optional alarm horn, and performance work. Every screen can be shown as a modern HMI or as a 1970s analog control board, per window. Four in-game tutorials and a written [operator guide](docs/operator-guide.md) teach the operating procedures.
 
 ## Development
 
@@ -38,6 +38,7 @@ npm run build      # production build in dist/
 | `src/control/annunciator.ts` | Alarm windows: alert, acknowledge, ringback |
 | `src/ui/layout/` | Theme-agnostic screen descriptions (panels of widgets bound to tags and inputs) |
 | `src/ui/modern/` | Modern HMI: app shell, widgets, mimic, trends, annunciator, styles |
+| `src/sim/unit1/advisor.ts` | Advisor rules: contextual hints with persistence delays |
 | `src/ui/retro/` | Retro analog theme: needle dials, edgewise meters, lamps, bat-handle toggles, rotary switches, pushbuttons, setpoint stations, and the control-board stylesheet |
 | `src/ui/debug/` | Developer panel: every tag and input, quick trend and event log |
 
@@ -129,7 +130,11 @@ Always automatic: pressurizer level and letdown, SG feedwater valves, AFW valves
 
 **Multiple monitors:** **⧉ New window** in the header opens another window on the same running plant. Drag it to a second monitor and pick any screen; every window controls the same simulation, and closing one leaves the others running. This uses a SharedWorker. In browsers without it, such as Chrome on Android, the button is hidden. A separate browser tab is still an independent plant.
 
-The alarm panel (41 annunciator windows) and the event log are always on the right. The header shows the clock, speed, key readings and trip status; the **Plant** menu holds restart, quick save/load and file export/import.
+The alarm panel (41 annunciator windows) and the event log are always on the right. The header shows the clock, speed, key readings and trip status; the **Plant** menu holds restart, quick save/load, file export/import and the options below.
+
+**Advisor:** outside the tutorials, the advisor panel above the alarms suggests what to do when the plant needs attention: a fast startup rate, Tavg drifting with rods in manual, rods approaching the insertion limit as xenon builds, low steam generator level, a small ΔT trip margin, drifting off the grid dispatch, or how to recover after a trip. A hint appears only after its condition has lasted a while (a few seconds for urgent ones, a minute or two for advice), links to the screen with the controls, and disappears when the condition clears. Dismiss a hint with ×, or turn the advisor off in the Plant menu (`H`).
+
+**Alarm horn:** an optional chime sounds while alarms are unacknowledged. It is off by default and set per window (the 🔕/🔔 button by **Acknowledge**, or `M`), so a second monitor does not double it.
 
 **Themes:** the header button (**▣ Modern** / **◉ Retro**) switches the window between the modern HMI and a retro analog control board. The retro board draws readings as needle dials and edgewise meters with coloured warning and alarm arcs, switches as bat-handle toggles, selectors as rotary switches (click a position, or the knob to step), commands as pushbuttons (red mushroom heads for trips and safety injection) and setpoints as stations with −/+ buttons (Shift for ×10) and a typed value. Annunciators become backlit tiles and trends become paper strip charts. The choice is per window, so one monitor can show the board and another the HMI; new windows start with the last theme chosen.
 
@@ -192,7 +197,15 @@ Follow the target with the turbine load setpoint, or switch on **Follow grid dis
 | Space | Pause / resume |
 | `[` / `]` | Slower / faster |
 | `1`–`8`, `0` | Switch screen |
+| `T` | Switch this window between modern and retro |
+| `W` / `S` (hold) | Withdraw / insert rods (manual rod control) |
+| `D` / `B` | Dilute / borate: boron target −5 / +5 ppm (with Shift: 1 ppm) |
+| `Shift`+`X` | Manual reactor trip |
+| `-` / `+` | Load setpoint −10 / +10 MWe (with Shift: 50 MWe) |
 | `A` | Acknowledge alarms |
+| `M` | Alarm horn on / off (this window) |
+| `H` | Advisor hints on / off |
+| `?` | Show all shortcuts |
 
 ## Deployment
 

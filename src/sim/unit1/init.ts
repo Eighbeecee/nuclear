@@ -18,6 +18,7 @@ import { CL, coreFlowFrac, coreModTemp, loopTavg, LP, steadyRcs } from '../prima
 import { initSecondary, trefFor, turbineLoad } from '../secondary/secondary';
 import { hL, satP } from '../water/water';
 import { newInvM } from './aids';
+import { newAdvisor } from './advisor';
 import { activeAlarms, ALARMS } from './alarms';
 import type { Unit1State } from './state';
 
@@ -105,6 +106,7 @@ function buildInit(ic: InitialCondition): PlantInit {
     pressureAuto: true,
     tutorial: null,
     invm: newInvM(),
+    advisor: newAdvisor(),
   };
   // Alarms that are already in at the start are shown as acknowledged.
   state.ann = initAnnunciator(ALARMS, activeAlarms(state));

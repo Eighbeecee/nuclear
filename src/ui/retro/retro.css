@@ -224,3 +224,7 @@
 .theme-retro .tutorial-panel { background: #c2d1c6; }
 .theme-retro .chip.trip { color: var(--led); }
 .theme-retro .chip.trip.on { color: #fff; }
+.theme-retro .advisor { background: #2b3430; color: #e9e6da; --muted: #b5bdb6; --text: #e9e6da; --panel-2: #3a4540; --border: #4a5751; }
+.theme-retro .adv-hint { border-left-color: var(--led); }
+.theme-retro .adv-hint.warn { border-left-color: var(--led-amber); }
+.theme-retro .kb-dialog { background: var(--panel-2); }

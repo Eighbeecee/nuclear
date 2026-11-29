@@ -11,6 +11,7 @@ import type { SecondaryState } from '../secondary/secondary';
 import type { InvMState } from './aids';
 import type { GridRun } from './grid';
 import type { TutorialRun } from './tutorialRunner';
+import type { AdvisorState } from './advisor';
 
 export interface RpsState {
   /** First trip signal that tripped the reactor (empty when not tripped). */
@@ -109,6 +110,8 @@ export interface Unit1State {
   tutorial: TutorialRun | null;
   /** Inverse count rate (1/M) data for the approach to criticality. */
   invm: InvMState;
+  /** Contextual hints (advisor.ts). */
+  advisor: AdvisorState;
 }
 
 export const rcsTotalMass = (s: Unit1State) => s.rcs.liquidMass + s.pzr.m;

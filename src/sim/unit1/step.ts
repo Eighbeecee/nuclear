@@ -49,6 +49,7 @@ import { autoDispatchSetpoint, stepGrid } from './grid';
 import { stepScenario } from './scenarioRunner';
 import { stepInvM } from './aids';
 import { stepTutorial } from './tutorialRunner';
+import { stepAdvisor } from './advisor';
 import { tripTurbine } from '../secondary/turbine';
 import { stepEsf, stepRps } from './protection';
 import { rcsTotalMass, type Unit1State } from './state';
@@ -266,4 +267,5 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
   stepGrid(s, inputs, dt, ctx);
   stepInvM(s, dt);
   stepTutorial(s, dt, ctx);
+  stepAdvisor(s, dt);
 }

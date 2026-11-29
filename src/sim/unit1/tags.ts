@@ -113,6 +113,7 @@ export const TAGS: TagDef[] = [
   { id: 'SCN.STATE', label: 'Scenario progress (JSON)', group: 'Scenario' },
   { id: 'GRID.STATE', label: 'Grid session (JSON)', group: 'Grid' },
   { id: 'TUT.STATE', label: 'Tutorial progress (JSON)', group: 'Tutorial' },
+  { id: 'ADVISOR.HINTS', label: 'Advisor hints (JSON)', group: 'Tutorial' },
   { id: 'RX.ECP.COUNTER', label: 'Estimated critical position (overlap counter)', group: 'Reactivity', precision: 0, min: 0, max: 612 },
   { id: 'RX.ECP.BANK_D', label: 'Estimated critical position (bank D)', group: 'Reactivity', unit: 'steps', precision: 0, min: 0, max: 228 },
   { id: 'RX.CRIT_BORON', label: 'Critical boron at current rods', group: 'Reactivity', unit: 'ppm', precision: 0, min: 0, max: 2500 },

@@ -166,7 +166,7 @@ The operator surface was simplified in M4 so one person can run the plant as a g
 
 ### 3.3 Alarms
 - **Annunciator:** 41 windows in four groups (Reactor, Primary, Secondary, Safety systems). Each window flashes until acknowledged, shows steady while the condition persists, and rings back if it clears unacknowledged. Important alarms also post to the event log.
-- **Audio:** an optional horn is still planned (M10).
+- **Audio:** an optional alarm horn (Web Audio chime while alarms are unacknowledged), off by default and set per window.
 
 ## 4. Game layer
 
@@ -252,6 +252,10 @@ Step-by-step lessons played inside the simulator, plus a written operator guide 
 
 **Written operator guide:** `docs/operator-guide.md` covers the same procedures for reading outside the game. It includes the key numbers (setpoints, trip limits, ECP and rates), and the in-game panel can link to it.
 
+### 4.2 Advisor (built in M10)
+
+Outside the tutorials, an advisor gives contextual hints. Each rule (`src/sim/unit1/advisor.ts`) checks plant tags once a simulated second, and its hint appears only after the condition has held for a set time: a few seconds for urgent ones (startup rate, power above 20 % off line), a minute or more for advice (Tavg drifting in manual rods, pressurizer level off programme, grid deviation). Each hint names the screen with the controls and clears when the condition does. Rules cover startup rate, subcooling, the low-setpoint trip, Tavg in manual rods, the rod insertion limit and xenon, rods fully out, pressurizer level and pressure, SG level, ΔT margin, the CST, grid deviation, SI that can be reset, and recovering after a trip. The advisor is silent during tutorials and can be turned off.
+
 ## 5. User interface
 
 - **Screens (built in M5 and M6):**
@@ -282,8 +286,13 @@ Step-by-step lessons played inside the simulator, plus a written operator guide 
   | `[` / `]` | Slower / faster |
   | `1`–`8`, `0` | Switch screen |
   | `A` | Acknowledge alarms |
-
-  More shortcuts (rods, trip) are planned for M10.
+  | `T` | Switch theme (this window) |
+  | `W` / `S` (hold) | Withdraw / insert rods |
+  | `D` / `B` | Boron target −5 / +5 ppm (Shift: 1 ppm) |
+  | `Shift`+`X` | Manual reactor trip |
+  | `-` / `+` | Load setpoint −10 / +10 MWe (Shift: 50) |
+  | `M` / `H` | Alarm horn / advisor hints on or off |
+  | `?` | Shortcut list |
 
 ## 6. Testing strategy (Vitest)
 
@@ -305,7 +314,7 @@ About 150 tests run in CI on every push (per-test timeout 60 s, since plant test
 
 ## 7. Milestones
 
-**Progress:** M0–M9 are complete.
+**Progress:** M0–M10 are complete.
 
 **Design direction (from M4 on):** the plant should be playable by one person. Physics stays detailed, but the operator surface stays small: routine plumbing is automatic, and controls exist only where the decision is interesting (rods, boron, load, pumps, turbine, safety systems). New features should follow this rule.
 
@@ -321,7 +330,7 @@ About 150 tests run in CI on every push (per-test timeout 60 s, since plant test
 | M7 | Grid and scoring | Demand/price curves, scoring, difficulty |
 | M8 | Tutorials | Guided tutorials 1–4 (section 4.1): step engine, tutorial panel, "show me" highlighting, 1/M plot, ECP readout, written operator guide |
 | M9 | Retro theme | Analog renderer for the same layout (needle dials, edgewise meters, strip-chart trends, lit annunciator tiles, toggles, rotary switches, pushbuttons), switchable per window from the header |
-| M10 | Balance and polish | Tuning, contextual hints outside the tutorials, keyboard shortcuts, performance |
+| M10 | Balance and polish | Advisor (contextual hints outside the tutorials), keyboard shortcuts with a help overlay, optional alarm horn, performance (hidden windows skip drawing; the engine runs about 1,000× real time), save compatibility across versions |
 
 Each milestone ends with something runnable, so you can steer as we go. M1–M4 can each have a minimal debug UI before the real UI arrives in M5.
 
