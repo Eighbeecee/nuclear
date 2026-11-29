@@ -11,7 +11,8 @@ import { SCREENS } from '../layout/screens';
 import type { Screen } from '../layout/types';
 import { createAdvisorPanel } from './advisor';
 import { createAnnunciator } from './annunciator';
-import { Horn } from './horn';
+import { CueLogic, type SoundInputs } from '../sounds/cues';
+import { SoundPlayer } from '../sounds/player';
 import { createShortcutHelp } from './shortcuts';
 import { gridState, money } from './gridWidgets';
 import { scenarioState } from './scenarioWidgets';
@@ -178,13 +179,23 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     mountApp(root, client, meta, opts);
   };
 
-  // Options: advisor hints (all windows) and the alarm horn (this window).
+  // Options: advisor hints (all windows) and alarm sounds (this window).
   let advisorOn = prefs.advisor ?? true;
-  const horn = new Horn();
+  const sound = new SoundPlayer({ secondaryWindow: new URLSearchParams(location.search).has('session') });
+  const cues = new CueLogic();
+  const alarmTags = meta.tags.filter((t) => t.id.startsWith('ALM.')).map((t) => t.id);
   const advisorBox = h('input', { type: 'checkbox', checked: advisorOn });
-  const hornBox = h('input', { type: 'checkbox', checked: horn.enabled });
+  const hornBox = h('input', { type: 'checkbox', checked: sound.enabled });
+  const volume = h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(sound.volume), className: 'hdr-volume', ariaLabel: 'Alarm volume' });
+  volume.oninput = () => sound.setVolume(Number(volume.value));
+  volume.onchange = () => sound.preview('alert');
   const advisorToggle = h('label', { className: 'hdr-check', title: 'Contextual hints when the plant needs attention (H)' }, advisorBox, 'Advisor hints');
-  const hornToggle = h('label', { className: 'hdr-check', title: 'Sound a chime while alarms are unacknowledged, in this window (M)' }, hornBox, 'Alarm horn (this window)');
+  const hornToggle = h(
+    'div',
+    { className: 'hdr-sound' },
+    h('label', { className: 'hdr-check', title: 'Alarm chime, trip klaxon, safety injection and warning sounds, in this window (M)' }, hornBox, 'Alarm sounds (this window)'),
+    h('label', { className: 'hdr-volume-row' }, 'Volume', volume),
+  );
   const setAdvisor = (on: boolean) => {
     advisorOn = on;
     advisorBox.checked = on;
@@ -192,15 +203,32 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     advisor.update();
   };
   const setHorn = (on: boolean) => {
-    horn.set(on);
+    sound.setEnabled(on);
     hornBox.checked = on;
     hornBtn.textContent = on ? '🔔' : '🔕';
-    hornBtn.title = on ? 'Alarm horn on (M)' : 'Alarm horn off (M)';
+    hornBtn.title = on ? 'Alarm sounds on in this window (M)' : 'Alarm sounds off in this window (M)';
+  };
+  /** Feed the cue logic from a frame's tags; plays only once audio is unlocked by a gesture. */
+  const updateSound = (tags: Frame['tags']) => {
+    const inp: SoundInputs = { alerts: 0, ringbacks: 0, tripped: Boolean(tags['RPS.TRIPPED']), si: Boolean(tags['ESF.SI.ACTIVE']), warnings: [] };
+    for (const id of alarmTags) {
+      const st = Number(tags[id]);
+      if (st === 1) inp.alerts++;
+      else if (st === 3) inp.ringbacks++;
+    }
+    try {
+      const hints = JSON.parse(String(tags['ADVISOR.HINTS'] || '[]')) as { id: string; severity: string }[];
+      if (advisorOn) inp.warnings = hints.filter((x) => x.severity === 'warn').map((x) => x.id);
+    } catch {
+      /* no hints */
+    }
+    const due = cues.update(inp, performance.now() / 1000);
+    if (sound.enabled) sound.play(due);
   };
   advisorBox.onchange = () => setAdvisor(advisorBox.checked);
   hornBox.onchange = () => setHorn(hornBox.checked);
   const hornBtn = h('button', { type: 'button', className: 'hdr-btn horn-btn' });
-  hornBtn.onclick = () => setHorn(!horn.enabled);
+  hornBtn.onclick = () => setHorn(!sound.enabled);
   const help = createShortcutHelp();
 
   const menu = h(
@@ -318,7 +346,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const tutorial = createTutorialPanel(ctx, { highlight });
   const ann = createAnnunciator(ctx);
   ann.el.querySelector('.ann-head')?.insertBefore(hornBtn, ann.el.querySelector('.ann-head .w-btn'));
-  setHorn(horn.enabled);
+  setHorn(sound.enabled);
   const advisor = createAdvisorPanel(ctx, { enabled: () => advisorOn, active: () => active });
   const events = h('ol', { className: 'log-list' });
   const sidebar = h('div', { className: 'sidebar' }, tutorial.el, advisor.el, ann.el, h('section', { className: 'log' }, h('h2', {}, 'Event log'), events));
@@ -367,7 +395,6 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     if (m) for (const w of m.widgets) w.update();
     ann.update();
     advisor.update();
-    horn.update(ctx.num('ALARM.UNACKED'));
     tutorial.update();
   }
 
@@ -450,9 +477,9 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
         log(e.text, kind, f.simTime);
       }
     }
-    // A minimised or background window skips drawing (the horn still follows the alarms).
-    if (document.hidden) horn.update(Number(f.tags['ALARM.UNACKED']) || 0);
-    else render();
+    // A minimised or background window skips drawing; sounds still follow the alarms.
+    updateSound(f.tags);
+    if (!document.hidden) render();
   });
   const onVisible = () => {
     if (!document.hidden) render();
@@ -483,6 +510,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     held.clear();
   };
   const onKey = (e: KeyboardEvent) => {
+    sound.unlock();
     const t = e.target;
     if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -519,7 +547,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     else if (key === 'b') nudge('CVCS.BORON.TARGET', e.shiftKey ? 1 : 5);
     else if (key === '-' || key === '_') nudge('TURB.LOAD.SP', e.shiftKey ? -50 : -10);
     else if (key === '=' || key === '+') nudge('TURB.LOAD.SP', e.shiftKey ? 50 : 10);
-    else if (key === 'm') setHorn(!horn.enabled);
+    else if (key === 'm') setHorn(!sound.enabled);
     else if (key === 'h') setAdvisor(!advisorOn);
     else if (key === 't') themeBtn.click();
     else if (e.key === '?') help.toggle(true);
@@ -532,7 +560,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (held.delete(key)) client.setInput(HOLD_KEYS[key]!, false);
   };
-  const onGesture = () => horn.unlock();
+  const onGesture = () => sound.unlock();
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', releaseAll);
   window.addEventListener('pointerdown', onGesture);
@@ -548,7 +576,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     window.removeEventListener('blur', releaseAll);
     window.removeEventListener('pointerdown', onGesture);
     releaseAll();
-    horn.dispose();
+    sound.dispose();
     masonry.disconnect();
     for (const c of cleanups) c();
   }

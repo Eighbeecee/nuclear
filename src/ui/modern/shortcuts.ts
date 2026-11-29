@@ -12,7 +12,7 @@ export const SHORTCUTS: { keys: string; action: string; group: string }[] = [
   { group: 'Reactor', keys: 'Shift + X', action: 'Manual reactor trip' },
   { group: 'Turbine', keys: '−  /  +', action: 'Load setpoint −10 / +10 MWe (Shift: 50 MWe)' },
   { group: 'Alarms', keys: 'A', action: 'Acknowledge alarms' },
-  { group: 'Alarms', keys: 'M', action: 'Alarm horn on / off (this window)' },
+  { group: 'Alarms', keys: 'M', action: 'Alarm sounds on / off (this window)' },
   { group: 'Help', keys: 'H', action: 'Show / hide advisor hints' },
   { group: 'Help', keys: '?', action: 'This list' },
 ];

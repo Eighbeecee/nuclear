@@ -166,7 +166,7 @@ The operator surface was simplified in M4 so one person can run the plant as a g
 
 ### 3.3 Alarms
 - **Annunciator:** 41 windows in four groups (Reactor, Primary, Secondary, Safety systems). Each window flashes until acknowledged, shows steady while the condition persists, and rings back if it clears unacknowledged. Important alarms also post to the event log.
-- **Audio:** an optional alarm horn (Web Audio chime while alarms are unacknowledged), off by default and set per window.
+- **Audio:** synthesised Web Audio cues: an annunciator chime that repeats until acknowledged, a soft ringback tone, a reactor trip klaxon, a safety injection whoop and pips for urgent advisor hints. On in the main window, off in extra windows, with a volume control.
 
 ## 4. Game layer
 
@@ -291,7 +291,7 @@ Outside the tutorials, an advisor gives contextual hints. Each rule (`src/sim/un
   | `D` / `B` | Boron target −5 / +5 ppm (Shift: 1 ppm) |
   | `Shift`+`X` | Manual reactor trip |
   | `-` / `+` | Load setpoint −10 / +10 MWe (Shift: 50) |
-  | `M` / `H` | Alarm horn / advisor hints on or off |
+  | `M` / `H` | Alarm sounds / advisor hints on or off |
   | `?` | Shortcut list |
 
 ## 6. Testing strategy (Vitest)
@@ -330,7 +330,7 @@ About 150 tests run in CI on every push (per-test timeout 60 s, since plant test
 | M7 | Grid and scoring | Demand/price curves, scoring, difficulty |
 | M8 | Tutorials | Guided tutorials 1–4 (section 4.1): step engine, tutorial panel, "show me" highlighting, 1/M plot, ECP readout, written operator guide |
 | M9 | Retro theme | Analog renderer for the same layout (needle dials, edgewise meters, strip-chart trends, lit annunciator tiles, toggles, rotary switches, pushbuttons), switchable per window from the header |
-| M10 | Balance and polish | Advisor (contextual hints outside the tutorials), keyboard shortcuts with a help overlay, optional alarm horn, performance (hidden windows skip drawing; the engine runs about 1,000× real time), save compatibility across versions |
+| M10 | Balance and polish | Advisor (contextual hints outside the tutorials), keyboard shortcuts with a help overlay, alarm sounds, performance (hidden windows skip drawing; the engine runs about 1,000× real time), save compatibility across versions |
 
 Each milestone ends with something runnable, so you can steer as we go. M1–M4 can each have a minimal debug UI before the real UI arrives in M5.
 
