@@ -2,7 +2,7 @@
 
 A browser-based pressurized water reactor simulator that one person can operate. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** M6 (scenarios and faults) is complete. There are 13 scenarios with briefings, objectives and failure conditions, and 16 injectable faults. The modern interface (M5) can be spread across several windows (monitors).
+**Status:** M7 (grid demand and scoring) is complete. Besides the sandbox and 13 scenarios, you can now run the unit against the grid for a day or a week, earning money at market prices with penalties for imbalance, trips and unsafe operation. Next up: guided tutorials (M8).
 
 ## Development
 
@@ -31,7 +31,7 @@ npm run build      # production build in dist/
 | `src/control/pzrControl.ts` | Pressurizer pressure and level controllers |
 | `src/control/secondaryControl.ts` | Steam dumps (pressure and Tavg modes), ARVs, 3-element feedwater, AFW |
 | `src/sim/initialConditions.ts` | Starting-state definitions (cold shutdown through 100 % power) |
-| `src/sim/unit1/` | The Unit 1 `PlantModel`: state, inputs, tags, initial conditions, step order, protection wiring, alarms, faults (`faults.ts`), scenarios (`scenarios.ts`, `scenarioRunner.ts`) and commands (`index.ts`) |
+| `src/sim/unit1/` | The Unit 1 `PlantModel`: state, inputs, tags, initial conditions, step order, protection wiring, alarms, faults (`faults.ts`), scenarios (`scenarios.ts`, `scenarioRunner.ts`), grid mode (`grid.ts`) and commands (`index.ts`) |
 | `src/control/rodControl.ts` | Automatic rod control (Tavg/Tref, 8–72 steps/min, C-5 withdrawal block) |
 | `src/control/rps.ts` | Reactor trips, permissives, SI signal |
 | `src/control/annunciator.ts` | Alarm windows: alert, acknowledge, ringback |
@@ -121,6 +121,7 @@ Always automatic: pressurizer level and letdown, SG feedwater valves, AFW valves
 | Secondary (`4`) | Both steam generators; turbine-generator (latch, synchronise, load); steam dumps and MSIVs; feedwater and AFW; trends |
 | Protection (`5`) | Trip status and first-out; permissives; ΔT trip margins; safety injection |
 | Trends (`6`) | Power, temperatures, pressure, levels, reactivity and source range; spans from 5 minutes to 48 hours, with hover readout |
+| Grid (`8`) | Grid session setup and report, dispatch target vs. output, forecast chart (target, price and actual output), score breakdown and shift log |
 | Scenarios (`7`) | Current scenario with live objectives, the scenario library, and fault injection for the sandbox |
 | Debug (`0`) | The developer panel: every tag and input. Also available alone at `?debug` |
 
@@ -147,13 +148,35 @@ Scenarios run inside the simulation, so they are saved with the game. A scenario
 
 Model notes for faults: the loops cannot boil, so when coolant reaches saturation, flashing holds RCS pressure at the saturation pressure of the hottest coolant (the pressurizer gets the energy). There is no containment model: LOCA water simply leaves.
 
+### Grid mode and scoring
+
+Pick a demand profile on the Grid screen and the unit is dispatched in 15-minute blocks, with a forecast 6 hours ahead:
+
+| Profile | Length | Character |
+|---|---|---|
+| Typical day | 24 h | Deep overnight dip, morning ramp, evening peak with the highest prices |
+| Working week | 7 days | Weekdays like the typical day; lighter, cheaper weekends; xenon planning matters |
+| Volatile market | 24 h | Large, frequent swings and price spikes |
+
+Follow the target with the turbine load setpoint, or switch on **Follow grid dispatch automatically** and concentrate on the reactor. A session can start at 100 % power, or at hot zero power with three hours to get on line.
+
+| Money | Rule |
+|---|---|
+| Revenue | Output (MWh) × current price |
+| Imbalance | Energy outside ±20 MWe of the target, charged at 1.5 × price |
+| Reactor trip / safety injection | $250,000 / $1,000,000 each |
+| Safety limits | $200 per second with subcooling below 15 K, pressure outside 14.2–16.4 MPa, fuel centreline above 2300 °C, power above 103 %, or a relief/safety valve open |
+| Boron processing | $40 per tonne of makeup water |
+
+**Score = profit × difficulty multiplier**. The multiplier starts at 1.0: +0.3 for time with rods in manual, +0.15 for time with pressure control in manual, and +0.5 with random equipment faults. Auto-dispatch takes off 0.2. Losses are not multiplied. Random faults (one roughly every 6 hours) are unannounced, and maintenance repairs them after 10 minutes to 3 hours. Sessions are deterministic from their seed and are saved with the game.
+
 ### Keyboard shortcuts
 
 | Key | Action |
 |---|---|
 | Space | Pause / resume |
 | `[` / `]` | Slower / faster |
-| `1`–`7`, `0` | Switch screen |
+| `1`–`8`, `0` | Switch screen |
 | `A` | Acknowledge alarms |
 
 ## Deployment

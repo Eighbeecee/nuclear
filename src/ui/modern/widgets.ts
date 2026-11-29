@@ -4,6 +4,7 @@ import type { UiContext } from '../context';
 import { h } from '../dom';
 import { formatValue } from '../format';
 import type { Widget } from '../layout/types';
+import { gridForecastWidget, gridScoreWidget, gridSessionWidget } from './gridWidgets';
 import { createMimic } from './mimic';
 import { faultsWidget, scenarioListWidget, scenarioWidget } from './scenarioWidgets';
 import { TrendChart, type TrendRegistry } from './trend';
@@ -68,6 +69,12 @@ export function renderWidget(w: Widget, ctx: UiContext, trends: TrendRegistry): 
       return scenarioListWidget(ctx);
     case 'faults':
       return faultsWidget(ctx);
+    case 'gridSession':
+      return gridSessionWidget(ctx);
+    case 'gridForecast':
+      return gridForecastWidget(ctx);
+    case 'gridScore':
+      return gridScoreWidget(ctx);
     case 'note':
       return { el: h('p', { className: 'w-note' }, w.text), update: NOOP };
   }

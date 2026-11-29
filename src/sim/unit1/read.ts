@@ -16,6 +16,7 @@ import { tsat } from '../water/water';
 import { ALARMS, rodInsertionLimit } from './alarms';
 import { fault, FAULTS, PZR_P_FAULT_BIAS, TAVG_FAULT_BIAS } from './faults';
 import { scenarioSummary } from './scenarioSummary';
+import { averageMultiplier, BLOCK_SECONDS, dispatchAt, gridSummary, profit as gridProfit, score as gridScore } from './grid';
 import { loopDtPct, plantPermissives } from './protection';
 import { rcsTotalMass, type Unit1State } from './state';
 
@@ -132,5 +133,21 @@ export function readPlant(s: Unit1State, out: TagValues): void {
   out['ALARM.LIST'] = present.length ? present.join('; ') : '—';
   for (const a of ALARMS) out[`ALM.${a.id}`] = s.ann.windows[a.id] ?? 0;
   out['SCN.STATE'] = scenarioSummary(s);
+  out['GRID.STATE'] = gridSummary(s);
+  const g = s.grid;
+  if (g) {
+    const now = dispatchAt(g, g.elapsed);
+    const nextT = (Math.floor(g.elapsed / BLOCK_SECONDS) + 1) * BLOCK_SECONDS;
+    out['GRID.TARGET'] = now.target;
+    out['GRID.PRICE'] = now.price;
+    out['GRID.DEVIATION'] = s.sec.turbine.mwe - now.target;
+    out['GRID.NEXT.TARGET'] = dispatchAt(g, nextT).target;
+    out['GRID.NEXT.IN'] = nextT - g.elapsed;
+    out['GRID.PROFIT'] = gridProfit(g);
+    out['GRID.SCORE'] = gridScore(g);
+    out['GRID.MULTIPLIER'] = averageMultiplier(g);
+  } else {
+    for (const k of ['GRID.TARGET', 'GRID.PRICE', 'GRID.DEVIATION', 'GRID.NEXT.TARGET', 'GRID.NEXT.IN', 'GRID.PROFIT', 'GRID.SCORE', 'GRID.MULTIPLIER']) out[k] = NaN;
+  }
   for (const f of FAULTS) out[`FAULT.${f.id}`] = Boolean(s.faults[f.id]);
 }

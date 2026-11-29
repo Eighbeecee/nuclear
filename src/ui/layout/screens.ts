@@ -329,4 +329,28 @@ export const SCREENS: Screen[] = [
       { title: 'Fault injection (sandbox)', widgets: [{ kind: 'faults' }] },
     ],
   },
+  {
+    id: 'grid',
+    title: 'Grid',
+    key: '8',
+    panels: [
+      { title: 'Grid session', widgets: [{ kind: 'gridSession' }] },
+      {
+        title: 'Dispatch',
+        widgets: [
+          { kind: 'value', tag: 'GRID.TARGET', big: true },
+          { kind: 'value', tag: 'GEN.MWE', label: 'Generator output', big: true },
+          { kind: 'value', tag: 'GRID.DEVIATION', warn: [-20, 20], alarm: [-60, 60] },
+          { kind: 'value', tag: 'GRID.NEXT.TARGET' },
+          { kind: 'value', tag: 'GRID.NEXT.IN' },
+          { kind: 'value', tag: 'GRID.PRICE' },
+          { kind: 'switch', input: 'GRID.AUTO_DISPATCH' },
+          { kind: 'slider', input: 'TURB.LOAD.SP', readback: 'GEN.MWE' },
+          { kind: 'slider', input: 'TURB.LOAD.RATE' },
+        ],
+      },
+      { title: 'Forecast', span: 2, widgets: [{ kind: 'gridForecast' }] },
+      { title: 'Score', widgets: [{ kind: 'gridScore' }] },
+    ],
+  },
 ];

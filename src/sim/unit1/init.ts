@@ -100,6 +100,8 @@ function buildInit(ic: InitialCondition): PlantInit {
     leaks: { loca: 0, locaTotal: 0, sgtr: 0, sgtrTotal: 0 },
     porvBlockClosed: false,
     scenario: null,
+    grid: null,
+    pressureAuto: true,
   };
   // Alarms that are already in at the start are shown as acknowledged.
   state.ann = initAnnunciator(ALARMS, activeAlarms(state));

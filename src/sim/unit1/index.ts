@@ -5,6 +5,7 @@
 import type { CommandResult, InputValues, PlantModel, StepContext } from '../../engine/types';
 import { tripTurbine } from '../secondary/turbine';
 import { FAULTS, type FaultId } from './faults';
+import { GRID_PROFILES, newGridRun, SCORE } from './grid';
 import { newScenarioRun } from './scenarioRunner';
 import { scenarioById, SCENARIOS } from './scenarios';
 import { computeReactivity } from '../core/core';
@@ -32,6 +33,8 @@ export function createUnit1Model(): PlantModel<Unit1State> {
     command: unit1Command,
     extras: () => ({
       faults: FAULTS.map(({ id, label, group, description }) => ({ id, label, group, description })),
+      gridProfiles: GRID_PROFILES.map(({ id, title, summary, duration }) => ({ id, title, summary, duration })),
+      gridScoring: SCORE,
       scenarios: SCENARIOS.map((d) => ({
         id: d.id,
         title: d.title,
@@ -77,6 +80,7 @@ function unit1Command(
       const inputs = defaultInputs(def.ic);
       def.setup?.(state, inputs);
       state.scenario = newScenarioRun(def.id);
+      state.grid = null;
       ctx.emit({ kind: 'message', text: `Scenario started: ${def.title}` });
       return { restart: { state, inputs, initialCondition: def.ic } };
     }
@@ -97,6 +101,20 @@ function unit1Command(
       ctx.emit({ kind: 'message', text: `${on ? 'Fault injected' : 'Fault cleared'}: ${def.label}` });
       return;
     }
+    case 'grid.start': {
+      const g = (args ?? {}) as { profile?: string; start?: string; randomFaults?: boolean; seed?: number };
+      const start = g.start === 'hot-zero-power' ? 'hot-zero-power' : 'power-100';
+      const state = structuredClone(plantInit(start).state);
+      const inputs = defaultInputs(start);
+      state.grid = newGridRun(g.profile ?? 'day', start, Boolean(g.randomFaults), g.seed ?? 12345);
+      const p = GRID_PROFILES.find((x) => x.id === state.grid!.profile)!;
+      ctx.emit({ kind: 'message', text: `Grid session started: ${p.title}${g.randomFaults ? ' with random faults' : ''}` });
+      return { restart: { state, inputs, initialCondition: start } };
+    }
+    case 'grid.stop':
+      if (s.grid) ctx.emit({ kind: 'message', text: 'Grid session ended' });
+      s.grid = null;
+      return;
     case 'fault.clearAll':
       for (const k of Object.keys(s.faults)) s.faults[k] = false;
       ctx.emit({ kind: 'message', text: 'All faults cleared' });

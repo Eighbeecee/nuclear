@@ -174,11 +174,16 @@ The operator surface was simplified in M4 so one person can run the plant as a g
 - **Scenarios (built in M6):** 13 scenarios run inside the simulation and are saved with the game. Each has a briefing, timed fault events, objectives (held for a time, optionally in sequence), failure conditions, an optional time limit and a debrief.
   - **Operations:** approach to criticality, heat-up to hot standby, power ascension, load following, restart against xenon.
   - **Faults (unannounced):** RCP trip, loss of main feedwater, stuck-open PORV, SG tube rupture, small-break LOCA, loss of offsite power, Tavg channel failure, steam line break.
-- **Faults (16):** RCP 1 trip, PORV stuck open, spray stuck open, heater failure, small-break LOCA, SG 1 tube rupture, dropped rod, rod control failure, Tavg channel high, pressure control channel low, loss of main feedwater, AFW failure, steam line break, loss of condenser vacuum, spurious turbine trip, loss of offsite power. Random fault injection on harder difficulties is planned with M7.
-- **Grid demand mode (M7):** follow a demand and price curve over a simulated day or week.
+- **Faults (16):** RCP 1 trip, PORV stuck open, spray stuck open, heater failure, small-break LOCA, SG 1 tube rupture, dropped rod, rod control failure, Tavg channel high, pressure control channel low, loss of main feedwater, AFW failure, steam line break, loss of condenser vacuum, spurious turbine trip, loss of offsite power. Random faults are available in grid sessions (M7).
+- **Grid demand mode (built in M7):** profiles "Typical day" (24 h), "Working week" (7 days) and "Volatile market" (24 h), dispatched in 15-minute blocks with seeded noise and a 6-hour forecast. A session starts at 100 % or at hot zero power (with a 3-hour grace to get on line). Optional auto-dispatch drives the turbine load setpoint.
   - **Earns:** revenue in MWh × price.
-  - **Penalties:** deviation from demand, trips, safety-limit violations (fuel temperature, subcooling, pressure) and boron waste.
-  - **Difficulty multiplier:** scales with how much is left in manual (rods, pressurizer) and with random faults.
+  - **Penalties:**
+    - imbalance outside ±20 MWe, charged at 1.5 × price
+    - $250k per trip and $1M per safety injection
+    - $200/s outside safety limits (subcooling, pressure, fuel centreline, power, relief/safety valves open)
+    - $40 per tonne of boron makeup
+  - **Difficulty multiplier (time-weighted):** +0.3 rods manual, +0.15 pressure manual, +0.5 random faults, −0.2 auto-dispatch. Score = profit × multiplier (losses are not multiplied).
+  - **Random faults:** unannounced, about one every 6 hours, drawn from a weighted list and repaired by maintenance after 10 minutes to 3 hours.
 - **Save/load:** quick save to the browser, plus file export and import.
 
 ### 4.1 Guided tutorials
@@ -254,7 +259,8 @@ Step-by-step lessons played inside the simulator, plus a written operator guide 
   6. **Trends:** charts with axes, live legends and hover readouts, over spans from 5 minutes to 48 hours.
   7. **Scenarios:** current scenario progress, the scenario library and sandbox fault injection.
   - A **Debug** tab shows every tag and input.
-  - **Grid/score (M7)** and **tutorial (M8)** panels come later.
+  8. **Grid:** session setup and report, dispatch, a forecast chart, the score breakdown and a shift log.
+  - The **tutorial (M8)** panel comes later.
 - **Always visible:**
   - **Header:** clock, speed, key readings, trip and scenario status, the Plant menu (restart, save/load) and **New window**.
   - **Sidebar:** the alarm panel and the event log.
@@ -269,7 +275,7 @@ Step-by-step lessons played inside the simulator, plus a written operator guide 
   |---|---|
   | Space | Pause / resume |
   | `[` / `]` | Slower / faster |
-  | `1`–`7`, `0` | Switch screen |
+  | `1`–`8`, `0` | Switch screen |
   | `A` | Acknowledge alarms |
 
   More shortcuts (rods, trip) are planned for M10.
@@ -294,7 +300,7 @@ About 150 tests run in CI on every push (per-test timeout 60 s, since plant test
 
 ## 7. Milestones
 
-**Progress:** M0–M6 are complete.
+**Progress:** M0–M7 are complete.
 
 **Design direction (from M4 on):** the plant should be playable by one person. Physics stays detailed, but the operator surface stays small: routine plumbing is automatic, and controls exist only where the decision is interesting (rods, boron, load, pumps, turbine, safety systems). New features should follow this rule.
 

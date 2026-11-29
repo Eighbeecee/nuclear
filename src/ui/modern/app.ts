@@ -10,6 +10,7 @@ import { formatSimTime, formatValue } from '../format';
 import { SCREENS } from '../layout/screens';
 import type { Screen } from '../layout/types';
 import { createAnnunciator } from './annunciator';
+import { gridState, money } from './gridWidgets';
 import { scenarioState } from './scenarioWidgets';
 import { TREND_SPANS, TrendRegistry } from './trend';
 import { renderWidget, type Rendered } from './widgets';
@@ -97,6 +98,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const tripChip = h('span', { className: 'chip trip' });
   const scnChip = h('button', { type: 'button', className: 'chip scn', title: 'Open the Scenarios screen' });
   scnChip.onclick = () => show('scenarios');
+  const gridChip = h('button', { type: 'button', className: 'chip grid', title: 'Open the Grid screen' });
+  gridChip.onclick = () => show('grid');
 
   const icSelect = h('select', { title: 'Starting state', className: 'hdr-select' });
   for (const ic of INITIAL_CONDITIONS) icSelect.append(h('option', { value: ic }, INITIAL_CONDITION_LABELS[ic]));
@@ -156,7 +159,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     { className: 'hdr' },
     h('div', { className: 'hdr-brand' }, 'UNIT 1', h('small', {}, 'PWR simulator')),
     h('div', { className: 'hdr-time' }, clock, h('div', { className: 'hdr-speed' }, pauseBtn, ...speedBtns), rate),
-    h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip),
+    h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip, gridChip),
     newWindow,
     menu,
   );
@@ -265,6 +268,16 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     const tripped = Boolean(ctx.value('RPS.TRIPPED'));
     tripChip.textContent = tripped ? `TRIPPED · ${String(ctx.value('RPS.TRIP_CAUSE'))}` : ctx.value('ESF.SI.ACTIVE') ? 'SI ACTIVE' : 'Reactor normal';
     tripChip.classList.toggle('on', tripped || Boolean(ctx.value('ESF.SI.ACTIVE')));
+    const gs = gridState(ctx);
+    gridChip.hidden = !gs;
+    if (gs) {
+      const dev = ctx.num('GRID.DEVIATION');
+      gridChip.textContent =
+        gs.status === 'complete'
+          ? `Grid · final ${money(gs.score)}`
+          : `Grid ${money(gs.profit)} · Δ ${Number.isFinite(dev) ? `${dev >= 0 ? '+' : '−'}${Math.abs(Math.round(dev))}` : '—'} MWe`;
+      gridChip.classList.toggle('off', Number.isFinite(dev) && Math.abs(dev) > 20 && gs.status === 'running');
+    }
     const scn = scenarioState(ctx);
     scnChip.hidden = !scn;
     if (scn) {
@@ -326,6 +339,12 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
 
   client.onFrame((f) => {
     frame = f;
+    // While auto-dispatch drives the turbine, keep the manual load setpoint on the target so
+    // switching auto-dispatch off is bumpless.
+    const target = f.tags['GRID.TARGET'];
+    if (f.inputs['GRID.AUTO_DISPATCH'] && typeof target === 'number' && Number.isFinite(target)) {
+      if (Math.abs(Number(f.inputs['TURB.LOAD.SP']) - target) > 0.5) client.setInput('TURB.LOAD.SP', target);
+    }
     for (const e of f.events) {
       if (e.kind === 'slowdown') log(`Slowed to 1× — ${e.reason}`, 'warn', f.simTime);
       else {

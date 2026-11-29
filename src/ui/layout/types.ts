@@ -35,6 +35,9 @@ export type Widget =
   | { kind: 'scenario' }
   | { kind: 'scenarioList' }
   | { kind: 'faults' }
+  | { kind: 'gridSession' }
+  | { kind: 'gridForecast' }
+  | { kind: 'gridScore' }
   | { kind: 'note'; text: string };
 
 export interface Panel {
