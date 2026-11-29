@@ -178,6 +178,68 @@ With every subsystem in AUTO, one person can supervise the plant; switching subs
   - **Difficulty multiplier:** scales with how many subsystems are in MAN.
 - **Save/load:** the full state as JSON in localStorage, plus file export.
 
+### 4.1 Guided tutorials
+
+Step-by-step lessons played inside the simulator, plus a written operator guide covering the same ground.
+
+**How a tutorial works:**
+- It builds on the scenario engine (M6). Each tutorial is a sequence of **steps**, and each step has:
+  - an instruction
+  - a short "why" explanation of the physics or reason
+  - a completion condition checked against plant tags
+  - optional hints, shown if the player is stuck for a while
+- **Show me:** highlights the relevant control or indication on screen, switching to its screen if needed. Widgets get a tag/input marker so any of them can be highlighted.
+- **Pacing:**
+  - The tutorial can pause the plant at each new step.
+  - It suggests a time speed for slow stretches (for example 100× during a heat-up).
+  - It returns to 1× for anything delicate.
+- **Panel:** a docked tutorial panel shows the current step, progress, the step list and Back/Skip. It works alongside multi-window use.
+- **Completion:** finished tutorials are remembered locally and marked in the library.
+- **New aids the tutorials need:**
+  - an inverse count-rate (1/M) plot for the approach to criticality
+  - an estimated critical position / critical boron readout
+
+**Tutorials:**
+
+1. **Cold shutdown to hot standby (heat-up)**
+   - **Orientation:** the screens, alarm panel, time controls and the plant mimic.
+   - **Starting point:** RCPs running, RHR in service, pressure at 2.8 MPa, and low-pressure SI blocked.
+   - **Start the heat-up:** take RHR out of service. Pump heat raises temperature by about 30 K/h.
+   - **Raise pressure ahead of temperature** to keep core exit subcooling above 15 K. The tutorial suggests pressure steps against temperature, for example:
+
+     | Temperature | Pressure |
+     |---|---|
+     | about 150 °C | 5 MPa |
+     | about 230 °C | 10 MPa |
+     | about 280 °C | 15.5 MPa |
+
+   - **SI block:** it clears by itself above 13.8 MPa.
+   - **Dilute during the heat-up** toward the boron needed for the startup (about 1460 ppm). Dilution takes hours, so start it early.
+   - **Finish at hot standby:** Tavg 291.7 °C and 15.5 MPa, with the steam dumps holding no-load steam pressure (7.6 MPa).
+2. **Hot standby to criticality and hot zero power**
+   - **Before starting:** shutdown banks fully out; check boron against the estimated critical position (ECP).
+   - **Withdraw the control banks in stages,** waiting for the source range to settle after each pull. Plot 1/M to predict where criticality will come.
+   - **Recognise criticality:** a steady positive startup rate with the rods still.
+   - **Hold about 0.5 DPM,** then level off in the intermediate range (about 1e-8 A). That is hot zero power (0 %).
+3. **Hot zero power to full power (raising power)**
+   - **First few percent:** raise power with rods or dilution, and watch heat-up of the coolant and the moderator feedback.
+   - **Feedwater:** start main feedwater before AFW runs out of capacity (about 4 %).
+   - **Turbine:** latch it (it rolls to 1800 rpm), then synchronise before 25 % power, which is the power-range low-setpoint trip.
+   - **Load:** raise the load setpoint at a sensible ramp rate. Put rods in automatic above 15 % turbine load.
+   - **Xenon and boron:** xenon builds as power rises, so dilute to keep the rods in a good band, above the insertion limit.
+   - **Finish:** reach 100 % power at about 996 MWe.
+4. **Reducing power and shutting down**
+   - **Reduce load** with automatic rods. Borate to keep the rods above the insertion limit.
+   - **Xenon after a reduction:** it builds up for several hours. Learn what that means for returning to power.
+   - **Below about 15 %:** take rods to manual, unload the turbine and trip it, and let the steam dumps take the steam.
+   - **Shut down:** insert rods to make the reactor subcritical, reaching hot standby.
+   - **Optional cool-down to cold shutdown:**
+     - steam-dump cooldown
+     - block SI below 13.8 MPa
+     - place RHR in service below 180 °C and 3.1 MPa
+
+**Written operator guide:** `docs/operator-guide.md` covers the same procedures for reading outside the game. It includes the key numbers (setpoints, trip limits, ECP and rates), and the in-game panel can link to it.
+
 ## 5. User interface
 
 - **Screens, as tabs or a grid:**
@@ -187,7 +249,7 @@ With every subsystem in AUTO, one person can supervise the plant; switching subs
   4. **Secondary:** SGs, feedwater, turbine/generator and steam dumps.
   5. **Trends:** configurable charts from a ring-buffer history (hours of data, decimated).
   6. **Scenario / grid:** objectives, demand curve and score.
-- **Themes:** the layout is described once with widget types (gauge, bar, trend, switch, annunciator tile, mimic element). There are two renderers:
+- **Themes:** the layout is described once with widget types (gauge, bar, trend, switch, annunciator tile, mimic element). The modern renderer shipped in M5; the retro renderer is milestone M9 and will be selectable from the header. There are two renderers:
   - **Modern HMI:** flat dark panels, digital readouts, colour-coded mimic and canvas trends.
   - **Retro analog:** needle dials, strip-chart recorders, illuminated annunciator tiles and rotary switches.
 - **Time controls** are always visible: pause, 1x, 5x, 20x and 100x. Fast-forward limits itself automatically during fast transients (for example, after a trip it drops to 1x).
@@ -220,8 +282,9 @@ With every subsystem in AUTO, one person can supervise the plant; switching subs
 | M5 | Modern UI | All screens, mimic, trends, annunciator |
 | M6 | Scenarios and faults | Scenario engine, fault library, save/load |
 | M7 | Grid and scoring | Demand/price curves, scoring, difficulty |
-| M8 | Retro theme | Analog renderer for the same layout |
-| M9 | Balance and polish | Tuning, tutorial hints, keyboard shortcuts, performance |
+| M8 | Tutorials | Guided tutorials 1–4 (section 4.1): step engine, tutorial panel, "show me" highlighting, 1/M plot, ECP readout, written operator guide |
+| M9 | Retro theme | Analog renderer for the same layout (needle dials, strip-chart recorders, lit annunciator tiles, rotary switches), switchable from the header |
+| M10 | Balance and polish | Tuning, contextual hints outside the tutorials, keyboard shortcuts, performance |
 
 Each milestone ends with something runnable, so you can steer as we go. M1–M4 can each have a minimal debug UI before the real UI arrives in M5.
 
