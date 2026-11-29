@@ -25,9 +25,10 @@ describe('point kinetics', () => {
 
   it('shows the prompt jump for a step insertion', () => {
     const rho = 100e-5;
-    const r = run(100, 0.1);
-    // Prompt jump approximation n+/n- = β/(β−ρ); delayed growth in 0.1 s is small.
-    expect(r.at(0.1)).toBeCloseTo(BETA_EFF / (BETA_EFF - rho), 1);
+    const r = run(100, 0.6);
+    // Prompt jump approximation n+/n- = β/(β−ρ), complete after a few Λ/(β−ρ) (about 0.2 s
+    // in a graphite core); delayed growth by then is a few percent.
+    expect(r.at(0.6)).toBeCloseTo(BETA_EFF / (BETA_EFF - rho), 1);
   });
 
   it.each([50, 100, 300])('matches the inhour stable period for +%i pcm', (pcm) => {

@@ -206,6 +206,19 @@ function switchWidget(w: Extract<Widget, { kind: 'switch' }>, ctx: UiContext): R
 
 function selectWidget(w: Extract<Widget, { kind: 'select' }>, ctx: UiContext): Rendered {
   const def = inputDef(ctx, w.input);
+  // Long lists read better as a dropdown than as a row of segments.
+  if ((def.options ?? []).length > 6) {
+    const sel = h('select', { className: 'hdr-select w-dropdown' }, ...(def.options ?? []).map((o) => h('option', { value: String(o.value) }, o.label)));
+    sel.onchange = () => ctx.set(w.input, Number(sel.value));
+    const el = h('label', { className: 'w-control stacked', title: w.input }, h('span', { className: 'w-label' }, w.label ?? def.label), sel);
+    return {
+      el,
+      update() {
+        const v = String(ctx.input(w.input));
+        if (document.activeElement !== sel && sel.value !== v) sel.value = v;
+      },
+    };
+  }
   const group = h('div', { className: 'w-seg', role: 'radiogroup' });
   const buttons = (def.options ?? []).map((o) => {
     const b = h('button', { type: 'button', role: 'radio' }, o.label);

@@ -21,6 +21,7 @@ export const GAME: GameDefs<Unit2State> = {
     return { state: structuredClone(state), inputs };
   },
   tripped: (s) => s.az5.active,
+  tripAllowedIn: [],
   scenarios: [],
   tutorials: [],
   advisor: [],

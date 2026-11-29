@@ -37,7 +37,8 @@ export function retroWidget(w: Widget, ctx: UiContext): Rendered | undefined {
     case 'switch':
       return toggle(w, ctx);
     case 'select':
-      return rotary(w, ctx);
+      // A rotary switch has room for about six positions; longer lists use the (restyled) dropdown.
+      return (inputDef(ctx, w.input).options ?? []).length <= 6 ? rotary(w, ctx) : undefined;
     case 'button':
       return pushbutton(w, ctx);
     case 'slider':
@@ -55,7 +56,7 @@ interface Scale {
   log: boolean;
   /** 0..1 position of a value on the scale (clamped). */
   frac(v: number): number;
-  ticks: { v: number; major: boolean }[];
+  ticks: { v: number; major: boolean; labelled?: boolean }[];
   label(v: number): string;
 }
 
@@ -64,10 +65,12 @@ export function scaleFor(min: number, max: number, log: boolean, divisions = 5):
   const lo = tf(min);
   const hi = tf(max);
   const frac = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, (tf(v) - lo) / (hi - lo))) : 0);
-  const ticks: { v: number; major: boolean }[] = [];
+  const ticks: { v: number; major: boolean; labelled?: boolean }[] = [];
   let decimals = 0;
   if (log) {
-    for (let e = Math.ceil(lo); e <= Math.floor(hi); e++) ticks.push({ v: 10 ** e, major: true });
+    // Label at most about six decades so the labels do not crowd.
+    const every = Math.max(1, Math.ceil((Math.floor(hi) - Math.ceil(lo)) / 5));
+    for (let e = Math.ceil(lo); e <= Math.floor(hi); e++) ticks.push({ v: 10 ** e, major: true, labelled: (e - Math.ceil(lo)) % every === 0 });
   } else {
     const span = max - min;
     const raw = span / divisions;
@@ -132,7 +135,7 @@ function dial(w: Extract<Widget, { kind: 'value' }>, ctx: UiContext): Rendered {
     face.append(svg('line', { x1: x0, y1: y0, x2: x1, y2: y1, class: t.major ? 'rw-tick major' : 'rw-tick' }));
     if (t.major) {
       const [lx, ly] = polar(cx, cy, r - 16, ang);
-      face.append(svg('text', { x: lx, y: ly + 3, class: 'rw-tick-label', 'text-anchor': 'middle' }, sc.label(t.v)));
+      if (t.labelled !== false) face.append(svg('text', { x: lx, y: ly + 3, class: 'rw-tick-label', 'text-anchor': 'middle' }, sc.label(t.v)));
     }
   }
   face.append(svg('text', { x: cx, y: cy + 22, class: 'rw-dial-unit', 'text-anchor': 'middle' }, def.unit ?? ''));
@@ -185,7 +188,7 @@ function edgewise(w: Extract<Widget, { kind: 'bar' }>, ctx: UiContext): Rendered
   for (const t of sc.ticks) {
     const xx = x(sc.frac(t.v));
     face.append(svg('line', { x1: xx, y1: 8, x2: xx, y2: t.major ? 20 : 14, class: t.major ? 'rw-tick major' : 'rw-tick' }));
-    if (t.major) face.append(svg('text', { x: xx, y: 31, class: 'rw-tick-label', 'text-anchor': 'middle' }, sc.label(t.v)));
+    if (t.major && t.labelled !== false) face.append(svg('text', { x: xx, y: 31, class: 'rw-tick-label', 'text-anchor': 'middle' }, sc.label(t.v)));
   }
   const marks = (w.marks ?? []).map((m) => {
     const tri = svg('path', { d: 'M-5 48 L5 48 L0 40 Z', class: 'rw-mark' }, svg('title', {}, m.label));

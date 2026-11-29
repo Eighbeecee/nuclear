@@ -1,12 +1,14 @@
 /**
- * Unit 2: an RBMK-1000 plant model. R0 skeleton: point kinetics with a test
- * reactivity, AZ-5, alarms and the game layer. The physics arrives from R1.
+ * Unit 2: an RBMK-1000 plant model. R1: the core (point kinetics with a coarse
+ * nodal shape, 211 rods, feedback, poisons) over a fixed-flow coolant boundary,
+ * AZ-5 on power and period, alarms and the game layer.
  */
 import type { CommandResult, InputValues, PlantModel, StepContext } from '../../engine/types';
 import { gameCommand, gameExtras } from '../game/game';
 import { GAME } from './game';
 import { plantInit } from './init';
 import { INPUTS } from './inputs';
+import { RODS } from './lattice';
 import { readPlant } from './read';
 import type { Unit2State } from './state';
 import { stepPlant } from './step';
@@ -30,6 +32,6 @@ export function createUnit2Model(): PlantModel<Unit2State> {
       if (!r.handled) throw new Error(`Unknown command: ${name}`);
       return r.result;
     },
-    extras: () => gameExtras(GAME),
+    extras: () => ({ ...gameExtras(GAME), rods: RODS.map(({ i, x, y, zone, kind, group, label }) => ({ i, x, y, zone, kind, group, label })) }),
   };
 }
