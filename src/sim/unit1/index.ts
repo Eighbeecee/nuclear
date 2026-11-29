@@ -1,0 +1,112 @@
+/**
+ * Unit 1 plant model: reactor core, reactor coolant system, pressurizer, CVCS,
+ * RHR, secondary plant, automatic controls, reactor protection, ESF and alarms.
+ */
+import type { CommandResult, InputValues, PlantModel, StepContext } from '../../engine/types';
+import { tripTurbine } from '../secondary/turbine';
+import { FAULTS, type FaultId } from './faults';
+import { newScenarioRun } from './scenarioRunner';
+import { scenarioById, SCENARIOS } from './scenarios';
+import { computeReactivity } from '../core/core';
+import { coreFlowFrac, coreModTemp } from '../primary/rcs';
+import { plantInit } from './init';
+import { INPUTS } from './inputs';
+import { readPlant } from './read';
+import type { Unit1State } from './state';
+import { stepPlant } from './step';
+import { TAGS } from './tags';
+
+export type { Unit1State } from './state';
+
+export function createUnit1Model(): PlantModel<Unit1State> {
+  return {
+    id: 'unit1-pwr',
+    name: 'Unit 1 PWR',
+    dt: 0.05,
+    tags: TAGS,
+    inputs: INPUTS,
+    init: (ic) => structuredClone(plantInit(ic).state),
+    initInputs: (ic) => ({ ...plantInit(ic).inputs }),
+    step: stepPlant,
+    read: readPlant,
+    command: unit1Command,
+    extras: () => ({
+      faults: FAULTS.map(({ id, label, group, description }) => ({ id, label, group, description })),
+      scenarios: SCENARIOS.map((d) => ({
+        id: d.id,
+        title: d.title,
+        category: d.category,
+        difficulty: d.difficulty,
+        ic: d.ic,
+        summary: d.summary,
+        briefing: d.briefing,
+        objectives: d.objectives.map((o) => o.label),
+        timeLimit: d.timeLimit ?? null,
+      })),
+    }),
+  };
+}
+
+/** Default input values for a starting condition (as the engine would set them on reset). */
+function defaultInputs(ic: Parameters<typeof plantInit>[0]): InputValues {
+  const values: InputValues = {};
+  for (const d of INPUTS) values[d.id] = d.default;
+  return { ...values, ...plantInit(ic).inputs } as InputValues;
+}
+
+/**
+ * Commands:
+ * - `scenario.start` { id }: restart at the scenario's starting state and run it.
+ * - `scenario.stop`: abandon the scenario; the plant keeps running (faults stay until cleared).
+ * - `fault.set` { id, active }: inject or clear a fault.
+ * - `fault.clearAll`
+ */
+function unit1Command(
+  s: Unit1State,
+  _inputs: InputValues,
+  name: string,
+  args: unknown,
+  ctx: StepContext,
+): CommandResult<Unit1State> | void {
+  const a = (args ?? {}) as { id?: string; active?: boolean };
+  switch (name) {
+    case 'scenario.start': {
+      const def = scenarioById(a.id ?? '');
+      if (!def) throw new Error(`Unknown scenario: ${a.id}`);
+      const state = structuredClone(plantInit(def.ic).state);
+      const inputs = defaultInputs(def.ic);
+      def.setup?.(state, inputs);
+      state.scenario = newScenarioRun(def.id);
+      ctx.emit({ kind: 'message', text: `Scenario started: ${def.title}` });
+      return { restart: { state, inputs, initialCondition: def.ic } };
+    }
+    case 'scenario.stop':
+      if (s.scenario) ctx.emit({ kind: 'message', text: 'Scenario abandoned' });
+      s.scenario = null;
+      return;
+    case 'fault.set': {
+      const def = FAULTS.find((f) => f.id === a.id);
+      if (!def) throw new Error(`Unknown fault: ${a.id}`);
+      if ('oneShot' in def && def.oneShot) {
+        if (a.id === 'TURBINE_TRIP') tripTurbine(s.sec.turbine, 'Spurious trip', ctx.emit);
+        return;
+      }
+      const on = Boolean(a.active);
+      if (Boolean(s.faults[def.id]) === on) return;
+      s.faults[def.id as FaultId] = on;
+      ctx.emit({ kind: 'message', text: `${on ? 'Fault injected' : 'Fault cleared'}: ${def.label}` });
+      return;
+    }
+    case 'fault.clearAll':
+      for (const k of Object.keys(s.faults)) s.faults[k] = false;
+      ctx.emit({ kind: 'message', text: 'All faults cleared' });
+      return;
+    default:
+      throw new Error(`Unknown command: ${name}`);
+  }
+}
+
+/** Reactivity breakdown for the current state. */
+export function unit1Reactivity(s: Unit1State) {
+  return computeReactivity(s.core, { boronPpm: s.boron, modTemp: coreModTemp(s.rcs), flowFrac: coreFlowFrac(s.rcs) });
+}

@@ -1,14 +1,13 @@
 /// <reference lib="webworker" />
-/** Web Worker entry: runs the simulation off the UI thread. */
-import { SimHost } from './host';
-import type { FromSim, ToSim } from './protocol';
+/** Dedicated Web Worker entry (single window): runs the simulation off the UI thread. */
+import { SimHub } from './hub';
+import type { ToSim } from './protocol';
 import { createPlantModel } from '../sim/plant';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
-const TICK_MS = 16;
+const hub = new SimHub(createPlantModel(), 'hot-standby');
+const port = { postMessage: (m: unknown) => scope.postMessage(m) };
 
-const host = new SimHost(createPlantModel(), 'hot-standby', (msg: FromSim) => scope.postMessage(msg));
-
-scope.onmessage = (e: MessageEvent<ToSim>) => host.handle(e.data);
-
-setInterval(() => host.tick(performance.now()), TICK_MS);
+scope.onmessage = (e: MessageEvent<ToSim>) => hub.handle(port, e.data);
+hub.connect(port);
+setInterval(() => hub.tick(performance.now()), 16);

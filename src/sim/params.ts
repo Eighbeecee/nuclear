@@ -124,7 +124,6 @@ export const OVERLAP_COUNTER_MAX = 3 * BANK_OVERLAP_START + ROD_STEPS; // 612
 /** Rod speed limits, steps per minute. */
 export const ROD_SPEED_MIN = 8;
 export const ROD_SPEED_MAX = 72;
-export const ROD_SPEED_DEFAULT = 48;
 /** Time for a fully withdrawn rod to fall to the bottom after a trip, s. */
 export const ROD_DROP_TIME = 2.0;
 
@@ -139,10 +138,6 @@ export const IR_MIN_AMPS = 1e-11;
 export const IR_MAX_AMPS = 1e-3;
 /** Startup-rate meter filter time constant, s. */
 export const SUR_FILTER_TAU = 2.0;
-
-// ---------------------------------------------------------------- Interim core protection (full RPS in M4)
-export const TRIP_HIGH_FLUX_PCT = 109;
-export const TRIP_HIGH_SUR_DPM = 5;
 
 // ================================================================ M2: primary system
 // ---------------------------------------------------------------- RCS loops
@@ -216,22 +211,11 @@ export const SAFETY_CLOSE_P = 16.9;
 export const SAFETY_CAPACITY = 150;
 
 // ---------------------------------------------------------------- CVCS
-export const LETDOWN_OPTIONS = [0, 4.5, 7.5]; // kg/s by orifice selection
+export const LETDOWN_FLOW = 4.5; // kg/s
 export const CHARGING_MAX = 15; // kg/s
-export const VCT_CAPACITY = 12000; // kg at 100 % level
-export const VCT_AUTO_MAKEUP_START = 20; // %
-export const VCT_AUTO_MAKEUP_STOP = 40; // %
-export const VCT_DIVERT_START = 70; // %
-export const VCT_DIVERT_STOP = 65; // %
 export const BORIC_ACID_PPM = 7000;
-export const MAKEUP_RATE_MAX = 8; // kg/s
-
-// ---------------------------------------------------------------- Interim protection additions
-export const TRIP_PZR_HIGH_P = 16.55;
-export const TRIP_PZR_LOW_P = 13.4;
-export const TRIP_LOW_FLOW_PCT = 87;
-/** Low-pressure and low-flow trips are blocked below this power-range level, %. */
-export const TRIP_LOW_POWER_BLOCK_PCT = 10;
+/** Maximum boron feed-and-bleed (makeup) flow, kg/s: about 2.5 ppm/min dilution, 15 ppm/min boration. */
+export const MAKEUP_RATE_MAX = 8;
 
 // ================================================================ M3: secondary plant
 // ---------------------------------------------------------------- Steam generator secondary
@@ -309,8 +293,56 @@ export const FW_TEMP_FULL = 227;
 export const AFW_CAPACITY = 80; // kg/s
 export const AFW_TEMP = 40; // °C
 export const CST_CAPACITY = 1.5e6; // kg
-/** SG narrow-range low-low level: reactor trip and AFW auto-start, %; high-high: turbine trip, %. */
+/** SG narrow-range low-low level: reactor trip and AFW auto-start, %; high-high: turbine trip and FW isolation, %. */
 export const SG_LEVEL_LOW_LOW = 15;
 export const SG_LEVEL_HIGH_HIGH = 85;
-/** Interim protection: turbine trip causes a reactor trip above this power, %. */
-export const TRIP_TURBINE_PERMISSIVE_PCT = 50;
+
+// ================================================================ M4: control and protection
+// ---------------------------------------------------------------- Rod control
+/** Manual rod speed, steps/min (shutdown and control banks). */
+export const ROD_SPEED_MANUAL = 48;
+/** Automatic rod control: Tavg − Tref error (K) to start moving, stop, and reach full speed. */
+export const ROD_AUTO_START = 0.85;
+export const ROD_AUTO_STOP = 0.55;
+export const ROD_AUTO_FULL = 2.8;
+/** Automatic withdrawal is blocked below this turbine load (C-5), fraction of rated. */
+export const ROD_AUTO_MIN_LOAD = 0.15;
+/** Rod withdrawal block on high power range flux (C-2), %. */
+export const ROD_STOP_PR_PCT = 103;
+
+// ---------------------------------------------------------------- Reactor protection system
+/** Permissives: P-6 (intermediate range above this current), P-7/P-10, P-8, P-9 (power range %). */
+export const P6_IR_AMPS = 1e-10;
+export const P10_PR_PCT = 10;
+export const P8_PR_PCT = 35;
+export const P9_PR_PCT = 50;
+export const TRIP_SR_CPS = 1e5;
+/** Intermediate range and power range low-setpoint trips (active below P-10), % power. */
+export const TRIP_IR_PCT = 25;
+export const TRIP_PR_LOW_PCT = 25;
+export const TRIP_PR_HIGH_PCT = 109;
+export const TRIP_PZR_HIGH_P = 16.55;
+export const TRIP_PZR_LOW_P = 13.4;
+export const TRIP_PZR_HIGH_LEVEL = 92;
+export const TRIP_LOW_FLOW_PCT = 87;
+/** Loop ΔT at 100 % power used to normalise the ΔT trips, K. */
+export const RATED_LOOP_DT = 31.7;
+/** Overtemperature ΔT setpoint (% of rated ΔT) = K1 − K2·(Tavg − 307) + K3·(P − 15.51). */
+export const OTDT_K1 = 116;
+export const OTDT_K2 = 2.0; // %/K
+export const OTDT_K3 = 15; // %/MPa
+/** Overpower ΔT setpoint (% of rated ΔT) = K4 − K5·max(0, Tavg − 307). */
+export const OPDT_K4 = 110;
+export const OPDT_K5 = 1.5; // %/K
+
+// ---------------------------------------------------------------- Safety injection (ESF)
+export const SI_LOW_PRESSURE = 12.7; // MPa
+/** P-11: the low-pressure SI signal can be blocked below this pressurizer pressure, MPa. */
+export const P11_PRESSURE = 13.8;
+/** High-head SI: shutoff head, MPa, and flow at zero RCS pressure, kg/s. */
+export const SI_SHUTOFF_P = 17.5;
+export const SI_MAX_FLOW = 60;
+export const RWST_BORON_PPM = 2400;
+export const RWST_TEMP = 30; // °C
+/** Main feedwater isolates after a reactor trip once Tavg falls below this (P-4 + low Tavg), °C. */
+export const FW_ISOLATION_TAVG = 295;

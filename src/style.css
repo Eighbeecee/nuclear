@@ -19,17 +19,17 @@ html, body { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--text); font: 14px/1.4 var(--font); }
 button, select, input { font: inherit; color: inherit; }
 
-button, select {
+.dbg button, .dbg select {
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 4px 10px;
   cursor: pointer;
 }
-button:hover { border-color: var(--muted); }
-button.active { background: var(--accent); color: #111; border-color: var(--accent); }
-button.danger { border-color: var(--alarm); color: var(--alarm); }
-button.danger:active { background: var(--alarm); color: #111; }
+.dbg button:hover { border-color: var(--muted); }
+.dbg button.active { background: var(--accent); color: #111; border-color: var(--accent); }
+.dbg button.danger { border-color: var(--alarm); color: var(--alarm); }
+.dbg button.danger:active { background: var(--alarm); color: #111; }
 
 .dbg { display: grid; grid-template-rows: auto 1fr; height: 100vh; }
 .dbg-bar {

@@ -38,7 +38,6 @@ describe('initial conditions', () => {
     near('PZR.PRESS', 0.005);
     near('PZR.LEVEL', 0.05);
     near('RCS.BORON.PPM', 0.01);
-    near('CVCS.VCT.LEVEL', 0.05);
     const ratio = (b['NI.PR.PCT'] as number) / (a['NI.PR.PCT'] as number);
     expect(Math.abs(ratio - 1)).toBeLessThan(ic === 'hot-zero-power' ? 0.05 : 0.001);
     expect(p.messages()).toEqual([]);
@@ -93,9 +92,8 @@ describe('reactor operation', () => {
   it('approach to criticality: counts multiply, then supercritical just past the ECP', () => {
     const p = plant('hot-standby');
     const cps0 = p.tag('NI.SR.CPS');
-    p.e.setInput('ROD.SPEED', 72);
     p.e.setInput('ROD.OUT', true);
-    p.run(1200, () => p.tag('ROD.OVERLAP.COUNTER') >= ECP_COUNTER - 60);
+    p.run(1800, () => p.tag('ROD.OVERLAP.COUNTER') >= ECP_COUNTER - 60);
     p.e.setInput('ROD.OUT', false);
     p.run(600);
     expect(p.tag('NI.SR.CPS') / cps0).toBeGreaterThan(5);
@@ -109,30 +107,25 @@ describe('reactor operation', () => {
     expect(p.tag('NI.SUR.DPM')).toBeLessThan(1.5);
   });
 
-  it('a dilution batch at power raises Tavg (turbine holds the load); boron falls by the expected amount', () => {
+  it('a dilution at power with rods in manual raises Tavg (the turbine holds the load)', () => {
     const p = plant('power-50');
     const b0 = p.tag('RCS.BORON.PPM');
     const t0 = p.tag('RCS.TAVG');
     const pr0 = p.tag('NI.PR.PCT');
     const mass = p.tag('RCS.MASS') * 1000;
-    p.e.setInput('CVCS.MU.MODE', 1); // dilute
-    p.e.setInput('CVCS.MU.BATCH', 1500);
-    p.e.setInput('CVCS.MU.START', true);
-    p.run(0.1);
-    p.e.setInput('CVCS.MU.START', false);
+    p.e.setInput('ROD.MODE', 0);
+    p.e.setInput('CVCS.BORON.TARGET', b0 - 10);
     p.run(1800);
-    const db = b0 - p.tag('RCS.BORON.PPM');
-    // Ideal mixing removes about batch·B/M; charging holds some in the VCT, so allow a range.
-    expect(db).toBeGreaterThan(0.6 * ((1500 * b0) / mass));
-    expect(db).toBeLessThan(1.1 * ((1500 * b0) / mass));
+    expect(p.tag('RCS.BORON.PPM')).toBeCloseTo(b0 - 10, 1);
     expect(p.tag('RCS.TAVG')).toBeGreaterThan(t0 + 0.5);
     // Reactor power is set by the turbine's steam demand, so it barely moves.
     expect(Math.abs(p.tag('NI.PR.PCT') - pr0)).toBeLessThan(2);
-    expect(p.messages()).toContain('Makeup: batch complete');
+    expect(mass).toBeGreaterThan(0);
   });
 
   it('a turbine load increase with rods in manual: reactor follows through moderator feedback', () => {
     const p = plant('power-50');
+    p.e.setInput('ROD.MODE', 0);
     const mwe0 = p.tag('GEN.MWE');
     p.e.setInput('TURB.LOAD.SP', mwe0 + 80);
     p.run(900);
@@ -144,12 +137,11 @@ describe('reactor operation', () => {
     expect(p.flag('RPS.TRIPPED')).toBe(false);
   });
 
-  it('a large overcooling at full power (steam dumps wide open) trips on high flux', () => {
-    const p = plant('power-100');
-    p.e.setInput('DUMP.MODE', 1); // manual
-    p.e.setInput('DUMP.MANUAL', 100);
-    expect(p.run(300, () => p.flag('RPS.TRIPPED'))).toBe(true);
-    expect(p.e.readTags()['RPS.TRIP_CAUSE']).toBe('High neutron flux');
+  it('a runaway rod withdrawal from HZP trips on the power range low setpoint (below P-10)', () => {
+    const p = plant('hot-zero-power');
+    p.e.setInput('ROD.OUT', true);
+    expect(p.run(900, () => p.flag('RPS.TRIPPED'))).toBe(true);
+    expect(p.e.readTags()['RPS.TRIP_CAUSE']).toBe('Power range high flux (low setpoint)');
     expect(p.events.some((ev) => ev.kind === 'slowdown')).toBe(true);
     p.run(3);
     expect(p.tag('ROD.CD.POS')).toBe(0);
@@ -169,7 +161,8 @@ describe('reactor operation', () => {
     p.e.setInput('RPS.RESET', true);
     p.run(0.1);
     expect(p.flag('RPS.TRIPPED')).toBe(false);
-    p.e.setInput('ROD.SELECT', 1);
+    p.e.setInput('ROD.MODE', 0);
+    p.e.setInput('ROD.SELECT', 1); // shutdown banks
     p.e.setInput('ROD.OUT', true);
     p.run(10);
     expect(p.tag('ROD.SA.POS')).toBeGreaterThan(5);
@@ -195,7 +188,7 @@ describe('reactor operation', () => {
     const p = plant('power-100');
     p.e.setInput('RCP.1.RUN', false);
     expect(p.run(30, () => p.flag('RPS.TRIPPED'))).toBe(true);
-    expect(p.e.readTags()['RPS.TRIP_CAUSE']).toBe('Low RCS flow');
+    expect(p.e.readTags()['RPS.TRIP_CAUSE']).toBe('RCS flow low');
     p.run(600);
     expect(p.tag('RCP.1.SPEED')).toBeLessThan(5);
     expect(p.tag('RCS.FLOW.PCT')).toBeGreaterThan(55);
@@ -221,17 +214,16 @@ describe('primary system operation', () => {
   it('manual heaters drive pressure up until the PORV lifts in auto', () => {
     const p = plant('hot-standby');
     p.e.setInput('PZR.PRESS.MODE', 0);
-    p.e.setInput('PZR.HTR.PROP', 100);
-    p.e.setInput('PZR.HTR.BACKUP', true);
+    p.e.setInput('PZR.HEATERS', 100);
     expect(p.run(4 * 3600, () => p.flag('PZR.PORV.OPEN'))).toBe(true);
     expect(p.tag('PZR.PRESS')).toBeGreaterThan(16.1);
     p.run(60);
     expect(p.tag('PZR.PRESS')).toBeLessThan(16.3);
     expect(p.tag('PZR.PRT.MASS')).toBeGreaterThan(0);
-    expect(p.messages()).toContain('Pressurizer PORV open');
+    expect(p.messages()).toContain('ALARM: PORV open');
   });
 
-  it('conserves RCS mass: inventory change equals charging − letdown − relief', () => {
+  it('conserves RCS mass: inventory change equals charging + SI − letdown − relief', () => {
     const p = plant('power-100');
     const m0 = p.tag('RCS.MASS') * 1000;
     let net = 0;
@@ -240,7 +232,8 @@ describe('primary system operation', () => {
     for (let i = 0; i < 600 * STEPS_PER_S; i++) {
       p.e.stepOnce();
       const t = p.e.readTags();
-      net += ((t['CVCS.CHG.FLOW'] as number) - (t['CVCS.LD.FLOW'] as number) - (t['PZR.RELIEF.FLOW'] as number)) * 0.05;
+      const inflow = (t['CVCS.CHG.FLOW'] as number) + (t['ESF.SI.FLOW'] as number);
+      net += (inflow - (t['CVCS.LD.FLOW'] as number) - (t['PZR.RELIEF.FLOW'] as number)) * 0.05;
     }
     const dm = p.tag('RCS.MASS') * 1000 - m0;
     expect(Math.abs(dm - net)).toBeLessThan(1); // kg
@@ -257,7 +250,7 @@ describe('primary system operation', () => {
     expect(rate).toBeLessThan(45);
     expect(Math.abs(p.tag('PZR.PRESS') - 2.8)).toBeLessThan(0.05);
     expect(Math.abs(p.tag('PZR.LEVEL') - 25)).toBeLessThan(3);
-    expect(p.tag('CVCS.HOLDUP.MASS')).toBeGreaterThan(0); // expansion diverted
+    expect(p.tag('CVCS.CHG.FLOW')).toBeLessThan(p.tag('CVCS.LD.FLOW')); // letting down the expansion
   });
 
   it('RCP start is blocked at low pressure; RHR cannot be placed in service hot', () => {

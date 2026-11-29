@@ -64,12 +64,14 @@ export interface CoreBoundary {
   modTemp: number;
   /** Core flow as a fraction of rated. */
   flowFrac: number;
+  /** Extra rod reactivity, pcm (e.g. a dropped rod). */
+  extraRodPcm?: number;
 }
 
 export function computeReactivity(core: Pick<CoreState, 'rods' | 'poisons' | 'fuel'>, b: CoreBoundary): Reactivity {
   const r = {
     excess: CORE_EXCESS_PCM,
-    rods: totalRodReactivity(core.rods),
+    rods: totalRodReactivity(core.rods) + (b.extraRodPcm ?? 0),
     boron: boronReactivity(b.boronPpm),
     doppler: dopplerReactivity(core.fuel.fuel),
     moderator: moderatorReactivity(b.modTemp, b.boronPpm),

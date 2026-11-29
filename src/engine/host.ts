@@ -48,6 +48,7 @@ export class SimHost<S> {
       tags: [...m.tags],
       inputs: [...m.inputs],
       historyChannels: [...this.history.channelIds],
+      extras: m.extras?.(),
     };
   }
 
@@ -85,6 +86,14 @@ export class SimHost<S> {
           this.resetDerived();
           this.post({ type: 'loaded', reqId: msg.reqId });
           break;
+        case 'command': {
+          const r = this.engine.command(msg.name, msg.args);
+          this.pendingEvents.push(...r.events);
+          if (r.restarted) this.resetDerived();
+          break;
+        }
+        case 'bye':
+          return;
       }
       // State changed: push a fresh frame immediately so the UI feels responsive.
       this.sendFrame();
@@ -119,7 +128,8 @@ export class SimHost<S> {
     return ((last.simTime - first.simTime) * 1000) / (last.wallMs - first.wallMs);
   }
 
-  private sendFrame(): void {
+  /** Push a frame now (also used when a new window connects). */
+  sendFrame(): void {
     const e = this.engine;
     const frame: Frame = {
       simTime: e.simTime,

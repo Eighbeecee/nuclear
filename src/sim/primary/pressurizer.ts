@@ -156,6 +156,29 @@ export function stepPzr(s: PzrState, f: PzrFlows, dt: number): void {
 /** True internal energy, kJ (equilibrium energy less the insurge layer's deficit). */
 export const pzrTrueEnergy = (s: PzrState) => s.u - s.layerMass * s.layerDeficit;
 
+/**
+ * Loop flashing floor: if the pressurizer falls below the saturation pressure
+ * of the hottest coolant, that coolant boils and steam enters the pressurizer.
+ * We add just enough energy to hold the floor and return it (kJ) so the
+ * caller can take it from the loops. Mass transfer is neglected.
+ */
+export function applyFlashingFloor(s: PzrState, floorP: number): number {
+  if (s.p >= floorP) return 0;
+  let added = 0;
+  for (let k = 0; k < 6 && s.p < floorP - 1e-4; k++) {
+    // Secant estimate of dP/dU from a small probe.
+    const probe = Math.max(1000, s.m * 2);
+    const p1 = solveTwoPhase(s.m, s.u + probe, PZR_VOLUME, s.p).p;
+    const slope = (p1 - s.p) / probe;
+    if (!(slope > 0)) break;
+    const du = Math.min((floorP - s.p) / slope, s.m * 500);
+    s.u += du;
+    added += du;
+    solve(s);
+  }
+  return added;
+}
+
 function solve(s: PzrState): void {
   const r = solveTwoPhase(s.m, s.u, PZR_VOLUME, s.p);
   s.p = r.p;

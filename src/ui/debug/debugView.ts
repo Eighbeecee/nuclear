@@ -32,7 +32,12 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export function mountDebugView(root: HTMLElement, client: SimClient, meta: ModelMeta): void {
+export function mountDebugView(
+  root: HTMLElement,
+  client: SimClient,
+  meta: ModelMeta,
+  options: { embedded?: boolean } = {},
+): void {
   root.replaceChildren();
   const tagDefs = new Map<string, TagDef>(meta.tags.map((t) => [t.id, t]));
   tagDefs.set('SIM.TIME', { id: 'SIM.TIME', label: 'Simulated time', group: 'Simulation', unit: 's', precision: 1 });
@@ -180,7 +185,7 @@ export function mountDebugView(root: HTMLElement, client: SimClient, meta: Model
     tagsPanel,
     el('div', { className: 'dbg-side' }, trendPanel, eventsPanel),
   );
-  root.append(el('div', { className: 'dbg' }, bar, main));
+  root.append(el('div', { className: options.embedded ? 'dbg embedded' : 'dbg' }, bar, main));
 
   // ---------- Behaviour ----------
   function log(kind: 'message' | 'slowdown' | 'error', text: string, simTime?: number): void {
@@ -287,7 +292,7 @@ export function mountDebugView(root: HTMLElement, client: SimClient, meta: Model
   window.addEventListener('resize', () => void refreshTrend());
   refreshTrend();
 
-  window.addEventListener('keydown', (e) => {
+  if (!options.embedded) window.addEventListener('keydown', (e) => {
     const t = e.target;
     if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLButtonElement) return;
     if (e.key === ' ') {

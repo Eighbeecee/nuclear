@@ -83,11 +83,17 @@ describe('secondary plant operation', () => {
     expect(hi.str('RPS.TRIP_CAUSE')).toBe('Turbine trip');
 
     const lo = plant('power-50');
+    const counter0 = lo.tag('ROD.OVERLAP.COUNTER');
     lo.press('TURB.TRIP');
-    lo.run(120);
+    lo.run(20);
     expect(lo.str('RPS.TRIPPED')).toBe(false);
-    expect(lo.tag('DUMP.FLOW')).toBeGreaterThan(400);
-    expect(lo.tag('NI.PR.PCT')).toBeGreaterThan(40);
+    expect(lo.tag('DUMP.FLOW')).toBeGreaterThan(300); // dumps take the steam at first
+    lo.run(900);
+    // Auto rods drive Tavg back toward no-load, cutting power; the reactor stays up.
+    expect(lo.str('RPS.TRIPPED')).toBe(false);
+    expect(lo.tag('ROD.OVERLAP.COUNTER')).toBeLessThan(counter0 - 50);
+    expect(lo.tag('NI.PR.PCT')).toBeLessThan(30);
+    expect(lo.tag('RCS.TAVG')).toBeLessThan(296);
   });
 
   it('turbine can be re-latched, held at speed, synchronised and loaded', () => {
@@ -95,7 +101,6 @@ describe('secondary plant operation', () => {
     p.press('TURB.TRIP');
     p.run(30);
     expect(p.tag('TURB.SPEED')).toBeLessThan(TURBINE_RATED_RPM - 10);
-    p.e.setInput('TURB.SPEED.TARGET', TURBINE_RATED_RPM);
     p.press('TURB.LATCH');
     expect(p.messages()).toContain('Turbine latched');
     // Early sync attempt is refused while off speed.
@@ -114,28 +119,29 @@ describe('secondary plant operation', () => {
 
   it('loss of both main feed pumps: AFW auto-starts and the reactor trips on SG low-low level', () => {
     const p = plant('power-100');
-    p.e.setInput('MFP.1.RUN', false);
-    p.e.setInput('MFP.2.RUN', false);
+    p.e.setInput('MFW.RUN', false);
     expect(p.run(120, () => p.e.readTags()['RPS.TRIPPED'] === true)).toBe(true);
-    expect(p.str('RPS.TRIP_CAUSE')).toBe('SG low-low level');
-    expect(p.messages()).toContain('AFW pumps auto-started: loss of main feedwater pumps');
+    expect(p.str('RPS.TRIP_CAUSE')).toBe('SG level low-low');
+    expect(p.messages()).toContain('AFW pumps auto-started: loss of main feedwater');
     p.run(900);
     expect(p.tag('SG.1.AFW') + p.tag('SG.1.NR')).toBeGreaterThan(0); // feeding or recovered
     expect(p.tag('SG.1.TUBES')).toBeGreaterThan(50);
   });
 
-  it('closing an MSIV at power: that SG pressurises toward hot-leg saturation and its ARV relieves in auto', () => {
-    const p = plant('power-50');
-    p.e.setInput('MSIV.1.OPEN', false);
+  it('closing the MSIVs at hot standby: the SGs pressurise and the ARVs relieve in auto', () => {
+    const p = plant('hot-standby');
+    p.e.setInput('MSIV.OPEN', false);
     expect(p.run(3600, () => p.tag('SG.1.ARV') > 0)).toBe(true);
     expect(p.tag('SG.1.PRESS')).toBeGreaterThan(ARV_SETPOINT);
     p.run(600);
     expect(p.tag('SG.1.PRESS')).toBeLessThan(ARV_SETPOINT + 0.3);
     expect(p.tag('MSIV.1.POS')).toBe(0);
+    expect(p.tag('MSIV.2.POS')).toBe(0);
   });
 
   it('conserves secondary mass: SG inventory change equals feed + AFW − steam', () => {
     const p = plant('power-100');
+    p.e.setInput('ROD.MODE', 0);
     const m0 = p.tag('SG.1.MASS') * 1000;
     let net = 0;
     p.e.setInput('TURB.LOAD.SP', 700);

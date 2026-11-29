@@ -87,6 +87,18 @@ export interface PlantModel<S> {
   step(state: S, inputs: Readonly<InputValues>, dt: number, ctx: StepContext): void;
   /** Write current indications into `out`. */
   read(state: S, out: TagValues): void;
+  /**
+   * Optional model-specific command (e.g. start a scenario, inject a fault).
+   * May mutate `state` and `inputs`, or return a full restart.
+   */
+  command?(state: S, inputs: InputValues, name: string, args: unknown, ctx: StepContext): CommandResult<S> | void;
+  /** Optional model-specific catalogue passed to the UI (e.g. scenario and fault lists). */
+  extras?(): unknown;
+}
+
+export interface CommandResult<S> {
+  /** Replace the whole plant and restart the clock (e.g. a scenario start). */
+  restart?: { state: S; inputs: InputValues; initialCondition: InitialCondition };
 }
 
 /** Serialised engine state, used for save/load. */

@@ -118,7 +118,7 @@ export const AFW_AUTO = 1;
 export const AFW_RUN = 2;
 export const AFW_MODE_OPTIONS = [
   { value: AFW_OFF, label: 'Off' },
-  { value: AFW_AUTO, label: 'Auto (start on signal)' },
+  { value: AFW_AUTO, label: 'Auto' },
   { value: AFW_RUN, label: 'Run' },
 ];
 const AFW_KP = 2; // kg/s per %
@@ -139,13 +139,15 @@ export function afwStartLogic(
   mode: number,
   lowLowLevel: boolean,
   mfwRunning: boolean,
+  esfSignal?: string,
 ): string | undefined {
   let started: string | undefined;
   if (mode === AFW_OFF) s.running = false;
   else if (mode === AFW_RUN) s.running = true;
   else if (!s.running) {
     if (lowLowLevel) started = 'SG low-low level';
-    else if (s.mfwWasRunning && !mfwRunning) started = 'loss of main feedwater pumps';
+    else if (esfSignal) started = esfSignal;
+    else if (s.mfwWasRunning && !mfwRunning) started = 'loss of main feedwater';
     if (started) s.running = true;
   }
   s.mfwWasRunning = mfwRunning;

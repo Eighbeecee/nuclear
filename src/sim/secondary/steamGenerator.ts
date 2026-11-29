@@ -106,14 +106,18 @@ export interface SgFlows {
   hAfw: number;
   /** Steam to the header through the MSIV, kg/s. */
   steamToHeader: number;
+  /** Primary coolant leaking in through a ruptured tube, kg/s and kJ/kg. */
+  tubeLeak?: number;
+  hTubeLeak?: number;
 }
 
 export function stepSg(s: SgState, f: SgFlows, dt: number): void {
   const { arv, safety } = reliefFlows(s);
   const hg = satP(s.p).hg;
   const steamOut = Math.min(f.steamToHeader + arv + safety, s.m / dt / 5);
-  s.m += dt * (f.feed + f.afw - steamOut);
-  s.u += dt * (f.feed * f.hFeed + f.afw * f.hAfw - steamOut * hg + f.heatMW * 1000);
+  const leak = f.tubeLeak ?? 0;
+  s.m += dt * (f.feed + f.afw + leak - steamOut);
+  s.u += dt * (f.feed * f.hFeed + f.afw * f.hAfw + leak * (f.hTubeLeak ?? 0) - steamOut * hg + f.heatMW * 1000);
   const r = solveTwoPhase(s.m, s.u, SG_VOLUME, s.p);
   s.p = r.p;
   s.t = r.t;

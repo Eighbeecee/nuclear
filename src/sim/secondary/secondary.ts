@@ -14,7 +14,6 @@ import {
   AFW_VALVE_MAX,
   afwStartLogic,
   arvPosition,
-  DUMP_MODE_OPTIONS,
   DUMP_OFF,
   DUMP_PRESSURE,
   DUMP_TAVG,
@@ -25,7 +24,7 @@ import {
   type DumpCtlState,
   type FwCtlState,
 } from '../../control/secondaryControl';
-import { MAN_AUTO_OPTIONS, MODE_AUTO } from '../../control/pzrControl';
+import { MODE_AUTO, MODE_MAN } from '../../control/pzrControl';
 import type { InputDef, InputValues, SimEvent, TagDef, TagValues } from '../../engine/types';
 import {
   AFW_CAPACITY,
@@ -86,6 +85,11 @@ export interface SecondaryState {
   /** Flows decided in the pre-step for the post-step, kg/s. */
   feedFlow: number[];
   afwFlow: number[];
+  fwIsolated: boolean;
+  /** Steam lost through a header break last step, kg/s. */
+  leakFlow: number;
+  /** Faults acting on the secondary plant this step. */
+  condenserAvailable: boolean;
 }
 
 /** Turbine load fraction (first-stage pressure proxy) used for Tref and feed heating. */
@@ -99,34 +103,27 @@ const feedTempFor = (load: number) => FW_TEMP_MIN + (FW_TEMP_FULL - FW_TEMP_MIN)
 
 // ---------------------------------------------------------------- Inputs and tags
 
+/** Steam dump selector: Off, or Auto (steam-pressure mode off line, Tavg mode on line). */
+export const DUMPS_OFF = 0;
+export const DUMPS_AUTO = 1;
+const DUMP_SELECT_OPTIONS = [
+  { value: DUMPS_OFF, label: 'Off' },
+  { value: DUMPS_AUTO, label: 'Auto' },
+];
+
 export const SECONDARY_INPUTS: InputDef[] = [
   // Turbine-generator
-  { id: 'TURB.LATCH', label: 'Turbine latch', group: 'Turbine-generator', kind: 'button', default: false },
-  { id: 'TURB.TRIP', label: 'Turbine trip', group: 'Turbine-generator', kind: 'button', default: false },
-  { id: 'TURB.SPEED.TARGET', label: 'Speed target', group: 'Turbine-generator', unit: 'rpm', kind: 'analog', min: 0, max: TURBINE_RATED_RPM, step: 10, default: TURBINE_RATED_RPM },
+  { id: 'TURB.LATCH', label: 'Turbine latch (rolls to 1800 rpm)', group: 'Turbine-generator', kind: 'button', default: false },
   { id: 'TURB.SYNC', label: 'Synchronise', group: 'Turbine-generator', kind: 'button', default: false },
+  { id: 'TURB.TRIP', label: 'Turbine trip', group: 'Turbine-generator', kind: 'button', default: false },
   { id: 'TURB.LOAD.SP', label: 'Load setpoint', group: 'Turbine-generator', unit: 'MWe', kind: 'analog', min: 0, max: 1050, step: 5, default: 0 },
   { id: 'TURB.LOAD.RATE', label: 'Load ramp rate', group: 'Turbine-generator', unit: 'MWe/min', kind: 'analog', min: 1, max: 100, step: 1, default: 30 },
-  // Steam dumps and relief
-  { id: 'DUMP.MODE', label: 'Steam dump mode', group: 'Steam dumps', kind: 'select', options: DUMP_MODE_OPTIONS, default: DUMP_TAVG },
-  { id: 'DUMP.PSP', label: 'Steam pressure setpoint', group: 'Steam dumps', unit: 'MPa', kind: 'analog', min: 0.5, max: 8.0, step: 0.01, default: 7.6 },
-  { id: 'DUMP.MANUAL', label: 'Dump demand (manual)', group: 'Steam dumps', unit: '%', kind: 'analog', min: 0, max: 100, step: 1, default: 0 },
-  { id: 'ARV.MODE', label: 'Atmospheric relief valves', group: 'Steam dumps', kind: 'select', options: MAN_AUTO_OPTIONS, default: MODE_AUTO },
-  { id: 'SG.1.ARV', label: 'SG 1 ARV (manual)', group: 'Steam dumps', unit: '%', kind: 'analog', min: 0, max: 100, step: 1, default: 0 },
-  { id: 'SG.2.ARV', label: 'SG 2 ARV (manual)', group: 'Steam dumps', unit: '%', kind: 'analog', min: 0, max: 100, step: 1, default: 0 },
-  { id: 'MSIV.1.OPEN', label: 'MSIV 1 open', group: 'Steam dumps', kind: 'switch', default: true },
-  { id: 'MSIV.2.OPEN', label: 'MSIV 2 open', group: 'Steam dumps', kind: 'switch', default: true },
-  // Feedwater
-  { id: 'MFP.1.RUN', label: 'Main feed pump 1', group: 'Feedwater', kind: 'switch', default: false },
-  { id: 'MFP.2.RUN', label: 'Main feed pump 2', group: 'Feedwater', kind: 'switch', default: false },
-  { id: 'FW.1.MODE', label: 'SG 1 feed control', group: 'Feedwater', kind: 'select', options: MAN_AUTO_OPTIONS, default: MODE_AUTO },
-  { id: 'FW.1.VALVE', label: 'SG 1 FRV (manual)', group: 'Feedwater', unit: '%', kind: 'analog', min: 0, max: 100, step: 0.5, default: 0 },
-  { id: 'FW.2.MODE', label: 'SG 2 feed control', group: 'Feedwater', kind: 'select', options: MAN_AUTO_OPTIONS, default: MODE_AUTO },
-  { id: 'FW.2.VALVE', label: 'SG 2 FRV (manual)', group: 'Feedwater', unit: '%', kind: 'analog', min: 0, max: 100, step: 0.5, default: 0 },
-  { id: 'AFW.MODE', label: 'Auxiliary feed pumps', group: 'Feedwater', kind: 'select', options: AFW_MODE_OPTIONS, default: 1 },
-  { id: 'AFW.VALVE.MODE', label: 'AFW valve control', group: 'Feedwater', kind: 'select', options: MAN_AUTO_OPTIONS, default: MODE_AUTO },
-  { id: 'AFW.1.VALVE', label: 'SG 1 AFW valve (manual)', group: 'Feedwater', unit: '%', kind: 'analog', min: 0, max: 100, step: 1, default: 0 },
-  { id: 'AFW.2.VALVE', label: 'SG 2 AFW valve (manual)', group: 'Feedwater', unit: '%', kind: 'analog', min: 0, max: 100, step: 1, default: 0 },
+  // Steam and feedwater
+  { id: 'DUMP.MODE', label: 'Steam dumps', group: 'Steam and feedwater', kind: 'select', options: DUMP_SELECT_OPTIONS, default: DUMPS_AUTO },
+  { id: 'DUMP.PSP', label: 'Steam pressure setpoint (off line)', group: 'Steam and feedwater', unit: 'MPa', kind: 'analog', min: 0.5, max: 8.0, step: 0.01, default: 7.6 },
+  { id: 'MSIV.OPEN', label: 'Main steam isolation valves open', group: 'Steam and feedwater', kind: 'switch', default: true },
+  { id: 'MFW.RUN', label: 'Main feedwater pumps', group: 'Steam and feedwater', kind: 'switch', default: false },
+  { id: 'AFW.MODE', label: 'Auxiliary feedwater', group: 'Steam and feedwater', kind: 'select', options: AFW_MODE_OPTIONS, default: 1 },
 ];
 
 export const SECONDARY_TAGS: TagDef[] = [
@@ -160,10 +157,14 @@ export const SECONDARY_TAGS: TagDef[] = [
   { id: 'DUMP.DEMAND', label: 'Steam dump demand', group: 'Steam dumps', unit: '%', precision: 1, min: 0, max: 100 },
   { id: 'DUMP.FLOW', label: 'Steam dump flow', group: 'Steam dumps', unit: 'kg/s', precision: 1, min: 0, max: DUMP_CAPACITY },
   { id: 'DUMP.ARMED', label: 'Steam dumps armed (Tavg mode)', group: 'Steam dumps' },
+  { id: 'DUMP.CTL', label: 'Steam dump control mode', group: 'Steam dumps' },
+  { id: 'STEAM.LEAK', label: 'Steam line break flow', group: 'Steam dumps', unit: 'kg/s', precision: 0, min: 0, max: 600 },
+  { id: 'CONDENSER.AVAILABLE', label: 'Condenser available', group: 'Steam dumps' },
   { id: 'FW.TEMP', label: 'Feedwater temperature', group: 'Feedwater', unit: '°C', precision: 1, min: 0, max: 250 },
   { id: 'MFP.1.RUNNING', label: 'Main feed pump 1 running', group: 'Feedwater' },
   { id: 'MFP.2.RUNNING', label: 'Main feed pump 2 running', group: 'Feedwater' },
   { id: 'AFW.RUNNING', label: 'AFW pumps running', group: 'Feedwater' },
+  { id: 'FW.ISOLATED', label: 'Main feedwater isolated', group: 'Feedwater' },
   { id: 'CST.LEVEL', label: 'Condensate storage tank', group: 'Feedwater', unit: '%', precision: 2, min: 0, max: 100 },
 ];
 
@@ -220,17 +221,18 @@ export function initSecondary(spec: SecondaryInitSpec): SecondaryInit {
     afwValve: [0, 0],
     feedFlow: [0, 0],
     afwFlow: [0, 0],
+    fwIsolated: false,
+    leakFlow: 0,
+    condenserAvailable: true,
   };
   const inputs: Partial<InputValues> = {
-    'MFP.1.RUN': spec.steamSink === 'turbine',
-    'MFP.2.RUN': spec.steamSink === 'turbine',
+    'MFW.RUN': spec.steamSink === 'turbine',
     'TURB.LOAD.SP': state.turbine.loadRef,
-    'TURB.SPEED.TARGET': spec.steamSink === 'turbine' ? TURBINE_RATED_RPM : 0,
     'DUMP.PSP': spec.steamSink === 'dumps' ? ph : 7.6,
   };
 
   if (spec.steamSink === 'turbine') {
-    inputs['DUMP.MODE'] = DUMP_TAVG;
+    inputs['DUMP.MODE'] = DUMPS_AUTO;
     inputs['AFW.MODE'] = 1;
     state.frv = [w / FRV_MAX_FLOW, w / FRV_MAX_FLOW];
     state.feedFlow = [w, w];
@@ -247,14 +249,14 @@ export function initSecondary(spec: SecondaryInitSpec): SecondaryInit {
     state.afwCtl.integral = [w, w];
     state.afwValve = [w / AFW_VALVE_MAX, w / AFW_VALVE_MAX];
     state.afwFlow = [w, w];
-    inputs['DUMP.MODE'] = DUMP_PRESSURE;
+    inputs['DUMP.MODE'] = DUMPS_AUTO;
     inputs['AFW.MODE'] = AFW_RUN;
     sg.forEach((g) => {
       g.steamToHeader = w;
       g.afwFlow = w;
     });
   } else {
-    inputs['DUMP.MODE'] = DUMP_OFF;
+    inputs['DUMP.MODE'] = DUMPS_AUTO;
     inputs['AFW.MODE'] = AFW_OFF;
   }
   return { state, inputs };
@@ -277,6 +279,20 @@ function satPFromT(t: number): number {
 export interface SecondaryPlantSignals {
   tavg: number;
   reactorTripped: boolean;
+  /** Main feedwater isolation (ESF): FRVs shut. */
+  fwIsolated: boolean;
+  /** An ESF signal that starts AFW (e.g. SI or FW isolation). */
+  afwStart?: string;
+  /** Fault effects. */
+  mfwFailed?: boolean;
+  afwFailed?: boolean;
+  /** Condenser unavailable (loss of vacuum or offsite power): reason, if any. */
+  condenserLost?: string;
+  /** Steam header break coefficient (kg/s per MPa). */
+  steamLeakK?: number;
+  /** Ruptured-tube leak into SG 1, kg/s and kJ/kg. */
+  tubeLeak?: number;
+  hTubeLeak?: number;
 }
 
 /** Controls and steam flows for this step. */
@@ -291,14 +307,16 @@ export function secondaryPreStep(
 
   // --- Turbine trip signals and EHC
   let turbineTrip: string | undefined;
+  s.condenserAvailable = !sig.condenserLost;
   if (sig.reactorTripped) turbineTrip = 'Reactor trip';
   else if (levels.some((l) => l > SG_LEVEL_HIGH_HIGH)) turbineTrip = 'SG high-high level';
+  else if (sig.condenserLost) turbineTrip = sig.condenserLost;
   controlTurbine(
     s.turbine,
     {
       latch: Boolean(inputs['TURB.LATCH']),
       trip: Boolean(inputs['TURB.TRIP']),
-      speedTarget: Number(inputs['TURB.SPEED.TARGET']),
+      speedTarget: TURBINE_RATED_RPM,
       sync: Boolean(inputs['TURB.SYNC']),
       loadSetpoint: Number(inputs['TURB.LOAD.SP']),
       loadRate: Number(inputs['TURB.LOAD.RATE']),
@@ -309,12 +327,18 @@ export function secondaryPreStep(
     emit,
   );
 
-  // --- Steam dumps and relief valves
+  // --- Steam dumps (auto: Tavg mode with the generator on line, steam-pressure mode off line)
+  const dumpMode =
+    Number(inputs['DUMP.MODE']) === DUMPS_OFF || !s.condenserAvailable
+      ? DUMP_OFF
+      : s.turbine.breaker
+        ? DUMP_TAVG
+        : DUMP_PRESSURE;
   const dump = stepDumpCtl(
     s.dumpCtl,
     {
-      mode: Number(inputs['DUMP.MODE']),
-      manual: Number(inputs['DUMP.MANUAL']) / 100,
+      mode: dumpMode,
+      manual: 0,
       pressureSetpoint: Number(inputs['DUMP.PSP']),
       headerPressure: s.headerPressure,
       tavg: sig.tavg,
@@ -325,33 +349,38 @@ export function secondaryPreStep(
     },
     dt,
   );
-  const arvMode = Number(inputs['ARV.MODE']);
-  s.sg.forEach((g, i) => (g.arvPos = arvPosition(arvMode, Number(inputs[`SG.${i + 1}.ARV`]) / 100, g.p)));
+  s.sg.forEach((g) => (g.arvPos = arvPosition(MODE_AUTO, 0, g.p)));
 
   // --- MSIVs and the header flow balance
-  strokeMsivs(s.msiv, [Boolean(inputs['MSIV.1.OPEN']), Boolean(inputs['MSIV.2.OPEN'])], dt);
+  const msivOpen = Boolean(inputs['MSIV.OPEN']);
+  strokeMsivs(s.msiv, [msivOpen, msivOpen], dt);
   const hs = solveHeader({
     sgPressure: s.sg.map((g) => g.p),
     sgSteamDensity: s.sg.map(steamDensity),
     msiv: s.msiv,
     gv: s.turbine.latched ? s.turbine.gv : 0,
     dump,
+    leakK: sig.steamLeakK ?? 0,
   });
+  s.leakFlow = hs.leakFlow;
   s.headerPressure = hs.pressure > 0 ? hs.pressure : Math.max(...s.sg.map((g) => g.p));
   s.turbineFlow = hs.turbineFlow;
   s.dumpFlow = hs.dumpFlow;
   s.sg.forEach((g, i) => (g.steamToHeader = hs.sgFlow[i]!));
 
   // --- Main feedwater
-  for (let i = 0; i < N_LOOPS; i++) s.mfpRunning[i] = Boolean(inputs[`MFP.${i + 1}.RUN`]);
+  const mfw = Boolean(inputs['MFW.RUN']) && !sig.mfwFailed;
+  for (let i = 0; i < N_LOOPS; i++) s.mfpRunning[i] = mfw;
+  s.fwIsolated = sig.fwIsolated;
   const nMfp = s.mfpRunning.filter(Boolean).length;
   // Measured steam flow (header + relief, from last step's valve states) for 3-element control.
   const steamFlows = s.sg.map((g) => g.steamToHeader + g.arvFlow + g.safetyFlow);
+  // FW isolation shuts the FRVs; the controller tracks a closed valve so it restarts smoothly.
   s.frv = s.sg.map((_, i) =>
     stepFwCtl(
       s.fwCtl[i]!,
-      Number(inputs[`FW.${i + 1}.MODE`]),
-      Number(inputs[`FW.${i + 1}.VALVE`]) / 100,
+      sig.fwIsolated || nMfp === 0 ? MODE_MAN : MODE_AUTO,
+      0,
       levels[i]!,
       SG_LEVEL_SETPOINT,
       steamFlows[i]!,
@@ -366,12 +395,10 @@ export function secondaryPreStep(
 
   // --- Auxiliary feedwater
   const lowLow = levels.some((l) => l < SG_LEVEL_LOW_LOW);
-  const started = afwStartLogic(s.afwCtl, Number(inputs['AFW.MODE']), lowLow, nMfp > 0);
+  const started = afwStartLogic(s.afwCtl, Number(inputs['AFW.MODE']), lowLow, nMfp > 0 && !sig.fwIsolated, sig.afwStart);
   if (started) emit({ kind: 'message', text: `AFW pumps auto-started: ${started}` });
-  const afwMode = Number(inputs['AFW.VALVE.MODE']);
-  s.afwValve = s.sg.map((_, i) =>
-    stepAfwValve(s.afwCtl, i, afwMode, Number(inputs[`AFW.${i + 1}.VALVE`]) / 100, levels[i]!, SG_LEVEL_SETPOINT, dt),
-  );
+  s.afwValve = s.sg.map((_, i) => stepAfwValve(s.afwCtl, i, MODE_AUTO, 0, levels[i]!, SG_LEVEL_SETPOINT, dt));
+  if (sig.afwFailed) s.afwCtl.running = false;
   const afwDemand = s.afwValve.map((v) => (s.afwCtl.running && s.cstMass > 0 ? v * AFW_VALVE_MAX : 0));
   const afwTotal = afwDemand.reduce((a, b) => a + b, 0);
   const afwScale = afwTotal > 0 ? Math.min(1, AFW_CAPACITY / afwTotal) : 0;
@@ -379,7 +406,14 @@ export function secondaryPreStep(
 }
 
 /** SG mass/energy balance with this step's primary heat; turbine shaft; feed heating. */
-export function secondaryPostStep(s: SecondaryState, sgHeat: readonly number[], dt: number, emit: (e: SimEvent) => void): void {
+export function secondaryPostStep(
+  s: SecondaryState,
+  sgHeat: readonly number[],
+  dt: number,
+  emit: (e: SimEvent) => void,
+  tubeLeak = 0,
+  hTubeLeak = 0,
+): void {
   s.feedTemp += (feedTempFor(turbineLoad(s)) - s.feedTemp) * (1 - Math.exp(-dt / 120));
   const hFeed = hL(s.feedTemp);
   const hAfw = hL(AFW_TEMP);
@@ -393,6 +427,8 @@ export function secondaryPostStep(s: SecondaryState, sgHeat: readonly number[], 
         afw: s.afwFlow[i]!,
         hAfw,
         steamToHeader: g.steamToHeader,
+        tubeLeak: i === 0 ? tubeLeak : 0,
+        hTubeLeak,
       },
       dt,
     ),
@@ -446,5 +482,9 @@ export function readSecondary(s: SecondaryState, coreThermalMW: number, out: Tag
   out['MFP.1.RUNNING'] = s.mfpRunning[0]!;
   out['MFP.2.RUNNING'] = s.mfpRunning[1]!;
   out['AFW.RUNNING'] = s.afwCtl.running;
+  out['FW.ISOLATED'] = s.fwIsolated;
+  out['DUMP.CTL'] = !s.condenserAvailable ? 'Unavailable' : s.turbine.breaker ? 'Tavg' : 'Steam pressure';
+  out['STEAM.LEAK'] = s.leakFlow;
+  out['CONDENSER.AVAILABLE'] = s.condenserAvailable;
   out['CST.LEVEL'] = (s.cstMass / CST_CAPACITY) * 100;
 }

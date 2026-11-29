@@ -20,10 +20,12 @@ export interface RodState {
 
 /** Rod selector values (the `ROD.SELECT` input). */
 export const ROD_SELECT_CONTROL_SEQ = 0;
+export const ROD_SELECT_SHUTDOWN = 1;
 export const ROD_SELECT_OPTIONS = [
-  { value: ROD_SELECT_CONTROL_SEQ, label: 'Control (sequenced)' },
-  ...BANKS.map((b, i) => ({ value: i + 1, label: b.label })),
+  { value: ROD_SELECT_CONTROL_SEQ, label: 'Control banks' },
+  { value: ROD_SELECT_SHUTDOWN, label: 'Shutdown banks' },
 ];
+const SHUTDOWN_BANK_IDX = BANKS.flatMap((b, i) => (b.kind === 'shutdown' ? [i] : []));
 
 /** Constant acceleration so a fully withdrawn rod reaches the bottom in ROD_DROP_TIME. */
 const DROP_ACCEL = (2 * ROD_STEPS) / (ROD_DROP_TIME * ROD_DROP_TIME);
@@ -100,11 +102,15 @@ export function stepRods(rods: RodState, cmd: RodCommand, tripped: boolean, dt: 
 
   const delta = (cmd.direction * cmd.speed * dt) / 60;
   if (cmd.select === ROD_SELECT_CONTROL_SEQ) return moveSequenced(rods, delta);
-  const idx = cmd.select - 1;
-  if (idx < 0 || idx >= BANKS.length) return false;
-  const before = rods.pos[idx]!;
-  rods.pos[idx] = clampPos(before + delta);
-  return rods.pos[idx] !== before;
+  if (cmd.select !== ROD_SELECT_SHUTDOWN) return false;
+  // Shutdown banks move together.
+  let moved = false;
+  for (const idx of SHUTDOWN_BANK_IDX) {
+    const before = rods.pos[idx]!;
+    rods.pos[idx] = clampPos(before + delta);
+    if (rods.pos[idx] !== before) moved = true;
+  }
+  return moved;
 }
 
 /**
