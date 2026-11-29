@@ -3,6 +3,8 @@ import type { UiContext } from '../context';
 import { h } from '../dom';
 
 const STATE_CLASS = ['', 'alert', 'acked', 'ringback'];
+/** Flash periods (must match the CSS animation durations) for alert and ringback. */
+export const FLASH_PERIOD_MS: Record<number, number> = { 1: 800, 3: 1600 };
 
 export function createAnnunciator(ctx: UiContext): { el: HTMLElement; update(): void } {
   const windows = ctx.meta.tags.filter((t) => t.id.startsWith('ALM.'));
@@ -12,13 +14,13 @@ export function createAnnunciator(ctx: UiContext): { el: HTMLElement; update(): 
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g)!.push({ id: t.id, label: t.label });
   }
-  const tiles: { id: string; el: HTMLElement }[] = [];
+  const tiles: { id: string; el: HTMLElement; state: number }[] = [];
   const body = h('div', { className: 'ann-body' });
   for (const [g, list] of groups) {
     const grid = h('div', { className: 'ann-grid' });
     for (const a of list) {
       const el = h('div', { className: 'ann-tile', title: a.label }, a.label);
-      tiles.push({ id: a.id, el });
+      tiles.push({ id: a.id, el, state: -1 });
       grid.append(el);
     }
     body.append(h('div', { className: 'ann-group' }, h('div', { className: 'ann-group-title' }, g), grid));
@@ -32,7 +34,12 @@ export function createAnnunciator(ctx: UiContext): { el: HTMLElement; update(): 
     update() {
       for (const t of tiles) {
         const s = ctx.num(t.id) | 0;
+        if (s === t.state) continue;
+        t.state = s;
         t.el.className = `ann-tile ${STATE_CLASS[s] ?? ''}`;
+        // Phase-lock the flash to the wall clock so every window (and tab) on this computer flashes in step.
+        const period = FLASH_PERIOD_MS[s];
+        t.el.style.animationDelay = period ? `-${Date.now() % period}ms` : '';
       }
       const n = ctx.num('ALARM.UNACKED');
       count.textContent = n > 0 ? `${n} new` : '';
