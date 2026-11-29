@@ -130,14 +130,14 @@
 .rw-dial-unit { font: 600 8px system-ui, sans-serif; fill: #55534a; }
 .rw-needle line { stroke: #111; stroke-width: 2; stroke-linecap: round; }
 .rw-needle circle { fill: #222; }
-.rw-needle { transition: transform 0.25s ease-out; }
-@media (prefers-reduced-motion: reduce) { .rw-needle { transition: none; } }
+.rw-needle { transform-box: view-box; transform-origin: 60px 60px; transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.4, 1.15); }
+@media (prefers-reduced-motion: reduce) { .rw-needle, .rw-pointer, .rw-bat, .rw-knob { transition: none; } }
 
 /* Edgewise meter */
 .rw-edge-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .rw-edge-head .rw-plate { flex: 1; text-align: left; }
 .rw-edge-svg { width: 100%; height: auto; display: block; }
-.rw-pointer { fill: #111; transition: transform 0.25s ease-out; }
+.rw-pointer { fill: #111; transition: transform 0.3s ease-out; }
 .rw-mark { fill: #c0392b; }
 
 /* Lamp */
@@ -157,15 +157,20 @@
 .rw-toggle-svg { width: 62px; height: 82px; display: block; }
 .rw-escutcheon { fill: #c9c4b4; stroke: #6e6a5c; }
 .rw-pivot { fill: #8d939a; }
-.rw-bat rect, .rw-bat circle { fill: url(#none); fill: #d7dde3; stroke: #5d646b; stroke-width: 1; }
-.rw-bat { transition: transform 0.15s; }
+.rw-bat { transform-box: view-box; transform-origin: 30px 40px; transition: transform 0.16s cubic-bezier(0.5, 0, 0.3, 1.4); }
+.rw-bat.off { transform: scaleY(-1); }
+.rw-bat-shaft { fill: #c9d0d6; stroke: #5d646b; stroke-width: 0.8; }
+.rw-bat-tip { fill: #e4e9ee; stroke: #5d646b; stroke-width: 0.8; }
+.rw-bat-shine { fill: #fff; opacity: 0.8; }
+.rw-pivot-nut { fill: #5d646b; }
+.rw-toggle-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .rw-pos-label { font: 700 8px system-ui, sans-serif; fill: #3d4c44; letter-spacing: 0.05em; }
 .rw-pos-label.on { fill: #000; text-decoration: underline; }
 .rw-pos-label.clickable { cursor: pointer; }
 
 /* Rotary selector */
 .rw-rotary-svg { width: 100%; max-width: 170px; align-self: center; }
-.rw-knob { cursor: pointer; transition: transform 0.15s; }
+.rw-knob { cursor: pointer; transform-box: view-box; transition: transform 0.18s cubic-bezier(0.5, 0, 0.3, 1.3); }
 .rw-knob circle { fill: #1c1d1d; stroke: #000; }
 .rw-knob-bar { fill: #f2efe4; }
 .rw-dot { fill: #3d4c44; }
@@ -193,7 +198,6 @@
   box-shadow: 0 2px 2px rgba(0, 0, 0, 0.35);
 }
 .rw-nudge:active { transform: translateY(1px); }
-.rw-range { width: 100%; accent-color: #6b5a2a; }
 .rw-readback { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: center; }
 
 /* ---------------------------------------------------------------- Restyled modern parts */
@@ -228,3 +232,102 @@
 .theme-retro .adv-hint { border-left-color: var(--led); }
 .theme-retro .adv-hint.warn { border-left-color: var(--led-amber); }
 .theme-retro .kb-dialog { background: var(--panel-2); }
+
+/* ---------------------------------------------------------------- Status text windows */
+.rw-window.text { font-family: system-ui, sans-serif; font-weight: 600; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; }
+.rw-counter .rw-window { min-width: 0; }
+
+/* ---------------------------------------------------------------- Slide fader */
+.rw-fader { position: relative; padding: 6px 14px 0; }
+.rw-fader-slot { position: absolute; left: 14px; right: 14px; top: 17px; height: 6px; border-radius: 3px; background: #111; box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255, 255, 255, 0.45); }
+.rw-fader-ticks {
+  height: 8px; margin: 2px 0 0;
+  background: repeating-linear-gradient(90deg, #2a2a26 0 1px, transparent 1px calc(10% - 0.1px)) left / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, #2a2a26 0 1.5px, transparent 1.5px calc(50% - 0.75px)) left / 100% 8px no-repeat;
+  background-size: calc(100% + 1px) 5px, calc(100% + 1.5px) 8px;
+}
+.rw-fader-scale { display: flex; justify-content: space-between; font: 600 9px var(--mono); color: var(--muted); margin: 1px -10px 0; }
+.rw-fader-scale span { width: 4ch; text-align: center; }
+.rw-range { -webkit-appearance: none; appearance: none; position: relative; width: 100%; height: 28px; margin: 0; background: transparent; cursor: ew-resize; }
+.rw-range:focus { outline: none; }
+.rw-range::-webkit-slider-runnable-track { height: 28px; background: transparent; }
+.rw-range::-moz-range-track { height: 28px; background: transparent; }
+.rw-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 28px; border-radius: 3px; border: 1px solid #000;
+  background: linear-gradient(90deg, transparent 8px, #f2efe4 8px 10px, transparent 10px), linear-gradient(#55595c, #1d2023 45%, #34383b);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.rw-range::-moz-range-thumb {
+  width: 16px; height: 26px; border-radius: 3px; border: 1px solid #000;
+  background: linear-gradient(90deg, transparent 7px, #f2efe4 7px 9px, transparent 9px), linear-gradient(#55595c, #1d2023 45%, #34383b);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+.rw-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--led-amber); outline-offset: 1px; }
+.rw-range:focus-visible::-moz-range-thumb { outline: 2px solid var(--led-amber); outline-offset: 1px; }
+
+/* ---------------------------------------------------------------- Pushbutton legends */
+.rw-cap { display: flex; align-items: center; justify-content: center; color: #e9e6da; font-size: 15px; text-shadow: 0 -1px 0 #000; }
+
+/* ---------------------------------------------------------------- Rod position indicators */
+.rw-rods { display: flex; flex-direction: column; gap: 10px; }
+.rw-rodpi-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 8px; background: #2b3430; border-radius: 4px; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5); }
+.rw-rodpi { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rw-rodpi .rw-plate { width: 100%; background: #0d0f10; }
+.rw-rodpi-svg { width: 100%; max-width: 48px; height: auto; }
+.rw-rodpi .rw-tick-label { font-size: 7px; }
+.rw-odometer {
+  font: 700 13px var(--mono); letter-spacing: 0.18em; padding: 1px 2px 1px 5px; border-radius: 2px;
+  color: #f4f1e6; background: linear-gradient(#000, #2a2a2a 50%, #000); box-shadow: inset 0 0 0 1px #555;
+}
+.rw-lamp-lens.mini { width: 14px; height: 14px; border-width: 2px; }
+.rw-lamp-lens.amber-lens.on { background: radial-gradient(circle at 35% 30%, #fff3c4, #ffb000 55%, #8a5a00); box-shadow: 0 0 12px #ffb000; }
+.rw-rod-foot { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+.rw-rod-stat { display: flex; flex-direction: column; gap: 4px; }
+.rw-rod-stat.lamp { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 3px; }
+
+/* ---------------------------------------------------------------- Reactivity meters */
+.rw-rho { display: flex; flex-direction: column; gap: 5px; }
+.rw-rho-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) 64px; gap: 8px; align-items: center; }
+.rw-rho-row .rw-plate { text-align: left; }
+.rw-rho-row .rw-window { font-size: 12px; text-align: right; }
+.rw-rho-svg { width: 100%; height: 26px; display: block; }
+.rw-rho-scale { position: relative; height: 12px; font: 600 9px var(--mono); color: var(--muted); }
+/* Label positions follow the square-root scale: ±4k sits halfway along each half. */
+.rw-rho-scale span { position: absolute; transform: translateX(-50%); }
+.rw-rho-scale span:nth-child(1) { left: 5%; } .rw-rho-scale span:nth-child(2) { left: 27.3%; }
+.rw-rho-scale span:nth-child(3) { left: 50%; } .rw-rho-scale span:nth-child(4) { left: 72.7%; }
+.rw-rho-scale span:nth-child(5) { left: 95%; }
+.rw-rho-total { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-top: 4px; }
+
+/* ---------------------------------------------------------------- Mimic board (overview diagram) */
+.theme-retro .mimic {
+  background: #8ea394;
+  border: 3px solid #56695e; border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), inset 0 3px 8px rgba(0, 0, 0, 0.25);
+  --hot: #b3261e; --cold: #1f4f9a; --steam: #e8e4d6; --feed: #1d6b52; --water: rgba(31, 79, 154, 0.45);
+}
+/* Pipes are painted stripes with a dark keyline; flow lights a bright core along them. */
+.theme-retro .mimic .pipe { opacity: 1; stroke-linecap: butt; filter: drop-shadow(0 0 0.6px #1c221f) drop-shadow(0 0 0.6px #1c221f); }
+.theme-retro .mimic .pipe-flow { stroke-dasharray: none; animation: none; stroke-width: 2px; stroke: #fff7d6 !important; }
+.theme-retro .mimic .pipe-flow.on { opacity: 0.85; animation: none; filter: drop-shadow(0 0 2px #fff3b0); }
+.theme-retro .mimic .shell { fill: #e9e4d2; stroke: #1c221f; stroke-width: 3; }
+.theme-retro .mimic .water { fill: var(--water); }
+.theme-retro .mimic .core { fill: #3a3f3c; stroke: #1c221f; }
+.theme-retro .mimic .rod { stroke: #1c221f; }
+.theme-retro .mimic .turbine, .theme-retro .mimic .generator, .theme-retro .mimic .condenser { fill: #e9e4d2; stroke: #1c221f; stroke-width: 3; }
+.theme-retro .mimic .turbine.on, .theme-retro .mimic .generator.on { stroke: #1c221f; fill: #f6f0d8; }
+.theme-retro .mimic .shaft { stroke: #1c221f; }
+.theme-retro .mimic .pump { fill: #2b322e; stroke: #1c221f; stroke-width: 3; }
+.theme-retro .mimic .pump-tri { fill: #55605a; }
+.theme-retro .mimic .running .pump { stroke: #1c221f; fill: #2b322e; }
+.theme-retro .mimic .running .pump-tri { fill: #3dfb7a; filter: drop-shadow(0 0 3px #2be060); }
+.theme-retro .mimic .valve { stroke: #1c221f; stroke-width: 1.5; fill: #6b1510; }
+.theme-retro .mimic .valve.open { fill: #3dfb7a; filter: drop-shadow(0 0 3px #2be060); }
+.theme-retro .mimic .gridline { stroke: #3a4540; }
+.theme-retro .mimic .gridline.on { stroke: #1d7d3a; }
+.theme-retro .mimic .clickable:hover .shell, .theme-retro .mimic .clickable:hover.turbine, .theme-retro .mimic .clickable:hover.generator { stroke: #f5c400; }
+.theme-retro .mimic .ml { fill: #10140f; font: 800 12px system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; paint-order: stroke; stroke: #d6e0d8; stroke-width: 3px; }
+.theme-retro .mimic .mv, .theme-retro .mimic .ms { fill: #10140f; paint-order: stroke; stroke: #c9d6cc; stroke-width: 3px; }
+.theme-retro .mimic .mv.alarm { fill: #b3261e; }
+.theme-retro .mimic .ms.hot { fill: #8a1a14; }
+.theme-retro .mimic .ms.cold { fill: #163c78; }
