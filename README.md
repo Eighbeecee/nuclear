@@ -2,7 +2,7 @@
 
 A browser-based pressurized water reactor simulator that one person can operate. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** all planned milestones (M0–M10) are complete. The last one added an advisor that gives contextual hints when the plant needs attention, keyboard control of rods, boron, load and trip, an optional alarm horn, and performance work. Every screen can be shown as a modern HMI or as a 1970s analog control board, per window. Four in-game tutorials and a written [operator guide](docs/operator-guide.md) teach the operating procedures.
+**Status:** all planned milestones (M0–M10) are complete. The last one added an advisor that gives contextual hints when the plant needs attention, keyboard control of rods, boron, load and trip, alarm sounds, and performance work. Every screen can be shown as a modern HMI or as a 1970s analog control board, per window. Four in-game tutorials and a written [operator guide](docs/operator-guide.md) teach the operating procedures.
 
 ## Development
 
@@ -134,7 +134,17 @@ The alarm panel (41 annunciator windows) and the event log are always on the rig
 
 **Advisor:** outside the tutorials, the advisor panel above the alarms suggests what to do when the plant needs attention: a fast startup rate, Tavg drifting with rods in manual, rods approaching the insertion limit as xenon builds, low steam generator level, a small ΔT trip margin, drifting off the grid dispatch, or how to recover after a trip. A hint appears only after its condition has lasted a while (a few seconds for urgent ones, a minute or two for advice), links to the screen with the controls, and disappears when the condition clears. Dismiss a hint with ×, or turn the advisor off in the Plant menu (`H`).
 
-**Alarm horn:** an optional chime sounds while alarms are unacknowledged. It is off by default and set per window (the 🔕/🔔 button by **Acknowledge**, or `M`), so a second monitor does not double it.
+**Alarm sounds:** synthesised in the browser (no audio files):
+
+| Sound | When |
+|---|---|
+| Two-tone chime, repeating every 2.5 s | Annunciator windows flashing and not yet acknowledged |
+| Soft single tone, every 6 s | Ringback: an acknowledged alarm has cleared and waits for reset (only while nothing is flashing) |
+| Klaxon, three falling blasts | Reactor trip |
+| Rising whoop, twice | Safety injection actuated |
+| Two short pips | The advisor raises an urgent hint |
+
+Sound is set per window, so a second monitor does not double it: on in the main window, off in windows opened with **New window**. Toggle it with the 🔔/🔕 button by **Acknowledge** or `M`; the Plant menu also has a volume control. Browsers start audio only after a click or key press, so sounds begin after your first interaction.
 
 **Themes:** the header button (**▣ Modern** / **◉ Retro**) switches the window between the modern HMI and a retro analog control board. The retro board draws readings as needle dials and edgewise meters with coloured warning and alarm arcs, switches as bat-handle toggles, selectors as rotary switches (click a position, or the knob to step), commands as pushbuttons (red mushroom heads for trips and safety injection) and setpoints as stations with −/+ buttons (Shift for ×10) and a typed value. Annunciators become backlit tiles and trends become paper strip charts. The choice is per window, so one monitor can show the board and another the HMI; new windows start with the last theme chosen.
 
@@ -203,7 +213,7 @@ Follow the target with the turbine load setpoint, or switch on **Follow grid dis
 | `Shift`+`X` | Manual reactor trip |
 | `-` / `+` | Load setpoint −10 / +10 MWe (with Shift: 50 MWe) |
 | `A` | Acknowledge alarms |
-| `M` | Alarm horn on / off (this window) |
+| `M` | Alarm sounds on / off (this window) |
 | `H` | Advisor hints on / off |
 | `?` | Show all shortcuts |
 
