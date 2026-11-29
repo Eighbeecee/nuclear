@@ -6,7 +6,10 @@ A browser-based simulator of a pressurized water reactor (PWR) that one person c
 
 | Topic | Choice |
 |---|---|
-| Reactor | Generic 2-loop PWR, about 3000 MWt / 1000 MWe (a fictional plant) |
+| Reactor | "Unit 1": generic 2-loop PWR, about 3000 MWt / 1000 MWe |
+| Start states | Cold shutdown and hot standby, plus hot zero power, 50% and 100% shortcuts |
+| Burnup | Fixed core state for v1, with no BOL/MOL/EOL selection |
+| Deployment | GitHub Pages through GitHub Actions |
 | Platform | Browser: TypeScript, Vite, Canvas/SVG |
 | Physics | Point kinetics (6 delayed groups), xenon/iodine, decay heat, Doppler and moderator feedback, lumped thermal-hydraulics |
 | Usage | Sandbox, scenarios with faults, and grid demand with scoring |
@@ -62,7 +65,6 @@ Key principles:
   - **Doppler (fuel temperature):** about −2.5 pcm/K.
   - **Moderator temperature coefficient (MTC):** a function of boron concentration. It becomes less negative at high boron and can go slightly positive at beginning of life (BOL), which is a real operational nuance.
   - **Xenon and samarium:** computed by the poison model in 2.2.
-  - **Core burnup (optional):** a slider for BOL/MOL/EOL that shifts the MTC, boron worth and β-effective.
 - **Power** is split into prompt fission power plus decay heat.
 
 ### 2.2 Fission products and decay heat
@@ -120,7 +122,8 @@ Key principles:
 - electrical distribution beyond "offsite power available / diesels"
 - chemistry other than boron
 - refuelling
-- cold-shutdown heatup below about 280 °C is skipped at first; scenarios start at hot standby or hot zero power
+- full cold-shutdown detail: no residual heat removal (RHR) system and no solid-pressurizer operation. Cold start begins at about 60 °C and 2.8 MPa with the pressurizer bubble already drawn; the operator heats up with RCP heat and pressurizer heaters, using the steam dumps for control.
+- core burnup and cycle selection
 
 ## 3. Control and protection
 
@@ -160,13 +163,14 @@ With every subsystem in AUTO, one person can supervise the plant; switching subs
 
 ## 4. Game layer
 
-- **Sandbox:** pick a starting state (hot standby, hot zero power, 50% power or 100% power) and play freely.
+- **Sandbox:** pick a starting state (cold shutdown, hot standby, hot zero power, 50% power or 100% power) and play freely.
 - **Scenarios:** scripted initial conditions, objectives and timed or conditional events. Planned scenarios:
-  1. Approach to criticality from hot standby, using an inverse count-rate (1/M) plot
-  2. Power ascension to 100%
-  3. Load following a daily curve
-  4. Restart after a trip, racing the xenon peak
-  5. Faults: RCP trip, turbine trip, loss of main feedwater, stuck or dropped rod, PORV stuck open, SG tube rupture, small-break LOCA, loss of offsite power, instrument failures
+  1. Heatup from cold shutdown to hot standby (long, so it's best played at high time acceleration)
+  2. Approach to criticality from hot standby, using an inverse count-rate (1/M) plot
+  3. Power ascension to 100%
+  4. Load following a daily curve
+  5. Restart after a trip, racing the xenon peak
+  6. Faults: RCP trip, turbine trip, loss of main feedwater, stuck or dropped rod, PORV stuck open, SG tube rupture, small-break LOCA, loss of offsite power, instrument failures
 - **Fault injection:** faults can be triggered from a menu in sandbox mode, or randomly on harder difficulties.
 - **Grid demand mode:** follow a demand and price curve over a simulated day or week.
   - **Earns:** revenue in MWh × price.
@@ -217,10 +221,10 @@ With every subsystem in AUTO, one person can supervise the plant; switching subs
 
 Each milestone ends with something runnable, so you can steer as we go. M1–M4 can each have a minimal debug UI before the real UI arrives in M5.
 
-## 8. Open questions for you
+## 8. Resolved questions
 
-1. **Plant identity:** do you want a plant name or branding, or a generic label like "Unit 1"?
-2. **Cold shutdown heatup:** should it be added later (a long, slow scenario), or is starting at hot standby enough?
-3. **Loop count:** 2 loops is the plan. Do you want 4 for realism, at the cost of more panels to watch?
-4. **Burnup selection:** should the burnup slider (BOL/MOL/EOL) be in scope for v1?
-5. **Deployment:** do you want a GitHub Pages build set up?
+1. **Plant identity:** "Unit 1".
+2. **Start states:** both cold shutdown and hot standby are available.
+3. **Loops:** 2 loops for now.
+4. **Burnup selection:** not in scope.
+5. **Deployment:** GitHub Pages.
