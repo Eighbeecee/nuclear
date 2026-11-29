@@ -12,6 +12,7 @@ import type { Screen } from '../layout/types';
 import { createAnnunciator } from './annunciator';
 import { gridState, money } from './gridWidgets';
 import { scenarioState } from './scenarioWidgets';
+import { createTutorialPanel } from './tutorialWidgets';
 import { TREND_SPANS, TrendRegistry } from './trend';
 import { renderWidget, type Rendered } from './widgets';
 
@@ -243,9 +244,10 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   }
 
   // ---------------------------------------------------------------- Sidebar: alarms and event log
+  const tutorial = createTutorialPanel(ctx, { highlight });
   const ann = createAnnunciator(ctx);
   const events = h('ol', { className: 'log-list' });
-  const sidebar = h('div', { className: 'sidebar' }, ann.el, h('section', { className: 'log' }, h('h2', {}, 'Event log'), events));
+  const sidebar = h('div', { className: 'sidebar' }, tutorial.el, ann.el, h('section', { className: 'log' }, h('h2', {}, 'Event log'), events));
 
   root.replaceChildren(h('div', { className: 'app' }, header, tabs, h('div', { className: 'body' }, main, sidebar)));
 
@@ -289,6 +291,25 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     const m = mounted.get(active);
     if (m) for (const w of m.widgets) w.update();
     ann.update();
+    tutorial.update();
+  }
+
+  /** Tutorial "show me": open the screen holding the widgets for these ids and make them pulse. */
+  function highlight(ids: string[], screen: string): void {
+    const sel = ids.map((id) => `[data-ref~="${CSS.escape(id)}"]`).join(',');
+    if (!sel) return;
+    const order = [screen, active, ...SCREENS.map((s) => s.id)].filter(Boolean);
+    const target = order.map((id) => mounted.get(id)).find((m) => m && m.el.querySelector(sel));
+    if (!target) return;
+    show(target.screen.id);
+    const els = [...target.el.querySelectorAll<HTMLElement>(sel)];
+    els[0]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    for (const e of els) {
+      e.classList.remove('tut-highlight');
+      void e.getBoundingClientRect();
+      e.classList.add('tut-highlight');
+      setTimeout(() => e.classList.remove('tut-highlight'), 6000);
+    }
   }
 
   async function refreshTrends(): Promise<void> {

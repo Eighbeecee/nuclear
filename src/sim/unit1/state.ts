@@ -8,7 +8,9 @@ import type { CvcsState } from '../primary/cvcs';
 import type { PzrState } from '../primary/pressurizer';
 import type { RcsState } from '../primary/rcs';
 import type { SecondaryState } from '../secondary/secondary';
+import type { InvMState } from './aids';
 import type { GridRun } from './grid';
+import type { TutorialRun } from './tutorialRunner';
 
 export interface RpsState {
   /** First trip signal that tripped the reactor (empty when not tripped). */
@@ -103,6 +105,10 @@ export interface Unit1State {
   grid: GridRun | null;
   /** Pressurizer pressure control in automatic (for the difficulty multiplier). */
   pressureAuto: boolean;
+  /** Active tutorial, if any. */
+  tutorial: TutorialRun | null;
+  /** Inverse count rate (1/M) data for the approach to criticality. */
+  invm: InvMState;
 }
 
 export const rcsTotalMass = (s: Unit1State) => s.rcs.liquidMass + s.pzr.m;

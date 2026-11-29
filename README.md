@@ -2,7 +2,7 @@
 
 A browser-based pressurized water reactor simulator that one person can operate. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** M7 (grid demand and scoring) is complete. Besides the sandbox and 13 scenarios, you can now run the unit against the grid for a day or a week, earning money at market prices with penalties for imbalance, trips and unsafe operation. Next up: guided tutorials (M8).
+**Status:** M8 (guided tutorials) is complete. Four in-game tutorials teach heat-up, the approach to criticality, raising power and shutting down, and a written [operator guide](docs/operator-guide.md) covers the same procedures. Next up: the retro control-panel theme (M9).
 
 ## Development
 
@@ -31,7 +31,8 @@ npm run build      # production build in dist/
 | `src/control/pzrControl.ts` | Pressurizer pressure and level controllers |
 | `src/control/secondaryControl.ts` | Steam dumps (pressure and Tavg modes), ARVs, 3-element feedwater, AFW |
 | `src/sim/initialConditions.ts` | Starting-state definitions (cold shutdown through 100 % power) |
-| `src/sim/unit1/` | The Unit 1 `PlantModel`: state, inputs, tags, initial conditions, step order, protection wiring, alarms, faults (`faults.ts`), scenarios (`scenarios.ts`, `scenarioRunner.ts`), grid mode (`grid.ts`) and commands (`index.ts`) |
+| `src/sim/unit1/` | The Unit 1 `PlantModel`: state, inputs, tags, initial conditions, step order, protection wiring, alarms, faults (`faults.ts`), scenarios (`scenarios.ts`, `scenarioRunner.ts`), grid mode (`grid.ts`), tutorials (`tutorials.ts`, `tutorialRunner.ts`), operator aids (`aids.ts`) and commands (`index.ts`) |
+| `docs/operator-guide.md` | Written operating procedures, key numbers and setpoints |
 | `src/control/rodControl.ts` | Automatic rod control (Tavg/Tref, 8–72 steps/min, C-5 withdrawal block) |
 | `src/control/rps.ts` | Reactor trips, permissives, SI signal |
 | `src/control/annunciator.ts` | Alarm windows: alert, acknowledge, ringback |
@@ -116,13 +117,13 @@ Always automatic: pressurizer level and letdown, SG feedwater valves, AFW valves
 | Screen | What's on it |
 |---|---|
 | Overview (`1`) | Animated plant mimic (click a component to open its screen); plant status; rod mode, boron target and reactor trip; turbine load |
-| Reactor (`2`) | Source, intermediate and power range; rod positions and rod control; reactivity breakdown; boron; core heat; power trend |
+| Reactor (`2`) | Source, intermediate and power range; rod positions and rod control; startup aids (1/M plot, estimated critical position, critical boron); reactivity breakdown; boron; core heat; power trend |
 | Primary (`3`) | Coolant temperatures and flow; RCPs; pressurizer with setpoints and relief valves; pressure control; inventory and RHR; pressurizer trends |
 | Secondary (`4`) | Both steam generators; turbine-generator (latch, synchronise, load); steam dumps and MSIVs; feedwater and AFW; trends |
 | Protection (`5`) | Trip status and first-out; permissives; ΔT trip margins; safety injection |
 | Trends (`6`) | Power, temperatures, pressure, levels, reactivity and source range; spans from 5 minutes to 48 hours, with hover readout |
 | Grid (`8`) | Grid session setup and report, dispatch target vs. output, forecast chart (target, price and actual output), score breakdown and shift log |
-| Scenarios (`7`) | Current scenario with live objectives, the scenario library, and fault injection for the sandbox |
+| Learn & scenarios (`7`) | Tutorials, current scenario with live objectives, the scenario library, and fault injection for the sandbox |
 | Debug (`0`) | The developer panel: every tag and input. Also available alone at `?debug` |
 
 **Multiple monitors:** **⧉ New window** in the header opens another window on the same running plant. Drag it to a second monitor and pick any screen; every window controls the same simulation, and closing one leaves the others running. This uses a SharedWorker. In browsers without it, such as Chrome on Android, the button is hidden. A separate browser tab is still an independent plant.
@@ -130,6 +131,17 @@ Always automatic: pressurizer level and letdown, SG feedwater valves, AFW valves
 The alarm panel (35 annunciator windows) and the event log are always on the right. The header shows the clock, speed, key readings and trip status; the **Plant** menu holds restart, quick save/load and file export/import.
 
 Screens are described as data in `src/ui/layout/screens.ts` and drawn by the renderer in `src/ui/modern/`, so a second theme (M8) can reuse them.
+
+### Tutorials
+
+| Tutorial | Starts at | Teaches |
+|---|---|---|
+| 1. Cold shutdown to hot standby | Cold shutdown | The screens; dilution; raising pressure ahead of temperature; taking RHR out; reaching hot standby |
+| 2. Approach to criticality | Hot standby | ECP, withdrawing in stages, the 1/M plot, recognising criticality, levelling off at hot zero power |
+| 3. Raising power | Hot zero power | Raising power, main feedwater, latching and synchronising the turbine, loading on auto rods, xenon and dilution |
+| 4. Reducing power and shutting down | 100 % | Unloading with auto rods, the insertion limit and xenon, taking the turbine off line, inserting rods to hot standby |
+
+A docked panel on the right shows each step with its instruction, a "Why?" explanation, hints if you're stuck and warnings (for example low subcooling). **Show me** opens the right screen and highlights the controls involved. The tutorial can pause at each new step and suggests a speed for slow stretches. Steps complete themselves when their condition is met; steps without a condition advance with **Next**. Completed tutorials are ticked in the library. Tutorials run inside the simulation, so they are saved with the game.
 
 ### Scenarios and faults
 

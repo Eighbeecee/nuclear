@@ -17,6 +17,7 @@ import { initPzr, pzrHeatLoss } from '../primary/pressurizer';
 import { CL, coreFlowFrac, coreModTemp, loopTavg, LP, steadyRcs } from '../primary/rcs';
 import { initSecondary, trefFor, turbineLoad } from '../secondary/secondary';
 import { hL, satP } from '../water/water';
+import { newInvM } from './aids';
 import { activeAlarms, ALARMS } from './alarms';
 import type { Unit1State } from './state';
 
@@ -102,6 +103,8 @@ function buildInit(ic: InitialCondition): PlantInit {
     scenario: null,
     grid: null,
     pressureAuto: true,
+    tutorial: null,
+    invm: newInvM(),
   };
   // Alarms that are already in at the start are shown as acknowledged.
   state.ann = initAnnunciator(ALARMS, activeAlarms(state));

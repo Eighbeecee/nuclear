@@ -47,6 +47,8 @@ import {
 } from './faults';
 import { autoDispatchSetpoint, stepGrid } from './grid';
 import { stepScenario } from './scenarioRunner';
+import { stepInvM } from './aids';
+import { stepTutorial } from './tutorialRunner';
 import { tripTurbine } from '../secondary/turbine';
 import { stepEsf, stepRps } from './protection';
 import { rcsTotalMass, type Unit1State } from './state';
@@ -262,4 +264,6 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
   stepAnnunciator(s.ann, ALARMS, activeAlarms(s), Boolean(inputs['ALARM.ACK']), ctx.emit);
   stepScenario(s, dt, ctx);
   stepGrid(s, inputs, dt, ctx);
+  stepInvM(s, dt);
+  stepTutorial(s, dt, ctx);
 }

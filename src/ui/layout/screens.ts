@@ -71,6 +71,16 @@ export const SCREENS: Screen[] = [
         ],
       },
       {
+        title: 'Startup aids',
+        widgets: [
+          { kind: 'invm' },
+          { kind: 'value', tag: 'NI.INVM.PREDICT', label: '1/M predicted critical position' },
+          { kind: 'value', tag: 'RX.ECP.COUNTER', label: 'Estimated critical position (counter)' },
+          { kind: 'value', tag: 'RX.ECP.BANK_D', label: 'ECP as bank D position' },
+          { kind: 'value', tag: 'RX.CRIT_BORON', label: 'Critical boron with rods where they are' },
+        ],
+      },
+      {
         title: 'Reactivity',
         widgets: [
           { kind: 'reactivity' },
@@ -321,9 +331,10 @@ export const SCREENS: Screen[] = [
   },
   {
     id: 'scenarios',
-    title: 'Scenarios',
+    title: 'Learn & scenarios',
     key: '7',
     panels: [
+      { title: 'Tutorials', widgets: [{ kind: 'tutorials' }] },
       { title: 'Current scenario', widgets: [{ kind: 'scenario' }] },
       { title: 'Scenario library', span: 2, widgets: [{ kind: 'scenarioList' }] },
       { title: 'Fault injection (sandbox)', widgets: [{ kind: 'faults' }] },

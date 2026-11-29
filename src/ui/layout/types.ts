@@ -38,6 +38,8 @@ export type Widget =
   | { kind: 'gridSession' }
   | { kind: 'gridForecast' }
   | { kind: 'gridScore' }
+  | { kind: 'invm' }
+  | { kind: 'tutorials' }
   | { kind: 'note'; text: string };
 
 export interface Panel {

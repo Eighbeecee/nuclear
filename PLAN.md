@@ -186,9 +186,13 @@ The operator surface was simplified in M4 so one person can run the plant as a g
   - **Random faults:** unannounced, about one every 6 hours, drawn from a weighted list and repaired by maintenance after 10 minutes to 3 hours.
 - **Save/load:** quick save to the browser, plus file export and import.
 
-### 4.1 Guided tutorials
+### 4.1 Guided tutorials (built in M8)
 
-Step-by-step lessons played inside the simulator, plus a written operator guide covering the same ground.
+Step-by-step lessons played inside the simulator, plus a written operator guide covering the same ground. As built:
+- The tutorials run inside the simulation (saved with the game).
+- Each one has scripted end-to-end tests proving it can be completed.
+- The 1/M plot records a baseline at the first withdrawal and a point each time the rods have been still for a minute.
+- The ECP and critical boron are computed live from the current core state.
 
 **How a tutorial works:**
 - It builds on the scenario engine (M6). Each tutorial is a sequence of **steps**, and each step has:
@@ -257,10 +261,10 @@ Step-by-step lessons played inside the simulator, plus a written operator guide 
   4. **Secondary:** both SGs, the turbine-generator, steam dumps and MSIVs, feedwater and AFW.
   5. **Protection:** trip status and first-out, permissives, ΔT trip margins and safety injection.
   6. **Trends:** charts with axes, live legends and hover readouts, over spans from 5 minutes to 48 hours.
-  7. **Scenarios:** current scenario progress, the scenario library and sandbox fault injection.
+  7. **Learn & scenarios:** tutorials, current scenario progress, the scenario library and sandbox fault injection.
   - A **Debug** tab shows every tag and input.
   8. **Grid:** session setup and report, dispatch, a forecast chart, the score breakdown and a shift log.
-  - The **tutorial (M8)** panel comes later.
+  - The **tutorial panel** docks at the top of the sidebar while a tutorial runs.
 - **Always visible:**
   - **Header:** clock, speed, key readings, trip and scenario status, the Plant menu (restart, save/load) and **New window**.
   - **Sidebar:** the alarm panel and the event log.
@@ -300,7 +304,7 @@ About 150 tests run in CI on every push (per-test timeout 60 s, since plant test
 
 ## 7. Milestones
 
-**Progress:** M0–M7 are complete.
+**Progress:** M0–M8 are complete.
 
 **Design direction (from M4 on):** the plant should be playable by one person. Physics stays detailed, but the operator surface stays small: routine plumbing is automatic, and controls exist only where the decision is interesting (rods, boron, load, pumps, turbine, safety systems). New features should follow this rule.
 

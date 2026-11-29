@@ -312,3 +312,33 @@
 .grid-final strong { font-size: 22px; font-family: var(--mono); }
 .grid-canvas[hidden] { display: none; }
 .grid-log { max-height: 220px; }
+
+/* ---------------------------------------------------------------- Tutorials */
+.tutorial-panel { padding: 12px; border-bottom: 1px solid var(--border); background: linear-gradient(rgba(79, 163, 255, 0.08), transparent); }
+.tutorial-panel[hidden] { display: none; }
+.tut-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.tut-title { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.tut-close { padding: 2px 8px; font-size: 12px; }
+.tut-body { display: flex; flex-direction: column; gap: 8px; }
+.tut-progress { font-size: 11px; color: var(--muted); }
+.tut-step-title { margin: 0; font-size: 16px; }
+.tut-text { margin: 0; font-size: 14px; line-height: 1.5; }
+.tut-why { font-size: 13px; color: var(--muted); }
+.tut-why summary { cursor: pointer; color: var(--accent); }
+.tut-why p { margin: 6px 0 0; line-height: 1.5; }
+.tut-why[hidden], .tut-hint[hidden], .tut-hold[hidden], .tut-result[hidden] { display: none; }
+.tut-hint { margin: 0; font-size: 13px; color: var(--warn); }
+.tut-hold { font-size: 12px; color: var(--ok); font-family: var(--mono); }
+.tut-warning { margin: 0; padding: 6px 8px; border-radius: 6px; background: rgba(245, 179, 1, 0.15); color: var(--warn); font-size: 13px; }
+.tut-result { margin: 0; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
+.tut-result.complete { background: rgba(63, 191, 111, 0.15); color: var(--ok); }
+.tut-result.failed { background: rgba(255, 77, 79, 0.15); color: var(--alarm); }
+.tut-actions, .tut-nav { display: flex; gap: 6px; }
+.tut-actions .w-btn, .tut-nav .w-btn { flex: 1; padding: 7px 10px; font-size: 13px; }
+.tut-nav .w-btn:disabled { opacity: 0.4; cursor: default; }
+.tut-pause { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.tut-tick { color: var(--ok); font-size: 12px; white-space: nowrap; }
+.w-tutorials { display: flex; flex-direction: column; gap: 8px; }
+.tut-highlight { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; animation: tut-pulse 1s ease-in-out 6; }
+@keyframes tut-pulse { 50% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .tut-highlight { animation: none; } }

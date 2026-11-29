@@ -6,6 +6,7 @@ import { formatValue } from '../format';
 import type { Widget } from '../layout/types';
 import { gridForecastWidget, gridScoreWidget, gridSessionWidget } from './gridWidgets';
 import { createMimic } from './mimic';
+import { invmWidget, tutorialsWidget } from './tutorialWidgets';
 import { faultsWidget, scenarioListWidget, scenarioWidget } from './scenarioWidgets';
 import { TrendChart, type TrendRegistry } from './trend';
 
@@ -35,7 +36,38 @@ function fmt(ctx: UiContext, id: string): string {
   return formatValue(ctx.value(id), tagDef(ctx, id));
 }
 
+/** Tag/input ids a widget shows, used to find it for tutorial highlighting ("show me"). */
+export function widgetRefs(w: Widget): string[] {
+  switch (w.kind) {
+    case 'value':
+    case 'lamp':
+      return [w.tag];
+    case 'bar':
+      return [w.tag];
+    case 'switch':
+    case 'select':
+    case 'button':
+      return [w.input];
+    case 'slider':
+      return [w.input, ...(w.readback ? [w.readback] : [])];
+    case 'trend':
+      return w.pens.map((p) => p.tag);
+    case 'rods':
+      return ['ROD.OVERLAP.COUNTER', 'ROD.INSERTION_LIMIT', 'ROD.CD.POS'];
+    case 'reactivity':
+      return ['RX.RHO.TOTAL'];
+    default:
+      return [w.kind];
+  }
+}
+
 export function renderWidget(w: Widget, ctx: UiContext, trends: TrendRegistry): Rendered {
+  const r = renderWidgetInner(w, ctx, trends);
+  (r.el as HTMLElement | SVGElement).dataset.ref = widgetRefs(w).join(' ');
+  return r;
+}
+
+function renderWidgetInner(w: Widget, ctx: UiContext, trends: TrendRegistry): Rendered {
   switch (w.kind) {
     case 'value':
       return valueWidget(w, ctx);
@@ -75,6 +107,10 @@ export function renderWidget(w: Widget, ctx: UiContext, trends: TrendRegistry): 
       return gridForecastWidget(ctx);
     case 'gridScore':
       return gridScoreWidget(ctx);
+    case 'invm':
+      return invmWidget(ctx);
+    case 'tutorials':
+      return tutorialsWidget(ctx);
     case 'note':
       return { el: h('p', { className: 'w-note' }, w.text), update: NOOP };
   }

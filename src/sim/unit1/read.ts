@@ -16,6 +16,8 @@ import { tsat } from '../water/water';
 import { ALARMS, rodInsertionLimit } from './alarms';
 import { fault, FAULTS, PZR_P_FAULT_BIAS, TAVG_FAULT_BIAS } from './faults';
 import { scenarioSummary } from './scenarioSummary';
+import { bankDForCounter, criticalBoron, estimatedCriticalCounter, invMSummary } from './aids';
+import { tutorialSummary } from './tutorialSummary';
 import { averageMultiplier, BLOCK_SECONDS, dispatchAt, gridSummary, profit as gridProfit, score as gridScore } from './grid';
 import { loopDtPct, plantPermissives } from './protection';
 import { rcsTotalMass, type Unit1State } from './state';
@@ -134,6 +136,14 @@ export function readPlant(s: Unit1State, out: TagValues): void {
   for (const a of ALARMS) out[`ALM.${a.id}`] = s.ann.windows[a.id] ?? 0;
   out['SCN.STATE'] = scenarioSummary(s);
   out['GRID.STATE'] = gridSummary(s);
+  out['TUT.STATE'] = tutorialSummary(s);
+  const ecp = estimatedCriticalCounter(s);
+  out['RX.ECP.COUNTER'] = ecp;
+  out['RX.ECP.BANK_D'] = bankDForCounter(ecp);
+  out['RX.CRIT_BORON'] = criticalBoron(s);
+  const invm = invMSummary(s);
+  out['NI.INVM.STATE'] = JSON.stringify(invm.points);
+  out['NI.INVM.PREDICT'] = invm.predicted;
   const g = s.grid;
   if (g) {
     const now = dispatchAt(g, g.elapsed);
