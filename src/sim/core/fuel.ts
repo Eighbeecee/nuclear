@@ -22,7 +22,11 @@ export function steadyFuel(power: number, modTemp: number, flowFrac = 1): FuelSt
   return { clad, fuel: clad + power * R_FUEL_TO_CLAD };
 }
 
-export function stepFuel(s: FuelState, power: number, modTemp: number, flowFrac: number, dt: number): void {
+/**
+ * Advance fuel and clad temperatures. Returns the heat transferred to the
+ * coolant during the step, as a fraction of rated power.
+ */
+export function stepFuel(s: FuelState, power: number, modTemp: number, flowFrac: number, dt: number): number {
   const rcm = filmResistance(flowFrac);
   // Implicit (backward Euler) solve of the coupled 2x2 linear system.
   const a11 = C_FUEL / dt + 1 / R_FUEL_TO_CLAD;
@@ -34,4 +38,5 @@ export function stepFuel(s: FuelState, power: number, modTemp: number, flowFrac:
   const det = a11 * a22 - a12 * a21;
   s.fuel = (b1 * a22 - a12 * b2) / det;
   s.clad = (a11 * b2 - a21 * b1) / det;
+  return (s.clad - modTemp) / rcm;
 }

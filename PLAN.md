@@ -122,7 +122,7 @@ Key principles:
 - electrical distribution beyond "offsite power available / diesels"
 - chemistry other than boron
 - refuelling
-- full cold-shutdown detail: no residual heat removal (RHR) system and no solid-pressurizer operation. Cold start begins at about 60 °C and 2.8 MPa with the pressurizer bubble already drawn; the operator heats up with RCP heat and pressurizer heaters, using the steam dumps for control.
+- full cold-shutdown detail: RHR is a single simplified heat exchanger (added in M2 so cold shutdown can hold steady), and there is no solid-pressurizer operation. Cold start begins at about 60 °C and 2.8 MPa with the pressurizer bubble already drawn; the operator heats up with RCP heat and pressurizer heaters, using the steam dumps for control.
 - core burnup and cycle selection
 
 ## 3. Control and protection
@@ -206,7 +206,7 @@ With every subsystem in AUTO, one person can supervise the plant; switching subs
 
 ## 7. Milestones
 
-**Progress:** M0 and M1 are complete.
+**Progress:** M0, M1 and M2 are complete.
 
 | # | Milestone | Deliverable |
 |---|---|---|

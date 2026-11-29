@@ -143,3 +143,98 @@ export const SUR_FILTER_TAU = 2.0;
 // ---------------------------------------------------------------- Interim core protection (full RPS in M4)
 export const TRIP_HIGH_FLUX_PCT = 109;
 export const TRIP_HIGH_SUR_DPM = 5;
+
+// ================================================================ M2: primary system
+// ---------------------------------------------------------------- RCS loops
+export const N_LOOPS = 2;
+/** Rated mass flow per loop, kg/s (2 loops ≈ 3000 MWt at a 33 K core ΔT). */
+export const LOOP_FLOW_RATED = 8300;
+/** With one pump stopped, the running loop's flow rises (lower system resistance). */
+export const SINGLE_PUMP_FLOW_FACTOR = 1.15;
+/** Natural-circulation flow fraction per loop = NC_COEFF · (core heat fraction)^(1/3). */
+export const NC_COEFF = 0.15;
+/** Node volumes, m³. */
+export const V_LOWER_PLENUM = 40;
+export const V_CORE = 25;
+export const V_UPPER_PLENUM = 35;
+export const V_HOT_LEG = 5;
+export const V_SG_PRIMARY = 30;
+export const V_COLD_LEG = 10;
+/** Structural metal heat capacity in contact with the coolant, MJ/K, spread by volume. */
+export const RCS_METAL_HEAT_CAPACITY = 700;
+/** Nominal RCS operating pressure, MPa. */
+export const RCS_P_NOMINAL = 15.51;
+
+// ---------------------------------------------------------------- Reactor coolant pumps
+/** Pump heat added to the coolant per pump at full speed, MW. */
+export const RCP_HEAT_MW = 6;
+/** Coastdown: speed ω follows 1/(1 + t/τ) after a trip. */
+export const RCP_COASTDOWN_TAU = 12;
+/** Start-up time constant, s. */
+export const RCP_START_TAU = 5;
+/** Minimum RCS pressure to start an RCP (seal / NPSH limit), MPa. */
+export const RCP_MIN_START_PRESSURE = 2.2;
+
+// ---------------------------------------------------------------- Steam generators (M2 stand-in)
+/** Overall conductance per SG, MW/K (NTU ≈ 1.93 at rated flow). */
+export const SG_UA = 87;
+/** Secondary heat capacity per SG (water and metal), MJ/K. */
+export const SG_SECONDARY_HEAT_CAPACITY = 250;
+/** Steam dump gain per SG, MW per K above the dump setpoint's saturation temperature (stiff: SG pressure ≈ setpoint). */
+export const SG_DUMP_GAIN = 5000;
+/** Maximum steam removal per SG, MW. */
+export const SG_DUMP_MAX_MW = 1800;
+
+// ---------------------------------------------------------------- Residual heat removal (simplified)
+/** RHR heat exchanger conductance at 100 % flow, MW/K. */
+export const RHR_UA = 1.5;
+/** Component cooling water temperature, °C. */
+export const RHR_SINK_TEMP = 35;
+/** RHR is interlocked off above this RCS pressure, MPa. */
+export const RHR_MAX_PRESSURE = 3.1;
+/** RHR cannot be placed in service above this RCS temperature, °C. */
+export const RHR_MAX_TEMP = 180;
+
+// ---------------------------------------------------------------- Pressurizer
+export const PZR_VOLUME = 45; // m³
+/** Programmed level: LEVEL_NOLOAD at Tavg ≤ TAVG_HZP rising to LEVEL_FULL at TAVG_HFP, %. */
+export const PZR_LEVEL_NOLOAD = 25;
+export const PZR_LEVEL_FULL = 55;
+export const PZR_HEATER_PROP_MW = 0.5;
+export const PZR_HEATER_BACKUP_MW = 1.3;
+/** Heaters are cut off below this level to protect them, %. */
+export const PZR_HEATER_CUTOFF_LEVEL = 17;
+/** Maximum spray flow with both RCPs at speed, kg/s. */
+export const PZR_SPRAY_MAX = 25;
+/** Continuous spray bypass flow (keeps spray lines warm) with RCPs running, kg/s. */
+export const PZR_SPRAY_BYPASS = 0.5;
+/** Ambient heat loss at normal operating temperature, MW. */
+export const PZR_HEAT_LOSS_MW = 0.15;
+/** Insurge water stratifies at the bottom and mixes into the bulk with this time constant, s. */
+export const PZR_INSURGE_MIX_TAU = 900;
+/** PORV relief capacity (both valves) at 16 MPa, kg/s; auto open/close pressures, MPa. */
+export const PORV_CAPACITY = 50;
+export const PORV_OPEN_P = 16.2;
+export const PORV_CLOSE_P = 16.0;
+/** Code safety valves: lift/reseat pressures, MPa, and total capacity at lift, kg/s. */
+export const SAFETY_OPEN_P = 17.2;
+export const SAFETY_CLOSE_P = 16.9;
+export const SAFETY_CAPACITY = 150;
+
+// ---------------------------------------------------------------- CVCS
+export const LETDOWN_OPTIONS = [0, 4.5, 7.5]; // kg/s by orifice selection
+export const CHARGING_MAX = 15; // kg/s
+export const VCT_CAPACITY = 12000; // kg at 100 % level
+export const VCT_AUTO_MAKEUP_START = 20; // %
+export const VCT_AUTO_MAKEUP_STOP = 40; // %
+export const VCT_DIVERT_START = 70; // %
+export const VCT_DIVERT_STOP = 65; // %
+export const BORIC_ACID_PPM = 7000;
+export const MAKEUP_RATE_MAX = 8; // kg/s
+
+// ---------------------------------------------------------------- Interim protection additions
+export const TRIP_PZR_HIGH_P = 16.55;
+export const TRIP_PZR_LOW_P = 13.4;
+export const TRIP_LOW_FLOW_PCT = 87;
+/** Low-pressure and low-flow trips are blocked below this power-range level, %. */
+export const TRIP_LOW_POWER_BLOCK_PCT = 10;
