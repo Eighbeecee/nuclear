@@ -99,7 +99,8 @@ export function fuelCentreline(core: CoreState): number {
 /** k-effective from total reactivity. */
 export const keff = (rhoPcm: number) => 1 / (1 - rhoPcm * 1e-5);
 
-export function stepCore(core: CoreState, rodCmd: RodCommand, b: CoreBoundary, dt: number): void {
+/** Advance the core. Returns heat delivered to the coolant this step, as a fraction of rated power. */
+export function stepCore(core: CoreState, rodCmd: RodCommand, b: CoreBoundary, dt: number): number {
   stepRods(core.rods, rodCmd, core.tripped, dt);
   core.rho = computeReactivity(core, b);
   const n0 = core.kinetics.n;
@@ -107,9 +108,10 @@ export function stepCore(core: CoreState, rodCmd: RodCommand, b: CoreBoundary, d
   // Step-average fission power drives the slower processes.
   const nAvg = 0.5 * (n0 + core.kinetics.n);
   stepDecayHeat(core.decayHeat, nAvg, dt);
-  stepFuel(core.fuel, thermalPower(core), b.modTemp, b.flowFrac, dt);
+  const toCoolant = stepFuel(core.fuel, thermalPower(core), b.modTemp, b.flowFrac, dt);
   stepPoisons(core.poisons, nAvg, dt);
   stepNis(core.nis, core.kinetics.n, dt);
+  return toCoolant;
 }
 
 // ---------------------------------------------------------------- Initial conditions
