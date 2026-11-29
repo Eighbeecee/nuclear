@@ -42,6 +42,10 @@ export function retroWidget(w: Widget, ctx: UiContext): Rendered | undefined {
       return pushbutton(w, ctx);
     case 'slider':
       return setpoint(w, ctx);
+    case 'rods':
+      return rodPositions(ctx);
+    case 'reactivity':
+      return reactivityMeters(ctx);
     default:
       return undefined;
   }
@@ -145,7 +149,7 @@ function dial(w: Extract<Widget, { kind: 'value' }>, ctx: UiContext): Rendered {
     el,
     update() {
       const v = ctx.num(w.tag);
-      needle.setAttribute('transform', `rotate(${angleFor(sc.frac(v))} ${cx} ${cy})`);
+      needle.style.transform = `rotate(${angleFor(sc.frac(v))}deg)`;
       readout.textContent = formatValue(ctx.value(w.tag), def);
       const out = (rg?: [number, number]) => rg !== undefined && Number.isFinite(v) && (v < rg[0] || v > rg[1]);
       readout.classList.toggle('alarm', out(w.alarm));
@@ -163,7 +167,12 @@ function counter(w: Extract<Widget, { kind: 'value' }>, ctx: UiContext): Rendere
   return {
     el,
     update() {
-      win.textContent = formatValue(ctx.value(w.tag), def);
+      const v = ctx.value(w.tag);
+      const text = formatValue(v, def);
+      if (text === win.textContent) return;
+      win.textContent = text;
+      win.classList.toggle('text', typeof v === 'string');
+      fitText(win);
     },
   };
 }
@@ -195,7 +204,7 @@ function edgewise(w: Extract<Widget, { kind: 'bar' }>, ctx: UiContext): Rendered
     el,
     update() {
       const v = ctx.num(w.tag);
-      pointer.setAttribute('transform', `translate(${x(sc.frac(v))} 0)`);
+      pointer.style.transform = `translateX(${x(sc.frac(v))}px)`;
       readout.textContent = `${formatValue(ctx.value(w.tag), def)}${def.unit ? ` ${def.unit}` : ''}`;
       for (const { m, tri } of marks) {
         const mv = m.value ?? (m.tag ? ctx.num(m.tag) : m.input ? Number(ctx.input(m.input)) : NaN);
@@ -226,15 +235,24 @@ function lamp(w: Extract<Widget, { kind: 'lamp' }>, ctx: UiContext): Rendered {
 
 function toggle(w: Extract<Widget, { kind: 'switch' }>, ctx: UiContext): Rendered {
   const def = inputDef(ctx, w.input);
+  // The bat is drawn pointing up from the pivot; OFF mirrors it through the pivot, so the
+  // animation reads as the lever swinging towards and past the viewer.
   const handle = svg('g', { class: 'rw-bat' });
-  handle.append(svg('rect', { x: 25, y: 17, width: 10, height: 24, rx: 5 }), svg('circle', { cx: 30, cy: 17, r: 7 }));
+  handle.append(
+    svg('path', { d: 'M26 40 L27.5 16 L32.5 16 L34 40 Z', class: 'rw-bat-shaft' }),
+    svg('ellipse', { cx: 30, cy: 15, rx: 6.5, ry: 5.5, class: 'rw-bat-tip' }),
+    svg('ellipse', { cx: 28.2, cy: 13.4, rx: 2.2, ry: 1.5, class: 'rw-bat-shine' }),
+  );
   const face = svg('svg', { viewBox: '0 0 60 80', class: 'rw-toggle-svg' });
+  const onLabel = svg('text', { x: 30, y: 7, class: 'rw-pos-label', 'text-anchor': 'middle' }, 'ON');
+  const offLabel = svg('text', { x: 30, y: 78, class: 'rw-pos-label', 'text-anchor': 'middle' }, 'OFF');
   face.append(
-    svg('text', { x: 30, y: 9, class: 'rw-pos-label', 'text-anchor': 'middle' }, 'ON'),
+    onLabel,
     svg('rect', { x: 10, y: 28, width: 40, height: 24, rx: 4, class: 'rw-escutcheon' }),
-    svg('circle', { cx: 30, cy: 40, r: 7, class: 'rw-pivot' }),
     handle,
-    svg('text', { x: 30, y: 77, class: 'rw-pos-label', 'text-anchor': 'middle' }, 'OFF'),
+    svg('circle', { cx: 30, cy: 40, r: 7, class: 'rw-pivot' }),
+    svg('circle', { cx: 30, cy: 40, r: 3, class: 'rw-pivot-nut' }),
+    offLabel,
   );
   const btn = h('button', { type: 'button', className: 'rw-toggle-btn', role: 'switch', ariaLabel: w.label ?? def.label }, face);
   btn.onclick = () => ctx.set(w.input, !ctx.input(w.input));
@@ -244,7 +262,9 @@ function toggle(w: Extract<Widget, { kind: 'switch' }>, ctx: UiContext): Rendere
     update() {
       const on = Boolean(ctx.input(w.input));
       btn.setAttribute('aria-checked', String(on));
-      handle.setAttribute('transform', on ? '' : 'rotate(180 30 40)');
+      handle.classList.toggle('off', !on);
+      offLabel.classList.toggle('on', !on);
+      onLabel.classList.toggle('on', on);
       btn.classList.toggle('on', on);
     },
   };
@@ -263,7 +283,10 @@ function rotary(w: Extract<Widget, { kind: 'select' }>, ctx: UiContext): Rendere
   const face = svg('svg', { viewBox: '0 0 140 100', class: 'rw-rotary-svg' });
   const labels = opts.map((o, i) => {
     const [lx, ly] = polar(cx, cy, 44, angles[i]!);
-    const t = svg('text', { x: lx, y: ly, class: 'rw-pos-label clickable', 'text-anchor': 'middle' }, o.label.length > 12 ? `${o.label.slice(0, 11)}…` : o.label);
+    // Long position names wrap onto two engraved lines ("Control / banks").
+    const lines = wrapLabel(o.label);
+    const t = svg('text', { x: lx, y: ly - (lines.length - 1) * 4.5, class: 'rw-pos-label clickable', 'text-anchor': 'middle' });
+    lines.forEach((line, k) => t.append(svg('tspan', { x: lx, dy: k ? 9 : 0 }, line)));
     t.append(svg('title', {}, o.label));
     t.addEventListener('click', () => ctx.set(w.input, o.value));
     const [dx, dy] = polar(cx, cy, 30, angles[i]!);
@@ -283,7 +306,8 @@ function rotary(w: Extract<Widget, { kind: 'select' }>, ctx: UiContext): Rendere
     el,
     update() {
       const i = Math.max(0, opts.findIndex((o) => o.value === Number(ctx.input(w.input))));
-      knob.setAttribute('transform', `rotate(${angles[i] ?? 0} ${cx} ${cy})`);
+      knob.style.transform = `rotate(${angles[i] ?? 0}deg)`;
+      knob.style.transformOrigin = `${cx}px ${cy}px`;
       labels.forEach((t, k) => t.classList.toggle('on', k === i));
     },
   };
@@ -293,7 +317,8 @@ function rotary(w: Extract<Widget, { kind: 'select' }>, ctx: UiContext): Rendere
 
 function pushbutton(w: Extract<Widget, { kind: 'button' }>, ctx: UiContext): Rendered {
   const def = inputDef(ctx, w.input);
-  const cap = h('span', { className: 'rw-cap' });
+  const legend = w.input.endsWith('.OUT') ? '▲' : w.input.endsWith('.IN') ? '▼' : '';
+  const cap = h('span', { className: 'rw-cap' }, legend);
   const btn = h('button', { type: 'button', className: `rw-push ${w.style ?? 'normal'}`, ariaLabel: w.label ?? def.label }, cap);
   if (def.kind === 'button') ctx.bindHold(btn, w.input);
   else btn.onclick = () => ctx.set(w.input, !ctx.input(w.input));
@@ -315,6 +340,10 @@ function setpoint(w: Extract<Widget, { kind: 'slider' }>, ctx: UiContext): Rende
   const win = h('div', { className: 'rw-window big amber' });
   const readback = w.readback ? h('div', { className: 'rw-readback' }) : null;
   const range = h('input', { type: 'range', className: 'rw-range', min: String(def.min ?? 0), max: String(def.max ?? 100), step: String(step) });
+  const lo = def.min ?? 0;
+  const hi = def.max ?? 100;
+  const scaleLabels = [lo, (lo + hi) / 2, hi].map((v) => h('span', {}, formatValue(v, { precision: Math.abs(hi - lo) < 20 ? 1 : 0 })));
+  const fader = h('div', { className: 'rw-fader' }, h('div', { className: 'rw-fader-slot' }), range, h('div', { className: 'rw-fader-ticks' }), h('div', { className: 'rw-fader-scale' }, ...scaleLabels));
   let dragging = false;
   range.addEventListener('pointerdown', () => (dragging = true));
   range.addEventListener('pointerup', () => (dragging = false));
@@ -337,7 +366,7 @@ function setpoint(w: Extract<Widget, { kind: 'slider' }>, ctx: UiContext): Rende
     { className: 'rw-setpoint rw-wide', title: w.input },
     plate(w.label ?? def.label),
     h('div', { className: 'rw-sp-row' }, minus, win, def.unit ? h('span', { className: 'rw-unit' }, def.unit) : null, plus),
-    range,
+    fader,
     readback,
   );
   return {
@@ -352,4 +381,149 @@ function setpoint(w: Extract<Widget, { kind: 'slider' }>, ctx: UiContext): Rende
       }
     },
   };
+}
+
+// ---------------------------------------------------------------- Text fitting
+
+/** Shrink a window's font until its text fits (status words such as "Rolling → 1800 rpm"). */
+function fitText(el: HTMLElement): void {
+  el.style.fontSize = '';
+  if (!el.isConnected || !el.clientWidth) {
+    requestAnimationFrame(() => el.isConnected && el.clientWidth && fitText(el));
+    return;
+  }
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  while (el.scrollWidth > el.clientWidth + 1 && size > 9) {
+    size -= 1;
+    el.style.fontSize = `${size}px`;
+  }
+}
+
+// ---------------------------------------------------------------- Rod position indicators
+
+const ROD_BANKS = [
+  ['SA', 'SA'],
+  ['SB', 'SB'],
+  ['CA', 'A'],
+  ['CB', 'B'],
+  ['CC', 'C'],
+  ['CD', 'D'],
+] as const;
+const ROD_STEPS = 228;
+
+/** One vertical edgewise indicator per bank (0 at the bottom, 228 fully withdrawn) with a step counter. */
+function rodPositions(ctx: UiContext): Rendered {
+  const top = 8;
+  const bottom = 132;
+  const y = (p: number) => bottom - (Math.min(ROD_STEPS, Math.max(0, p)) / ROD_STEPS) * (bottom - top);
+  const banks = ROD_BANKS.map(([id, label]) => {
+    const face = svg('svg', { viewBox: '0 0 44 140', class: 'rw-rodpi-svg', role: 'img', 'aria-label': `Bank ${label} position` });
+    face.append(svg('rect', { x: 1, y: 1, width: 42, height: 138, rx: 3, class: 'rw-face' }));
+    for (let p = 0; p <= ROD_STEPS; p += 12) {
+      const major = p % 48 === 0 || p === ROD_STEPS;
+      face.append(svg('line', { x1: 6, x2: major ? 16 : 12, y1: y(p), y2: y(p), class: major ? 'rw-tick major' : 'rw-tick' }));
+      if (major && p < ROD_STEPS) face.append(svg('text', { x: 18, y: y(p) + 3, class: 'rw-tick-label' }, String(p)));
+    }
+    face.append(svg('line', { x1: 6, x2: 16, y1: y(ROD_STEPS), y2: y(ROD_STEPS), class: 'rw-tick major' }));
+    const pointer = svg('path', { d: 'M40 0 L30 -5 L30 5 Z', class: 'rw-pointer' });
+    face.append(pointer);
+    const count = h('div', { className: 'rw-odometer' });
+    const bottomLamp = h('div', { className: 'rw-lamp-lens mini green', title: 'Rod bottom' });
+    const el = h('div', { className: 'rw-rodpi' }, h('div', { className: 'rw-plate' }, label), face, count, bottomLamp);
+    return { id, el, pointer, count, bottomLamp, last: NaN };
+  });
+  const overlap = h('div', { className: 'rw-window' });
+  const limit = h('div', { className: 'rw-window' });
+  const rilLamp = h('div', { className: 'rw-lamp-lens mini amber-lens' });
+  const el = h(
+    'div',
+    { className: 'rw-rods rw-wide' },
+    h('div', { className: 'rw-rodpi-row' }, ...banks.map((b) => b.el)),
+    h(
+      'div',
+      { className: 'rw-rod-foot' },
+      h('div', { className: 'rw-rod-stat' }, plate('Bank overlap'), overlap),
+      h('div', { className: 'rw-rod-stat' }, plate('Insertion limit'), limit),
+      h('div', { className: 'rw-rod-stat lamp' }, rilLamp, h('span', { className: 'rw-lamp-text' }, 'Below limit')),
+    ),
+  );
+  return {
+    el,
+    update() {
+      for (const b of banks) {
+        const p = ctx.num(`ROD.${b.id}.POS`);
+        if (p === b.last) continue;
+        b.last = p;
+        b.pointer.style.transform = `translateY(${y(p)}px)`;
+        b.count.textContent = String(Math.round(p)).padStart(3, '0');
+        b.bottomLamp.classList.toggle('on', p < 1);
+      }
+      const c = ctx.num('ROD.OVERLAP.COUNTER');
+      const l = ctx.num('ROD.INSERTION_LIMIT');
+      overlap.textContent = String(Math.round(c));
+      limit.textContent = String(Math.round(l));
+      rilLamp.classList.toggle('on', c < l && !ctx.value('RPS.TRIPPED'));
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Reactivity balance meters
+
+const RHO_TERMS = [
+  ['RODS', 'Rods'],
+  ['BORON', 'Boron'],
+  ['DOPPLER', 'Doppler'],
+  ['MOD', 'Moderator'],
+  ['XENON', 'Xenon'],
+  ['SAMARIUM', 'Samarium'],
+] as const;
+
+/** Centre-zero meters on a square-root scale (so a −2 pcm term still moves next to −15 000 pcm of boron). */
+function reactivityMeters(ctx: UiContext): Rendered {
+  const W = 220;
+  const pad = 10;
+  const sq = (v: number) => Math.sign(v) * Math.min(1, Math.sqrt(Math.abs(v) / 16000));
+  const x = (v: number) => W / 2 + sq(v) * (W / 2 - pad);
+  const marks = [-16000, -4000, -1000, 0, 1000, 4000, 16000];
+  const rows = RHO_TERMS.map(([k, label]) => {
+    const face = svg('svg', { viewBox: `0 0 ${W} 26`, class: 'rw-rho-svg' });
+    face.append(svg('rect', { x: 1, y: 1, width: W - 2, height: 24, rx: 3, class: 'rw-face' }));
+    for (const m of marks) face.append(svg('line', { x1: x(m), x2: x(m), y1: 4, y2: m === 0 ? 22 : 10, class: m === 0 ? 'rw-tick major' : 'rw-tick' }));
+    const pointer = svg('path', { d: 'M0 24 L-5 13 L5 13 Z', class: 'rw-pointer' });
+    face.append(pointer);
+    const val = h('div', { className: 'rw-window' });
+    const row = h('div', { className: 'rw-rho-row' }, h('div', { className: 'rw-plate' }, label), face, val);
+    return { k, row, pointer, val };
+  });
+  const scale = h('div', { className: 'rw-rho-scale' }, h('span', {}, '−16k'), h('span', {}, '−4k'), h('span', {}, '0'), h('span', {}, '+4k'), h('span', {}, '+16k'));
+  const total = h('div', { className: 'rw-window big' });
+  const el = h(
+    'div',
+    { className: 'rw-rho rw-wide' },
+    ...rows.map((r) => r.row),
+    h('div', { className: 'rw-rho-row foot' }, h('span'), scale, h('span')),
+    h('div', { className: 'rw-rho-total' }, plate('Total reactivity, pcm'), total),
+  );
+  return {
+    el,
+    update() {
+      for (const r of rows) {
+        const v = ctx.num(`RX.RHO.${r.k}`);
+        r.pointer.style.transform = `translateX(${x(v)}px)`;
+        r.val.textContent = `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}`;
+      }
+      const t = ctx.num('RX.RHO.TOTAL');
+      total.textContent = `${t >= 0 ? '+' : '−'}${Math.abs(t).toFixed(1)}`;
+      total.classList.toggle('warn', Math.abs(t) > 50);
+    },
+  };
+}
+
+/** Split a label into at most two lines of about 12 characters, at the space nearest the middle. */
+function wrapLabel(label: string): string[] {
+  if (label.length <= 12 || !label.includes(' ')) return [label.length > 14 ? `${label.slice(0, 13)}…` : label];
+  const mid = label.length / 2;
+  let best = -1;
+  for (let i = 0; i < label.length; i++) if (label[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  return [label.slice(0, best), label.slice(best + 1)].map((l) => (l.length > 14 ? `${l.slice(0, 13)}…` : l));
 }
