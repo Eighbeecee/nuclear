@@ -9,21 +9,24 @@ The aim is the same fidelity as the PWR: simplified where realism would only add
 - the operational reactivity margin (ORM);
 - the positive scram effect of the original rod design.
 
-This is a plan only. Nothing is built yet, and section 9 lists the questions to settle before R0.
+This is a plan only. Nothing is built yet. The open questions are settled (section 9); a few smaller defaults are listed there too.
 
-## Decisions so far (proposed)
+**Controls are deliberately different from the PWR.** There is no boron: reactivity is controlled only by rods (and xenon). The operator selects and drives individual control rods from a rod selection panel that shows every rod as a lamp in its place in the core lattice, watches a radial power map as well as an axial one, and gets the operational reactivity margin from a plant computer with a delay. Section 3.1 has the details.
 
-| Topic | Proposal |
+## Decisions
+
+| Topic | Decision |
 |---|---|
-| Reactor | "Unit 1", a generic RBMK-1000: about 3200 MWt, two turbine-generators of 500 MWe each, 1661 fuel channels, 211 control rods |
-| Design variant | Selectable core: **1986 design** (large void coefficient, positive scram effect, low ORM limit) or **post-1986 upgrade** (extra absorbers, 2.4 % enrichment with erbium, faster scram, no positive scram effect) |
+| Reactor | "Unit 2", a generic RBMK-1000: about 3200 MWt, two turbine-generators of 500 MWe each, 1661 fuel channels, 211 control rods |
+| Design variant | Both cores, chosen by the scenario: the **1986 design** (large void coefficient, positive scram effect, low ORM limit) for the historical scenario and the scenarios that teach those hazards, and the **post-1986 upgrade** (extra absorbers, 2.4 % enrichment with erbium, faster scram, no positive scram effect) everywhere else, including the sandbox, grid mode and tutorials |
+| Core | Fixed core state (no burnup or refuelling), as in the PWR |
 | Start states | Cold shutdown, hot standby (heated, subcritical), low power (about 5 %), 50 % and 100 %, same as the PWR |
 | Platform | Browser: TypeScript, Vite, Canvas/SVG. Same toolchain, CI and GitHub Pages deployment as the PWR |
-| Physics | Point kinetics for the power amplitude plus a 1D axial nodal shape model (section 2.1), xenon/iodine per axial node, decay heat, Doppler, void, graphite and coolant temperature feedback, boiling-channel thermal-hydraulics with IAPWS-97 water properties |
+| Physics | Point kinetics for the power amplitude plus a coarse 3D nodal shape model: 12 radial zones × 16 axial nodes (section 2.1), xenon/iodine per node, decay heat, Doppler, void, graphite and coolant temperature feedback, boiling-channel thermal-hydraulics with IAPWS-97 water properties |
 | Usage | Sandbox, scenarios with faults, grid demand with scoring, guided tutorials, advisor, as in the PWR |
-| Automation | Routine plumbing is automatic. Manual/Auto choices only where they matter: automatic power regulator, drum level, turbine pressure control. About 30 operator controls |
+| Automation | Routine plumbing is automatic. Operator work centres on rod selection and driving, the automatic power regulators (global and 12 local zones), drum level and pressure control. No boron |
 | Time | Pause, 1×, 5×, 20×, 100× |
-| UI | Modern HMI and Retro analog themes, per window, sharing one layout model. The retro theme gets an RBMK-style control desk, including the 211-dial rod position panel |
+| UI | Modern HMI and Retro analog themes, per window, sharing one layout model. The retro theme gets a control desk with the classic rod light panel (a lamp and selection key for every rod) and the 211-dial rod position panel. Labels in English |
 | Testing | Vitest: physics, control, protection, scenarios, layouts, as in the PWR |
 
 ---
@@ -38,7 +41,7 @@ src/
   sim/
     water/      REUSED: IAPWS-97 tables and two-phase helpers (extended to 7 MPa boiling channels)
     core/       ADAPTED: point kinetics, decay heat, poisons and fuel are reused; rods and feedback are new;
-                NEW axial.ts: 1D axial shape model (section 2.1)
+                NEW nodal.ts: 12-zone × 16-node shape model (section 2.1); NEW rodLattice.ts: the 211 individual rods
     circulation/ NEW: fuel channels, main circulation pumps, headers, drum separators, downcomers
     steam/      ADAPTED from secondary/: steam lines, BRU-K / BRU-A relief, two turbines (from turbine.ts),
                 condenser, deaerator, feed pumps
@@ -47,12 +50,12 @@ src/
   control/      NEW controllers: automatic power regulator (AR/LAR), drum level, pressure; protection (AZ-5 etc.)
                 REUSED: annunciator logic
   ui/
-    layout/     NEW screens for the RBMK (same widget kinds); new widgets for the core map and axial shape
+    layout/     NEW screens for the RBMK (same widget kinds); new widgets for the rod selection panel, axial shape and zone power map
     modern/, retro/, sounds/, debug/   REUSED; new widgets added where the RBMK needs them
 tests/          REUSED harness; new physics and protection tests
 ```
 
-**Repository approach (proposed):** start the RBMK repository from a copy of the PWR code at a tagged commit, delete the PWR plant (`sim/unit1`, `sim/primary`, PWR-specific controls and screens), and build the RBMK plant in its place. Generic modules (engine, UI renderers, sounds, scenario, tutorial and grid runners) stay byte-for-byte identical where possible, so fixes can be copied between repositories. Extracting a shared package is possible later but not needed now (question 1).
+**Repository approach (decided):** start the RBMK repository from a copy of the PWR code at a tagged commit, delete the PWR plant (`sim/unit1`, `sim/primary`, PWR-specific controls and screens), and build the RBMK plant in its place. Generic modules (engine, UI renderers, sounds, scenario, tutorial and grid runners) stay byte-for-byte identical where possible, so fixes can be copied between repositories.
 
 Generic pieces that today live inside `sim/unit1` (the scenario runner, tutorial runner, advisor framework and grid session logic) are lifted into a model-agnostic `sim/game/` folder in R0. Each plant then supplies only its content: scenarios, tutorial steps, advisor rules and grid profiles.
 
@@ -60,21 +63,26 @@ Generic pieces that today live inside `sim/unit1` (the scenario runner, tutorial
 
 ## 2. Physics model
 
-### 2.1 Neutronics: point kinetics plus an axial shape
+### 2.1 Neutronics: point kinetics plus a coarse nodal shape
 
 The RBMK core is large (about 11.8 m across and 7 m tall) and loosely coupled. A single-point model cannot show its most important behaviours:
 - the positive scram effect, which is a local reactivity insertion at the bottom of the core;
-- axial xenon tilts;
-- bottom-peaked power at low power.
+- axial and radial xenon tilts;
+- bottom-peaked power at low power;
+- the effect of where individual rods are, which is what makes granular rod control matter.
 
 Full 3D neutronics would be far beyond "manageable", so the proposal is an **improved quasi-static method**:
 - **Amplitude:** the PWR's point kinetics (6 delayed groups, implicit Euler, 5 ms substeps, external source), unchanged.
-- **Shape:** one-group 1D axial diffusion over about 20 nodes (35 cm each), solved as an eigenvalue problem every 0.5 s of simulated time. A tridiagonal solve takes microseconds. Each node's cross sections depend on:
+- **Shape:** one-group coarse-mesh diffusion on **12 radial zones × 16 axial nodes** (192 nodes, about 44 cm tall each), solved as an eigenvalue problem by power iteration every 0.5 s of simulated time (well under a millisecond).
+  - **Radial zones:** a 4 × 4 grid over the core with the four corners removed, giving 12 zones. They match the 12 local automatic regulator (LAR) zones, and the left and right columns map onto the two circulation halves, so a pump trip on one side tilts power the way it should.
+  - **Coupling** between neighbouring zones and nodes uses the zone sizes and a diffusion length tuned so that the core is loosely coupled (xenon tilts can grow), as the real core is.
+  - Each node's cross sections depend on:
   - **rod insertion in that node:** absorber, graphite displacer, water column or empty channel;
   - **void fraction**, **fuel temperature** and **graphite temperature** in that node;
   - **xenon and samarium** in that node.
 - **Coupling:** the reactivity seen by point kinetics is the change in the shape eigenvalue, so reactivity and power distribution stay consistent. Node power = amplitude × shape.
-- **Radial:** one average channel plus a "hot channel" for limits. The core map on screen is a display of the rod pattern; it is not neutronically modelled (question 4). Radial tilts and the local automatic regulators (LAR) are approximated by their effect on average power.
+- **Rods in the model:** each of the 211 rods has a lattice position and belongs to one zone. A node's absorber density is the sum, over the rods in its zone, of how much of each rod's absorber, displacer and water column lies in that node. Moving one rod therefore changes the power in its own zone most and its neighbours less, and an unbalanced rod pattern produces a radial tilt.
+- **Hot channel:** each zone has an average channel and a hot channel (peaking from the zone's power shape) for thermal limits.
 
 ### 2.2 Reactivity effects and their sizes (1986 design / upgrade)
 
@@ -90,14 +98,16 @@ Full 3D neutronics would be far beyond "manageable", so the proposal is an **imp
 
 ### 2.3 Control rods
 
-The 211 rods are grouped for play:
+All 211 rods are modelled individually: each has its own position (0–7 m insertion), drive state and lattice coordinates. They fall into four kinds:
 
-| Group | Count (about) | Role |
-|---|---|---|
-| Manual rods (RR) | about 140, driven in about 8 groups | Bulk power and shape control by the operator |
-| Automatic regulators (AR/LAR) | 12 + 12 | Hold reactor power at the setpoint |
-| Short absorbers (USP) | 24, inserted from below | Axial shape control (bottom of the core) |
-| Emergency rods (AZ) | 24 | Fast insertion. All rods also insert on AZ-5 |
+| Kind | Count | Driven by | Role |
+|---|---|---|---|
+| Manual rods (RR) | 139 | Operator: individually or by group | Bulk power and radial shape control |
+| Automatic regulators | 24: 12 global (AR) + 12 local (LAR, one per zone) | The power regulator; the operator can take any of them to manual | Hold power at the setpoint; LAR also hold each zone's power |
+| Short absorbers (USP) | 24, inserted from below | Operator | Axial shape control (bottom of the core) |
+| Emergency rods (AZ) | 24 | Held fully withdrawn; inserted by AZ-5 | Fast shutdown. Every rod inserts on AZ-5 |
+
+The lattice layout (which rod is where) is generated once: rods sit on a regular sub-grid of the channel lattice inside the core circle, with the kinds spread evenly so that every zone has manual rods, one LAR rod, AR, USP and AZ rods.
 
 Each rod is modelled axially:
 - **1986 design:** an absorber section above a graphite displacer, which hangs above a water column. When a fully withdrawn rod starts to insert, the displacer pushes water out of the bottom of the channel, which adds reactivity at the bottom for the first seconds. That is the positive scram effect, and it emerges from the axial model rather than being scripted.
@@ -151,7 +161,7 @@ The RBMK is a direct cycle: water boils in the fuel channels and the steam goes 
   - operator-blockable, as it was in 1986.
 - **Accident localisation system:** reduced to a containment-pressure indication and a leak destination for faults.
 - **Purification and cooldown circuits:** these replace the PWR's RHR for heat-up and cooldown.
-- **Not modelled:** cooling of the control and protection system channels, gas circuit of the graphite stack, and on-load refuelling. Refuelling could be shown as a slow burnup and ORM trend, which is question 6.
+- **Not modelled:** cooling of the control and protection system channels, gas circuit of the graphite stack, and on-load refuelling (the core is fixed, as in the PWR).
 
 ### 2.8 Instrumentation
 
@@ -175,18 +185,37 @@ The plan leaves out:
 
 ## 3. Control and protection
 
-### 3.1 Operator controls (about 30)
+### 3.1 Operator controls
+
+The RBMK's controls are deliberately different from the PWR's. There is no boron, no Tavg programme and no single "rods in/out" pair: the operator works with individual rods, zone powers and a delayed reactivity margin.
+
+**Rod control (the centre of the game)**
+- **Rod selection panel:** every rod appears in its lattice position. Click a rod (or press its selection key on the retro desk) to select it; click again to deselect.
+  - **Individual mode:** up to 4 manual or USP rods selected at once.
+  - **Group mode:** select a predefined group instead: 8 manual groups by core sector, the USP group, or "all manual rods in zone N".
+  - AZ rods cannot be selected. Automatic regulator rods can be selected only after taking them out of automatic.
+- **Drive:** hold **Withdraw** or **Insert** to move every selected rod at the drive speed (about 0.4 m/s, so 7 m takes about 18 s); release to stop. Rods stop at their upper and lower limit switches.
+- **Rod position:** each rod reports its insertion depth (0 = fully withdrawn, 7 m = fully inserted). Selected and moving rods are highlighted.
+- **Automatic power regulation:**
+  - mode: **Off**, **AR** (global: holds total power) or **LAR** (local: holds each of the 12 zone powers at the same setpoint, which also keeps the radial shape flat);
+  - power setpoint (MW thermal) and ramp rate;
+  - any regulator rod can be taken to manual and back.
+- **ORM (SKALA):** the plant computer recalculates ORM every 5 minutes of simulated time, and on request (**Request ORM**, ready about 2 minutes later). The display shows the value and its age. An option in the Plant menu shows it live as an aid.
+- **AZ-5 reset and AZ rod cocking:** after a reset, the AZ rods must be withdrawn to their upper limit (a single **Cock AZ rods** action that takes about a minute) before the reactor can be started.
+
+**Other controls**
 
 | Area | Controls |
 |---|---|
-| Reactor power | AR/LAR mode (Off / Auto), power setpoint (MW), manual rod groups (select group, IN / OUT, hold to move), USP group IN / OUT |
-| Protection | AZ-5 (scram) button, AZ-5 reset, power-reduction (stepback) reset, ECCS block switch, ORM display: live or SKALA-delayed |
-| Circulation | MCP 1–8 start/stop, MCP flow control valves (per half), purification/cooldown on/off |
-| Drums and feed | Feedwater level control Manual/Auto, level setpoint, main feed pumps on/off, emergency feed |
-| Steam and turbines | Turbine 1 and 2: latch, synchronise, load setpoint, trip. Pressure control mode (turbine regulator or BRU-K), BRU-K mode, BRU-A |
-| General | Acknowledge alarms, plus the shared UI functions |
+| Protection | AZ-5 button (guarded), AZ-5 reset, stepback reset, trip blocks (the 1986 ones, scenario-dependent), ECCS block |
+| Circulation | MCP 1–8 start/stop and each pump's flow control valve (0–100 %), purification/cooldown on/off |
+| Drums and feed | Per half: feedwater regulator Manual/Auto and level setpoint; main feed pumps on/off; emergency feed |
+| Steam and turbines | Turbine 1 and 2: latch, synchronise, load setpoint, trip; pressure control mode (turbine regulator or BRU-K); BRU-K mode; BRU-A |
+| General | Acknowledge alarms, plus the shared UI functions (time, screens, theme, save/load) |
 
 As in the PWR, routine valves and auxiliaries are automatic.
+
+**Keyboard:** `W` / `S` (hold) drive the selected rods, `G` steps through rod groups, `Esc` clears the selection, `R` requests an ORM calculation; the shared keys (time, screens, alarms, theme, help) stay as in the PWR.
 
 ### 3.2 Protection and safety systems
 
@@ -209,7 +238,7 @@ As in the PWR, routine valves and auxiliaries are automatic.
 ### 3.3 Alarms
 
 About 40 annunciator windows, reusing the PWR annunciator logic and sounds. Groups:
-- reactor (power, period, ORM, axial offset, AR saturation);
+- reactor (power, period, ORM, axial offset, radial tilt, zone power high, AR/LAR at end of travel, rod drive fault);
 - circulation (MCP trip, low flow, cavitation margin, drum level, drum pressure);
 - steam and turbines;
 - feedwater;
@@ -234,10 +263,9 @@ About 40 annunciator windows, reusing the PWR annunciator logic and sounds. Grou
      - **Following the 1986 procedure** reproduces the excursion: the void feedback rises, then pressing AZ-5 makes it worse through the positive scram effect.
      - **Learning goal:** the debrief explains what happened and which decisions led to it.
      - **Safe path:** the scenario can be passed by refusing to run the test and shutting down safely.
-     - **Optional:** see question 5.
 - **Grid mode:**
   - 50 Hz, two units of 500 MWe each, with the same scoring idea as the PWR;
-  - a higher multiplier for running the AR in manual or the drums in manual level control;
+  - a higher multiplier for running with the power regulator off (all rod control by hand) or the drums in manual level control;
   - penalties for violating the ORM.
 - **Tutorials:** the same four arcs, rewritten for the RBMK:
   1. Heat-up and circulation.
@@ -251,7 +279,7 @@ About 40 annunciator windows, reusing the PWR annunciator logic and sounds. Grou
   - running at low power with a positive power coefficient;
   - MCP cavitation margin;
   - drum level;
-  - axial offset;
+  - axial offset and radial tilt (with which zone and which rods to move);
   - AR at the end of its travel;
   - the xenon pit.
 
@@ -264,26 +292,40 @@ The same shell is used: header, tabs, sidebar with the advisor, alarms and event
 | Screen | Content |
 |---|---|
 | Overview (`1`) | Mimic: core and channels, 4 drum separators, 8 MCPs, both turbines and generators, condenser, deaerator, feed pumps, BRU-K/BRU-A |
-| Reactor (`2`) | Power (wide-range and in-core), period, ORM (with its SKALA age), rod groups, AR/LAR status, **axial power shape** chart (new widget), reactivity breakdown, xenon per zone |
-| Core map (`3`) | **New widget.** A cartogram of the 211 rod positions in their channel lattice, colour-coded by group. In the retro theme it is drawn as the famous circular-dial rod position panel |
+| Reactor (`2`) | Power (wide-range and in-core), period, ORM (with its SKALA age and Request button), power regulator, **axial power shape** chart and **12-zone radial power map** (new widgets), reactivity breakdown, xenon |
+| Rods (`3`) | **New widgets.** The rod selection panel (every rod in its lattice place, clickable, colour or lamp coded), drive buttons, group selector, positions of the selected rods, and the 211-rod position display |
 | Circulation (`4`) | MCPs (per half), flows, headers, channel steam quality and void, drum levels and pressures, cavitation margin |
 | Turbines & feed (`5`) | Two turbine-generators, steam and BRU valves, feedwater and deaerator |
 | Protection (`6`) | AZ-5 and stepback status, first-out, blockable trips, ECCS |
 | Trends (`7`), Learn & scenarios (`8`), Grid (`9`), Debug (`0`) | As in the PWR |
 
-**Retro theme:** in the style of a 1970s–80s Soviet control desk:
-- the existing analog widgets in grey-green, with labels in Russian abbreviations plus English (question 3);
-- the 211-dial rod panel;
-- AZ-5 as a guarded red button;
-- recorder strip charts for power and drum level.
+**Modern theme:** the rod selection panel is a canvas map: each rod is a circle coloured by kind, with a fill bar for its position, a ring when selected, and a pulse while moving. Zone powers are shown as a heat map behind it.
+
+**Retro theme:** in the style of a 1970s–80s control desk, with English labels:
+- **Rod light panel:** a mosaic of lamps, one per rod in its lattice position, each with a small selection key. Lamp colours follow the classic scheme:
+
+  | Lamp | Meaning |
+  |---|---|
+  | White | Selected |
+  | Green | At the upper limit (fully withdrawn) |
+  | Red | At the lower limit (fully inserted) |
+  | Amber, flashing | Moving |
+  | Off | Somewhere in between |
+  | Blue ring around the lamp | Automatic regulator rod in automatic |
+
+  The AZ rods have their own lamp colour on the mosaic and light red all together on AZ-5.
+- **211-dial rod position panel:** a small round dial per rod in the same lattice layout, each needle showing insertion depth.
+- **Zone power panel:** 12 edgewise meters laid out like the zones.
+- AZ-5 as a guarded red button; recorder strip charts for power and drum level; the existing analog widgets in grey-green.
 
 ---
 
 ## 6. Testing strategy
 
 Vitest, as in the PWR, plus RBMK-specific tests:
-- **Kinetics and the axial shape:**
-  - the shape converges;
+- **Kinetics and the nodal shape:**
+  - the shape converges; a symmetric rod pattern gives a symmetric radial shape;
+  - moving one rod changes its own zone's power most;
   - the reactivity from a uniform perturbation matches point kinetics;
   - rod worth curves.
 - **Void coefficient:** the reactivity from voiding the core matches the target for each design variant.
@@ -291,7 +333,8 @@ Vitest, as in the PWR, plus RBMK-specific tests:
 - **Positive scram effect:**
   - 1986 core: inserting fully withdrawn rods from the top gives a transient positive reactivity at the bottom of the core;
   - upgrade: none.
-- **Xenon:** depth and timing of the xenon pit after a reduction from 100 % to 50 %; an axial oscillation develops without USP control.
+- **Xenon:** depth and timing of the xenon pit after a reduction from 100 % to 50 %; axial and radial oscillations develop without USP or LAR control, and LAR damps the radial one.
+- **Rod control:** selection limits, group selection, drive speeds and limit switches, AZ cocking, SKALA timing.
 - **Thermal-hydraulics:**
   - channel void profile;
   - natural circulation;
@@ -313,12 +356,12 @@ Vitest, as in the PWR, plus RBMK-specific tests:
 | # | Milestone | Deliverable |
 |---|---|---|
 | R0 | Fork and generalise | PWR code copied in; PWR plant removed; scenario, tutorial, advisor and grid runners lifted into `sim/game/`; RBMK skeleton model with a debug screen; CI and Pages deploy |
-| R1 | Neutronics | Point kinetics plus the axial shape model, rods (with displacers), Doppler and graphite feedback, xenon per node, decay heat; tests |
+| R1 | Neutronics | Point kinetics plus the 12-zone × 16-node shape model, the 211-rod lattice with individual rods (absorbers, displacers, water columns), Doppler and graphite feedback, xenon per node, decay heat; tests |
 | R2 | Circulation | Fuel channels with boiling and void, MCPs, headers, drum separators, natural circulation; void feedback coupled to the neutronics; tests |
 | R3 | Steam and feed | Two turbines, BRU-K/BRU-A, condenser, deaerator, feed pumps, drum level control; full-power steady state; tests |
-| R4 | Control and protection | AR/LAR power regulator, pressure control, AZ-5 and stepbacks, ECCS, interlocks and blocks, ORM with SKALA lag, alarms; tests |
-| R5 | Screens | All screens in the modern theme; axial shape and core map widgets |
-| R6 | Retro desk | Retro versions of the new widgets: 211-dial rod panel, Soviet desk styling |
+| R4 | Control and protection | Rod selection and drive logic, AR/LAR power regulator, pressure control, AZ-5 and stepbacks, ECCS, interlocks and blocks, ORM with SKALA lag, alarms; tests |
+| R5 | Screens | All screens in the modern theme; rod selection panel, axial shape and zone power widgets |
+| R6 | Retro desk | Rod light panel with selection keys, 211-dial rod position panel, zone power panel, desk styling |
 | R7 | Scenarios and faults | Scenario list (section 4) including the 1986 test, fault library, save/load |
 | R8 | Grid and tutorials | Grid profiles at 50 Hz, five tutorials, advisor rules |
 | R9 | Balance and polish | Tuning both design variants, performance, documentation and operator guide |
@@ -349,12 +392,20 @@ Each milestone ends with something runnable, as with the PWR.
 
 ---
 
-## 9. Open questions for you
+## 9. Decisions on the open questions
 
-1. **Repository approach:** copy the PWR code into this repository and evolve it separately (recommended, and simplest), or extract a shared framework package used by both?
-2. **Design variant:** offer both the 1986 core and the post-upgrade core (recommended, because comparing them is the educational point), or only one?
-3. **Retro desk labelling:** English only, or Russian abbreviations (АЗ-5, ОЗР, ГЦН, БС) with English underneath?
-4. **Radial detail:** axial-only neutronics with a cosmetic core map (recommended for v1), or a coarse radial model as well (for example 4 quadrants, for LAR and radial tilts) at extra cost and complexity?
-5. **1986 test scenario:** include the historical rundown-test scenario with an explanatory debrief, or leave it out?
-6. **Refuelling:** ignore it (fixed core, as in the PWR), or show slow burnup with on-load refuelling as a background ORM and economics factor in grid mode?
-7. **Plant name:** "Unit 1" again, or something else to tell the two simulators apart?
+| Question | Decision |
+|---|---|
+| Repository | Copy the PWR code into this repository and evolve it separately |
+| Design variant | Both cores, chosen by the scenario (section "Decisions") |
+| Retro labels | English |
+| Radial detail | A coarse radial model as well: 12 radial zones (section 2.1) |
+| 1986 test scenario | Included, with a debrief and a safe path |
+| Refuelling | None: fixed core |
+| Plant name | Unit 2 |
+
+**Smaller defaults** (I'll use these unless you say otherwise):
+- up to 4 rods selected at once in individual mode;
+- 8 manual rod groups by core sector;
+- SKALA recalculates ORM every 5 minutes, and a requested calculation takes about 2 minutes;
+- rod drive speed about 0.4 m/s for every rod kind (AZ-5 insertion about 18–21 s for the 1986 core, about 12 s for the upgrade).
