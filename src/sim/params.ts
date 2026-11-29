@@ -248,3 +248,30 @@ export const FW_KP = 25;
 export const FW_TI = 120;
 /** Emergency feed starts automatically below this drum level, %. */
 export const EFW_AUTO_LEVEL = 30;
+
+// ---------------------------------------------------------------- Control and protection (R4)
+/** Individually selected rods driven together at most. */
+export const MAX_SELECTED_RODS = 4;
+/** Power regulator: error (fraction of rated) for full rod speed, deadband, rate (derivative) time, s. */
+export const REG_FULL_SPEED_ERROR = 0.04;
+export const REG_DEADBAND = 0.002;
+export const REG_RATE_TIME = 30;
+/** AZ-5 set points. */
+export const AZ5_POWER = 1.1;
+export const AZ5_PERIOD = 20;
+export const AZ5_DRUM_LEVEL_LOW = 20;
+export const AZ5_DRUM_LEVEL_HIGH = 80;
+export const AZ5_DRUM_PRESSURE = 7.7;
+/** Rod withdrawal is blocked while the period is shorter than this, s. */
+export const WITHDRAW_BLOCK_PERIOD = 30;
+/** Power reduction (stepback) targets: one turbine lost, one circulation pump lost (fraction of rated). */
+export const STEPBACK_TURBINE = 0.5;
+export const STEPBACK_PUMP = 0.6;
+/** SKALA recalculates ORM this often, and a requested calculation takes this long, s. */
+export const SKALA_PERIOD = 300;
+export const SKALA_REQUEST_TIME = 120;
+/** ECCS: injection per loop (kg/s) at this temperature (°C); actuates below this drum level (%) and pressure (MPa). */
+export const ECCS_FLOW = 150;
+export const ECCS_TEMP = 40;
+export const ECCS_LEVEL = 10;
+export const ECCS_PRESSURE = 6;

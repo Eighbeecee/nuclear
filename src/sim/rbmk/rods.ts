@@ -133,8 +133,23 @@ export function rodAbsorption(pos: readonly number[], design: CoreDesign, out: F
   }
 }
 
+/** Σa added by the rods' absorbers alone (no water columns), per node. */
+export function rodAbsorberOnly(pos: readonly number[], design: CoreDesign, out: Float64Array): void {
+  out.fill(0);
+  profiles(pos, design);
+  const n = RODS.length;
+  for (let i = 0; i < n; i++) {
+    const base = i * AXIAL_NODES;
+    for (let e = ZS[i]!; e < ZS[i + 1]!; e++) {
+      const zone = ZZ[e]!;
+      const sAbs = ZABS[e]!;
+      for (let k = 0; k < AXIAL_NODES; k++) out[k * ZONES + zone]! += cache.abs[base + k]! * sAbs;
+    }
+  }
+}
+
 /**
- * Operational reactivity margin: the inserted absorber expressed as an
+ * First-order estimate of the operational reactivity margin: the inserted absorber expressed as an
  * equivalent number of fully inserted manual rods, weighted by the neutron
  * importance (φ²) where each absorber sits. `phi` is the node flux.
  */

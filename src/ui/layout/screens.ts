@@ -1,12 +1,8 @@
 /**
  * Unit 2 screens, described as data (panels of widgets bound to tags and
- * inputs) so both themes and every window share them. R1 screens: the core
- * and its rods; the full set (including the rod selection panel and the
- * axial and zone power maps) arrives in R5.
+ * inputs) so both themes and every window share them.
  */
 import type { Screen, Widget } from './types';
-
-const zone = (z: number): Widget => ({ kind: 'value', tag: `CORE.ZONE.${z}` });
 
 /** One circulation loop: drum, flows, then its four pumps (pumps 1–4 on loop 1, 5–8 on loop 2). */
 function loopPanels(n: 1 | 2) {
@@ -58,9 +54,39 @@ function turbinePanel(n: 1 | 2): Screen['panels'][number] {
 
 export const SCREENS: Screen[] = [
   {
+    id: 'overview',
+    title: 'Overview',
+    key: '1',
+    panels: [
+      { title: 'Plant', span: 3, widgets: [{ kind: 'mimic' }] },
+      {
+        title: 'Plant status',
+        widgets: [
+          { kind: 'value', tag: 'NI.POWER.PCT', big: true, warn: [0, 100], alarm: [0, 104] },
+          { kind: 'value', tag: 'NI.POWER.MW' },
+          { kind: 'value', tag: 'GEN.MWE', big: true },
+          { kind: 'value', tag: 'ROD.ORM', warn: [30, 300], alarm: [15, 300] },
+          { kind: 'value', tag: 'DRUM.1.PRESS' },
+          { kind: 'value', tag: 'DRUM.1.LEVEL' },
+          { kind: 'value', tag: 'DRUM.2.LEVEL' },
+          { kind: 'value', tag: 'AZ5.CAUSE' },
+        ],
+      },
+      {
+        title: 'Reactor control',
+        widgets: [
+          { kind: 'select', input: 'REG.MODE' },
+          { kind: 'slider', input: 'REG.SP', readback: 'NI.POWER.MW' },
+          { kind: 'button', input: 'AZ5.MANUAL', label: 'AZ-5', style: 'danger' },
+        ],
+      },
+      { title: 'Power', widgets: [{ kind: 'trend', title: 'Power', unit: '%', log: true, min: 1e-8, max: 200, pens: [{ tag: 'NI.POWER.WR' }] }] },
+    ],
+  },
+  {
     id: 'reactor',
     title: 'Reactor',
-    key: '1',
+    key: '2',
     panels: [
       {
         title: 'Nuclear instruments',
@@ -74,16 +100,32 @@ export const SCREENS: Screen[] = [
         ],
       },
       {
-        title: 'Rod control',
+        title: 'Power regulator',
         widgets: [
-          { kind: 'value', tag: 'ROD.ORM', big: true, warn: [30, 200], alarm: [15, 200] },
-          { kind: 'value', tag: 'ROD.ORM.LIMIT' },
-          { kind: 'select', input: 'ROD.GROUP' },
-          { kind: 'button', input: 'ROD.OUT', label: '▲ Withdraw' },
-          { kind: 'button', input: 'ROD.IN', label: '▼ Insert' },
-          { kind: 'value', tag: 'ROD.MOVING' },
+          { kind: 'select', input: 'REG.MODE' },
+          { kind: 'slider', input: 'REG.SP', readback: 'NI.POWER.MW' },
+          { kind: 'slider', input: 'REG.RATE' },
+          { kind: 'value', tag: 'REG.REF' },
+          { kind: 'value', tag: 'REG.ERROR', warn: [-1, 1] },
+          { kind: 'value', tag: 'REG.AR.POS' },
+          { kind: 'value', tag: 'REG.LAR.POS' },
+          { kind: 'lamp', tag: 'REG.LIMIT', on: 'Regulator rods at end of travel', off: 'Regulator rods within travel', bad: true },
         ],
       },
+      {
+        title: 'Reactivity margin (SKALA)',
+        widgets: [
+          { kind: 'value', tag: 'ROD.ORM', big: true, warn: [30, 300], alarm: [15, 300] },
+          { kind: 'value', tag: 'ROD.ORM.LIMIT' },
+          { kind: 'value', tag: 'ROD.ORM.AGE' },
+          { kind: 'value', tag: 'ROD.ORM.PENDING' },
+          { kind: 'button', input: 'ORM.REQUEST', label: 'Request ORM', style: 'primary' },
+          { kind: 'switch', input: 'ORM.LIVE' },
+          { kind: 'note', text: 'SKALA recalculates the margin every 5 minutes, or about 2 minutes after a request. The live aid shows the present value instead.' },
+        ],
+      },
+      { title: 'Axial power shape', widgets: [{ kind: 'axialShape' }] },
+      { title: 'Zone powers', widgets: [{ kind: 'zoneMap' }] },
       {
         title: 'Reactivity',
         widgets: [
@@ -99,17 +141,6 @@ export const SCREENS: Screen[] = [
         ],
       },
       {
-        title: 'Power shape',
-        widgets: [
-          { kind: 'value', tag: 'CORE.AO', warn: [-20, 20] },
-          { kind: 'value', tag: 'CORE.TILT', warn: [0, 10] },
-          { kind: 'value', tag: 'CORE.TILT.LR' },
-          { kind: 'value', tag: 'CORE.PEAK' },
-          { kind: 'note', text: 'Zone powers, % of rated (inner ring 1–4, outer ring 5–12, counter-clockwise from the east).' },
-          ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(zone),
-        ],
-      },
-      {
         title: 'Core temperatures',
         widgets: [
           { kind: 'value', tag: 'CORE.FUEL.AVG' },
@@ -118,7 +149,37 @@ export const SCREENS: Screen[] = [
           { kind: 'value', tag: 'CORE.GRAPHITE.MAX', warn: [0, 850] },
           { kind: 'value', tag: 'CORE.COOLANT.AVG' },
           { kind: 'value', tag: 'CORE.VOID.AVG' },
+          { kind: 'value', tag: 'CORE.PEAK' },
           { kind: 'value', tag: 'CORE.DECAY_HEAT.MW' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rods',
+    title: 'Rods',
+    key: '3',
+    panels: [
+      { title: 'Rod selection map', span: 2, widgets: [{ kind: 'rodMap' }] },
+      {
+        title: 'Rod drive',
+        widgets: [
+          { kind: 'select', input: 'ROD.GROUP' },
+          { kind: 'selectedRods' },
+          { kind: 'button', input: 'ROD.OUT', label: '▲ Withdraw' },
+          { kind: 'button', input: 'ROD.IN', label: '▼ Insert' },
+          { kind: 'value', tag: 'ROD.MOVING' },
+          { kind: 'value', tag: 'ROD.WITHDRAW.BLOCK' },
+          { kind: 'value', tag: 'ROD.ORM' },
+          { kind: 'value', tag: 'NI.POWER.PCT' },
+          { kind: 'value', tag: 'NI.PERIOD.S' },
+        ],
+      },
+      {
+        title: 'Emergency rods',
+        widgets: [
+          { kind: 'lamp', tag: 'AZ.COCKED', on: 'Emergency rods cocked', off: 'Emergency rods not cocked' },
+          { kind: 'button', input: 'AZ.COCK', label: 'Cock emergency rods', style: 'primary' },
         ],
       },
     ],
@@ -126,7 +187,7 @@ export const SCREENS: Screen[] = [
   {
     id: 'circulation',
     title: 'Circulation',
-    key: '2',
+    key: '4',
     panels: [
       ...loopPanels(1),
       ...loopPanels(2),
@@ -144,7 +205,7 @@ export const SCREENS: Screen[] = [
   {
     id: 'turbines',
     title: 'Turbines & feed',
-    key: '3',
+    key: '5',
     panels: [
       {
         title: 'Drum pressure control',
@@ -192,16 +253,45 @@ export const SCREENS: Screen[] = [
   {
     id: 'protection',
     title: 'Protection',
-    key: '4',
+    key: '6',
     panels: [
       {
-        title: 'Emergency protection',
+        title: 'Emergency protection (AZ-5)',
         widgets: [
           { kind: 'lamp', tag: 'AZ5.ACTIVE', on: 'AZ-5 ACTIVE', off: 'AZ-5 clear', bad: true },
           { kind: 'value', tag: 'AZ5.CAUSE' },
+          { kind: 'value', tag: 'TRIP.SIGNALS' },
           { kind: 'button', input: 'AZ5.MANUAL', label: 'AZ-5', style: 'danger' },
           { kind: 'button', input: 'AZ5.RESET', label: 'AZ-5 reset', style: 'primary' },
-          { kind: 'note', text: 'AZ-5 inserts every rod. After a reset, withdraw the emergency (AZ) rods with the rod group selector before restarting.' },
+          { kind: 'lamp', tag: 'AZ.COCKED', on: 'Emergency rods cocked', off: 'Emergency rods not cocked' },
+          { kind: 'button', input: 'AZ.COCK', label: 'Cock emergency rods', style: 'primary' },
+          { kind: 'note', text: 'AZ-5 trips on excess power (110 %), a period under 20 s, drum level under 20 % or over 80 %, drum pressure over 7.7 MPa, fewer than two pumps on a loop at power, loss of both turbines above 10 % power, and ECCS. It resets only when no signal remains; then cock the emergency rods before withdrawing any rod.' },
+        ],
+      },
+      {
+        title: 'Trip blocks',
+        widgets: [
+          { kind: 'switch', input: 'BLOCK.TG' },
+          { kind: 'switch', input: 'BLOCK.DRUM' },
+          { kind: 'note', text: 'The 1986 design let operators block some trips, as they did before the April 1986 test. Blocking them removes protection.' },
+        ],
+      },
+      {
+        title: 'Power reduction',
+        widgets: [
+          { kind: 'lamp', tag: 'STEPBACK.ACTIVE', on: 'Power reduction in progress', off: 'No power reduction' },
+          { kind: 'value', tag: 'STEPBACK.TARGET' },
+          { kind: 'note', text: 'Losing a turbine above 50 % power, or a circulation pump above 60 %, drives the AR rods and two manual groups in until power is near the target. The regulator then holds the target until its setpoint is changed.' },
+        ],
+      },
+      {
+        title: 'Emergency core cooling (ECCS)',
+        widgets: [
+          { kind: 'lamp', tag: 'ECCS.ACTIVE', on: 'ECCS INJECTING', off: 'ECCS on standby', bad: true },
+          { kind: 'value', tag: 'ECCS.FLOW' },
+          { kind: 'button', input: 'ECCS.MANUAL', label: 'ECCS start', style: 'danger' },
+          { kind: 'button', input: 'ECCS.RESET', label: 'ECCS reset', style: 'primary' },
+          { kind: 'switch', input: 'ECCS.BLOCK' },
         ],
       },
     ],
@@ -209,7 +299,7 @@ export const SCREENS: Screen[] = [
   {
     id: 'trends',
     title: 'Trends',
-    key: '5',
+    key: '7',
     panels: [
       { title: 'Power', widgets: [{ kind: 'trend', title: 'Power', unit: '%', log: true, min: 1e-8, max: 200, pens: [{ tag: 'NI.POWER.WR' }] }] },
       {
@@ -230,7 +320,7 @@ export const SCREENS: Screen[] = [
   {
     id: 'scenarios',
     title: 'Learn & scenarios',
-    key: '6',
+    key: '8',
     panels: [
       { title: 'Tutorials', widgets: [{ kind: 'tutorials' }] },
       { title: 'Current scenario', widgets: [{ kind: 'scenario' }] },

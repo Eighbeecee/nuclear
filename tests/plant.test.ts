@@ -64,35 +64,52 @@ describe('circulation, steam and feed', () => {
     expect(p.tag('LOOP.1.QUALITY')).toBeGreaterThan(p.tag('LOOP.2.QUALITY'));
   });
 
-  it('keeps natural circulation with every pump stopped', () => {
+  it('trips on losing the pumps, then keeps natural circulation on decay heat', () => {
     const p = plant('low-power');
     for (let k = 1; k <= 8; k++) p.e.setInput(`MCP.${k}.RUN`, false);
     p.run(300);
+    expect(p.e.readTags()['AZ5.CAUSE']).toBe('Circulation pumps lost');
     expect(p.tag('MCP.1.SPEED')).toBeLessThan(1);
-    expect(p.tag('LOOP.1.FLOW')).toBeGreaterThan(0.05 * HALF_RATED_FLOW);
-    expect(p.tag('LOOP.1.FLOW')).toBeLessThan(0.5 * HALF_RATED_FLOW);
+    expect(p.tag('LOOP.1.FLOW')).toBeGreaterThan(0.01 * HALF_RATED_FLOW);
+    expect(p.tag('LOOP.1.FLOW')).toBeLessThan(0.3 * HALF_RATED_FLOW);
   });
 
-  it('hands drum pressure from a tripped turbine to the other turbine and BRU-K', () => {
+  it('reduces power to 50 % when a turbine trips, the other turbine and BRU-K holding pressure', () => {
     const p = plant('power-100');
     p.press('TG.1.TRIP');
     let pMax = 0;
-    p.run(120, () => (pMax = Math.max(pMax, p.tag('DRUM.1.PRESS'))));
+    let stepback = false;
+    p.run(180, () => {
+      pMax = Math.max(pMax, p.tag('DRUM.1.PRESS'));
+      stepback ||= Boolean(p.e.readTags()['STEPBACK.ACTIVE']);
+    });
     expect(p.e.readTags()['TG.1.STATE']).toMatch(/Tripped/);
+    expect(stepback).toBe(true);
+    expect(p.e.readTags()['AZ5.ACTIVE']).toBe(false);
+    expect(p.tag('NI.POWER.PCT')).toBeLessThan(55);
+    expect(p.tag('NI.POWER.PCT')).toBeGreaterThan(35);
     expect(pMax).toBeLessThan(7.5);
     expect(Math.abs(p.tag('DRUM.1.PRESS') - CHANNEL_PRESSURE)).toBeLessThan(0.15);
-    expect(p.tag('TG.2.MWE')).toBeGreaterThan(450);
+    expect(p.tag('TG.2.MWE')).toBeGreaterThan(250);
   });
 
-  it('falls back to BRU-K when both turbines trip', () => {
+  it('trips the reactor when both turbines trip, unless that trip is blocked; then BRU-K takes the steam', () => {
     const p = plant('power-50');
     p.press('TG.1.TRIP');
     p.press('TG.2.TRIP');
-    p.run(120);
-    expect(p.e.readTags()['PRESS.REG']).toBe('BRU-K');
-    expect(p.tag('BRUK.POS')).toBeGreaterThan(50);
-    expect(Math.abs(p.tag('DRUM.1.PRESS') - CHANNEL_PRESSURE)).toBeLessThan(0.3);
-    expect(p.tag('DRUM.1.PRESS')).toBeLessThan(SAFETY_VALVE_SETPOINT);
+    p.run(30);
+    expect(p.e.readTags()['AZ5.CAUSE']).toBe('Both turbines tripped');
+
+    const q = plant('power-50');
+    q.e.setInput('BLOCK.TG', true);
+    q.press('TG.1.TRIP');
+    q.press('TG.2.TRIP');
+    q.run(120);
+    expect(q.e.readTags()['AZ5.ACTIVE']).toBe(false);
+    expect(q.e.readTags()['PRESS.REG']).toBe('BRU-K');
+    expect(q.tag('BRUK.POS')).toBeGreaterThan(50);
+    expect(Math.abs(q.tag('DRUM.1.PRESS') - CHANNEL_PRESSURE)).toBeLessThan(0.3);
+    expect(q.tag('DRUM.1.PRESS')).toBeLessThan(SAFETY_VALVE_SETPOINT);
   });
 
   it('starts emergency feed when the main feed pumps stop, but levels still fall at power', () => {

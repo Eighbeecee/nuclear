@@ -20,6 +20,8 @@ export interface PlantUi {
   tripInput?: string;
   /** Input the turbine load follows when grid auto-dispatch is on. */
   loadInput?: string;
+  /** Further plant keys: tap a momentary input, send a command, or step a select input to its next option. */
+  keys?: { key: string; tap?: string; command?: string; cycle?: string }[];
   /** Plant shortcuts listed in the help overlay. */
   shortcuts: { group: string; keys: string; action: string }[];
 }
@@ -37,7 +39,15 @@ export const PLANT_UI: PlantUi = {
   holdKeys: { w: 'ROD.OUT', s: 'ROD.IN' },
   nudges: [],
   tripInput: 'AZ5.MANUAL',
+  keys: [
+    { key: 'g', cycle: 'ROD.GROUP' },
+    { key: 'Escape', command: 'rods.clear' },
+    { key: 'r', tap: 'ORM.REQUEST' },
+  ],
   shortcuts: [
+    { group: 'Reactor', keys: 'G', action: 'Next rod group (selected rods, sectors 1–8, all manual, USP)' },
+    { group: 'Reactor', keys: 'Esc', action: 'Clear the rod selection' },
+    { group: 'Reactor', keys: 'R', action: 'Request an ORM calculation (SKALA)' },
     { group: 'Reactor', keys: 'W (hold)', action: 'Withdraw the selected rods' },
     { group: 'Reactor', keys: 'S (hold)', action: 'Insert the selected rods' },
     { group: 'Reactor', keys: 'Shift + X', action: 'AZ-5: emergency shutdown' },

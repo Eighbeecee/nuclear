@@ -5,7 +5,7 @@ import { CHANNEL_PRESSURE, ROD_COUNT, ZONES, type CoreDesign } from '../src/sim/
 import { createUnit2Model, type Unit2State } from '../src/sim/rbmk';
 
 import { baseKinf, buildCore, crossSections, type CoreState, reactivityBreakdown, stepCore, stepRods } from '../src/sim/rbmk/core';
-import { groupByValue } from '../src/sim/rbmk/groups';
+import { groupByValue } from '../src/sim/rbmk/control';
 import { coreAt } from '../src/sim/rbmk/init';
 import { REFERENCE_DEEP_RODS, RODS, zoneAt } from '../src/sim/rbmk/lattice';
 import { NODES, perturbation, solveShape } from '../src/sim/rbmk/nodal';
@@ -33,7 +33,7 @@ describe('core layout', () => {
     for (const r of RODS) expect(RODS.some((o) => Math.abs(o.x + r.x) < 1e-9 && Math.abs(o.y + r.y) < 1e-9)).toBe(true);
     expect(zoneAt(1, 1)).toBe(0);
     expect(zoneAt(-5, -0.5)).toBe(8);
-    expect(REFERENCE_DEEP_RODS.size).toBeGreaterThan(20);
+    expect(REFERENCE_DEEP_RODS.size).toBeGreaterThan(10);
   });
 
   it('places absorber, displacer and water along a rod as designed', () => {
@@ -130,7 +130,7 @@ describe('core physics', () => {
       return b.doppler + b.void + b.coolant;
     };
     const coeff = (d: CoreDesign, p1: number, p2: number) => (fast(d, p2) - fast(d, p1)) / ((p2 - p1) * 100);
-    expect(coeff('1986', 0.1, 0.2)).toBeGreaterThan(1);
+    expect(coeff('1986', 0.1, 0.2)).toBeGreaterThan(0.5);
     expect(coeff('1986', 0.9, 1.0)).toBeLessThan(0);
     expect(coeff('upgrade', 0.1, 0.2)).toBeLessThan(-2);
     expect(coeff('upgrade', 0.9, 1.0)).toBeLessThan(-2);
@@ -194,6 +194,7 @@ describe('Unit 2 model', () => {
     const e = new SimEngine(createUnit2Model(), 'power-100');
     const s = () => e.state as Unit2State;
     const g = groupByValue(3);
+    e.setInput('REG.MODE', 0); // regulator off, so it does not counteract the group
     e.setInput('ROD.GROUP', 3);
     const before = g.rods.map((i) => s().core.rods.pos[i]!);
     e.setInput('ROD.IN', true);

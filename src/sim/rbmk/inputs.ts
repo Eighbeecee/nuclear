@@ -1,19 +1,30 @@
 /** Unit 2 operator inputs. */
 import { MODE_AUTO_OPTIONS } from './modes';
 import type { InputDef } from '../../engine/types';
-import { CHANNEL_PRESSURE, DRUM_LEVEL_NORMAL, MCP_PER_HALF, TG_COUNT, TG_RATED_MWE, ZRK_NORMAL } from '../params';
+import { CHANNEL_PRESSURE, DRUM_LEVEL_NORMAL, MCP_PER_HALF, RATED_THERMAL_MW, TG_COUNT, TG_RATED_MWE, ZRK_NORMAL } from '../params';
 import { EFW_AUTO_MODE, EFW_MODE_OPTIONS, FW_AUTO } from './feed';
-import { ROD_GROUPS } from './groups';
+import { GROUP_ALL_MANUAL, REG_MODE_OPTIONS, REG_OFF, ROD_GROUPS } from './control';
 import { BRUA_AUTO, BRUA_MODE_OPTIONS, BRUK_AUTO, BRUK_MODE_OPTIONS, PRESS_MODE_OPTIONS, PRESS_TURBINE } from './steam';
 
 const MCPS = 2 * MCP_PER_HALF;
 
 export const INPUTS: InputDef[] = [
-  { id: 'ROD.GROUP', label: 'Rod group', group: 'Reactor', kind: 'select', options: ROD_GROUPS.map(({ value, label }) => ({ value, label })), default: 9 },
+  { id: 'ROD.GROUP', label: 'Rods to drive', group: 'Reactor', kind: 'select', options: ROD_GROUPS.map(({ value, label }) => ({ value, label })), default: GROUP_ALL_MANUAL },
   { id: 'ROD.OUT', label: 'Withdraw', group: 'Reactor', kind: 'button', default: false },
   { id: 'ROD.IN', label: 'Insert', group: 'Reactor', kind: 'button', default: false },
+  { id: 'REG.MODE', label: 'Power regulator', group: 'Reactor', kind: 'select', options: REG_MODE_OPTIONS, default: REG_OFF },
+  { id: 'REG.SP', label: 'Power setpoint', group: 'Reactor', unit: 'MW', kind: 'analog', min: 0, max: RATED_THERMAL_MW * 1.05, step: 10, default: 0 },
+  { id: 'REG.RATE', label: 'Power ramp rate', group: 'Reactor', unit: 'MW/min', kind: 'analog', min: 5, max: 300, step: 5, default: 60 },
+  { id: 'ORM.REQUEST', label: 'Request ORM (SKALA)', group: 'Reactor', kind: 'button', default: false },
+  { id: 'ORM.LIVE', label: 'Show ORM live (aid)', group: 'Reactor', kind: 'switch', default: false },
   { id: 'AZ5.MANUAL', label: 'AZ-5 (emergency shutdown)', group: 'Protection', kind: 'button', default: false },
   { id: 'AZ5.RESET', label: 'AZ-5 reset', group: 'Protection', kind: 'button', default: false },
+  { id: 'AZ.COCK', label: 'Cock emergency rods', group: 'Protection', kind: 'button', default: false },
+  { id: 'BLOCK.TG', label: 'Block trip on loss of both turbines', group: 'Protection', kind: 'switch', default: false },
+  { id: 'BLOCK.DRUM', label: 'Block drum level and pressure trips', group: 'Protection', kind: 'switch', default: false },
+  { id: 'ECCS.MANUAL', label: 'ECCS start', group: 'Protection', kind: 'button', default: false },
+  { id: 'ECCS.RESET', label: 'ECCS reset', group: 'Protection', kind: 'button', default: false },
+  { id: 'ECCS.BLOCK', label: 'Block ECCS', group: 'Protection', kind: 'switch', default: false },
   { id: 'ALARM.ACK', label: 'Acknowledge alarms', group: 'Protection', kind: 'button', default: false },
 
   // Circulation: pumps 1–4 on loop 1 (left half), 5–8 on loop 2.

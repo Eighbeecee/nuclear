@@ -46,7 +46,7 @@ import { zoneHalf } from './lattice';
 import { satP } from '../water/water';
 import { INSERTION_PAIRS, oppositeZone, REFERENCE_DEEP_RODS, RODS } from './lattice';
 import { NODES, perturbation, solveShape, type ShapeSolution } from './nodal';
-import { operationalMargin, rodAbsorption, rodTravel } from './rods';
+import { operationalMargin, rodAbsorberOnly, rodAbsorption, rodTravel } from './rods';
 
 /** Re-solve the shape at least this often (simulated seconds), or when reactivity moves this far (Δk/k). */
 const SHAPE_INTERVAL = 0.5;
@@ -188,7 +188,7 @@ export const thermalPower = (c: CoreState) => c.kinetics.n * (1 - DECAY_HEAT_FRA
 
 export interface RodCommand {
   /** Rods driven by the operator or regulator, and the direction (+1 in, −1 out). */
-  drive: { rods: readonly number[]; dir: number }[];
+  drive: { rods: readonly number[]; dir: number; /** Fraction of the drive speed (default 1). */ speed?: number }[];
   /** AZ-5: every rod inserts at the scram speed. */
   scram: boolean;
 }
@@ -211,7 +211,7 @@ export function stepRods(c: CoreState, cmd: RodCommand, dt: number): void {
     for (const i of d.rods) {
       const r = RODS[i]!;
       const max = rodTravel(r.kind);
-      const next = Math.min(max, Math.max(0, c.rods.pos[i]! + d.dir * ROD_DRIVE_SPEED * dt));
+      const next = Math.min(max, Math.max(0, c.rods.pos[i]! + d.dir * (d.speed ?? 1) * ROD_DRIVE_SPEED * dt));
       if (next !== c.rods.pos[i]) {
         c.rods.pos[i] = next;
         c.rods.motion[i] = d.dir;
@@ -301,7 +301,51 @@ export function reactivityBreakdown(c: CoreState): ReactivityBreakdown {
   return out;
 }
 
-export const orm = (c: CoreState) => operationalMargin(c.rods.pos, c.design, Float64Array.from(c.shape.phi));
+const absOnly = new Float64Array(NODES);
+const saOut = new Float64Array(NODES);
+
+/** Reactivity worth (Δλ) of every rod absorber in the core: an extra shape solve with the absorbers removed. */
+function rodsWorth(c: CoreState, sol: ShapeSolution): number {
+  rodAbsorberOnly(c.rods.pos, c.design, absOnly);
+  for (let i = 0; i < NODES; i++) saOut[i] = sol.sa[i]! - absOnly[i]!;
+  return sol.lambda - solveShape(saOut, sol.nf, sol, 1e-7, 60).lambda;
+}
+
+/** Worth of one typical fully inserted manual rod in the reference full-power core (Δλ), per design. */
+const unitRodCache: Partial<Record<CoreDesign, number>> = {};
+function unitRodWorth(design: CoreDesign): number {
+  const cached = unitRodCache[design];
+  if (cached !== undefined) return cached;
+  const kinf = baseKinf(design);
+  const cond: Conditions = { power: 1, pressure: CHANNEL_PRESSURE, poisons: 'equilibrium' };
+  const c = emptyCore(design, referencePattern(design)(CALIBRATION_X[design]), cond);
+  equilibrate(c, kinf, cond, 25);
+  // Average over a few shallow manual rods spread around the core.
+  const sample = RODS.filter((r) => r.kind === 'RR' && !REFERENCE_DEEP_RODS.has(r.i)).filter((_, k) => k % 12 === 0);
+  let sum = 0;
+  for (const r of sample) {
+    const d0 = c.rods.pos[r.i]!;
+    c.rods.pos[r.i] = 0;
+    crossSections(c, kinf, xs);
+    const out = solveShape(xs.sa, xs.nf, c.shape, 1e-9).lambda;
+    c.rods.pos[r.i] = 7;
+    crossSections(c, kinf, xs);
+    sum += solveShape(xs.sa, xs.nf, c.shape, 1e-9).lambda - out;
+    c.rods.pos[r.i] = d0;
+  }
+  const w = sum / sample.length;
+  unitRodCache[design] = w;
+  return w;
+}
+
+/**
+ * Operational reactivity margin: the worth of all inserted rod absorbers,
+ * in units of one typical fully inserted manual rod (equivalent rods).
+ * Unlike a first-order estimate it never falls when rods go in.
+ */
+export const orm = (c: CoreState) => Math.max(0, rodsWorth(c, c.shape) / unitRodWorth(c.design));
+/** First-order (importance-weighted) estimate, kept for comparison. */
+export const ormFirstOrder = (c: CoreState) => operationalMargin(c.rods.pos, c.design, Float64Array.from(c.shape.phi));
 
 /** Axial power shape (16 values, bottom first, average 1) and the axial offset (top − bottom)/(top + bottom), %. */
 export function axialShape(c: CoreState): { shape: number[]; offset: number } {

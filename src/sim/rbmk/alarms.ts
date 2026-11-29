@@ -1,6 +1,8 @@
 /** Unit 2 annunciator windows and the conditions that light them. */
 import type { AlarmDef } from '../../control/annunciator';
 import { DESIGNS, HALF_RATED_FLOW } from '../params';
+import { regulatorAtLimit } from './control';
+import { RODS } from './lattice';
 import type { Unit2State } from './state';
 
 export const ALARMS: AlarmDef[] = [
@@ -11,6 +13,12 @@ export const ALARMS: AlarmDef[] = [
   { id: 'AO_HIGH', label: 'Axial offset outside ±20 %', group: 'Reactor' },
   { id: 'TILT', label: 'Radial tilt above 10 %', group: 'Reactor' },
   { id: 'RODS_MOVING', label: 'Control rods moving', group: 'Reactor' },
+  { id: 'REG_LIMIT', label: 'Regulator rods at end of travel', group: 'Reactor', log: true },
+  { id: 'WITHDRAW_BLOCK', label: 'Rod withdrawal blocked', group: 'Reactor' },
+  { id: 'AZ_NOT_COCKED', label: 'Emergency rods not cocked', group: 'Protection' },
+  { id: 'STEPBACK', label: 'Power reduction in progress', group: 'Protection', log: true },
+  { id: 'TRIP_BLOCKED', label: 'Protection trip blocked', group: 'Protection', log: true },
+  { id: 'ECCS', label: 'ECCS injecting', group: 'Protection', log: true },
   { id: 'DRUM1_LEVEL', label: 'Loop 1 drum level abnormal', group: 'Circulation', log: true },
   { id: 'DRUM2_LEVEL', label: 'Loop 2 drum level abnormal', group: 'Circulation', log: true },
   { id: 'DRUM_PRESS_HIGH', label: 'Drum pressure high', group: 'Circulation', log: true },
@@ -36,7 +44,14 @@ export function activeAlarms(s: Unit2State): Record<string, boolean> {
     AZ5: s.az5.active,
     POWER_HIGH: c.kinetics.n > 1.04,
     PERIOD_SHORT: c.period > 0 && c.period < 30 && c.kinetics.n > 1e-6,
-    ORM_LOW: !s.az5.active && c.derived.orm < DESIGNS[c.design].ormLimit,
+    // On the margin the operator sees (SKALA's, unless the live aid is on).
+    ORM_LOW: !s.az5.active && (s.ormLive ? c.derived.orm : s.ctl.skala.orm) < DESIGNS[c.design].ormLimit,
+    REG_LIMIT: !s.az5.active && regulatorAtLimit(s.ctl, c),
+    WITHDRAW_BLOCK: !s.az5.active && s.ctl.withdrawBlock !== '',
+    AZ_NOT_COCKED: !s.az5.active && RODS.some((r) => r.kind === 'AZ' && c.rods.pos[r.i]! > 0.05),
+    STEPBACK: s.ctl.stepback.active,
+    TRIP_BLOCKED: s.blocks,
+    ECCS: s.protection.eccs,
     AO_HIGH: atPower && Math.abs(c.derived.ao) > 20,
     TILT: atPower && c.derived.tilt > 10,
     RODS_MOVING: c.rods.motion.some((m) => m !== 0),

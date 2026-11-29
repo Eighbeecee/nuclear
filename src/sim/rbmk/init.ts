@@ -29,6 +29,8 @@ import { INPUTS } from './inputs';
 import { RODS } from './lattice';
 import type { Unit2State } from './state';
 import { PRESS_BRUK, PRESS_TURBINE, type SteamState } from './steam';
+import { newControl, REG_LAR, REG_OFF } from './control';
+import { newProtection } from './protection';
 import { loadedTurbine, trippedTurbine } from './turbine';
 
 /** The sandbox, grid mode and tutorials use the upgraded core; scenarios choose. */
@@ -150,12 +152,18 @@ export const coreAt = (ic: InitialCondition, design: CoreDesign = DEFAULT_DESIGN
 export function plantInit(ic: InitialCondition, design: CoreDesign = DEFAULT_DESIGN): { state: Unit2State; inputs: InputValues } {
   const b = built(ic, design);
   const sp = SPECS[ic];
+  // The plant runs on the local regulators at power; startups and shutdowns are on manual rods.
+  const regMode = sp.power >= 0.3 ? REG_LAR : REG_OFF;
   const state: Unit2State = {
     time: 0,
     core: b.core,
     circ: b.circ,
     steam: b.steam,
     feed: b.feed,
+    ctl: newControl(b.core, regMode),
+    protection: newProtection(b),
+    ormLive: false,
+    blocks: false,
     az5: { active: false, cause: '' },
     ann: { windows: {}, prevAck: false },
     notices: {},
@@ -175,5 +183,7 @@ export function plantInit(ic: InitialCondition, design: CoreDesign = DEFAULT_DES
   inputs['EFW.MODE'] = sp.cooldown ? EFW_OFF : EFW_AUTO_MODE;
   for (const n of [1, 2]) inputs[`FW.${n}.MODE`] = sp.cooldown ? FW_MANUAL : FW_AUTO;
   b.loads.forEach((mwe, k) => (inputs[`TG.${k + 1}.LOAD`] = Math.round(mwe)));
+  inputs['REG.MODE'] = regMode;
+  inputs['REG.SP'] = Math.round(b.core.kinetics.n * RATED_THERMAL_MW);
   return { state, inputs };
 }
