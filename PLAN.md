@@ -1,0 +1,226 @@
+# PWR Simulator — Design Plan
+
+A browser-based simulator of a pressurized water reactor (PWR) that one person can run. It is simplified where realism would only add busywork, but detailed enough that transients, feedback and plant interactions behave plausibly.
+
+## Decisions so far
+
+| Topic | Choice |
+|---|---|
+| Reactor | Generic 2-loop PWR, about 3000 MWt / 1000 MWe (a fictional plant) |
+| Platform | Browser: TypeScript, Vite, Canvas/SVG |
+| Physics | Point kinetics (6 delayed groups), xenon/iodine, decay heat, Doppler and moderator feedback, lumped thermal-hydraulics |
+| Usage | Sandbox, scenarios with faults, and grid demand with scoring |
+| Automation | MAN/AUTO switch on every major subsystem |
+| Time | Pause, 1x, and fast-forward up to 100x |
+| UI | Two themes, Modern HMI and Retro analog, sharing one layout model |
+| Testing | Vitest physics sanity tests |
+
+---
+
+## 1. Architecture
+
+```
+src/
+  sim/          Pure TypeScript physics. No DOM. Deterministic. step(state, inputs, dt)
+    kinetics.ts       point kinetics, reactivity summation, neutron source
+    poisons.ts        I-135 / Xe-135 (and optionally Pm/Sm)
+    decayHeat.ts      multi-group decay-heat fit
+    core.ts           fuel / clad / coolant heat transfer
+    primary.ts        loops, RCPs, flow and coastdown, transport delays
+    pressurizer.ts    two-phase mass/energy balance, heaters, spray, relief
+    steamGen.ts       SG secondary inventory, level (shrink/swell), steam pressure
+    secondary.ts      feedwater, steam header, turbine/generator, steam dumps, condenser
+    cvcs.ts           charging/letdown, boration and dilution
+    eccs.ts           SI pumps, accumulators, simple containment
+    instruments.ts    NI ranges, startup rate, sensor lag/noise
+    params.ts         all plant constants in one place
+  control/      Automatic controllers (PI loops) and the protection system
+    rodControl.ts, pzrControl.ts, fwControl.ts, steamDump.ts, turbineControl.ts
+    rps.ts            reactor trips, permissives, ESF actuation
+    alarms.ts         annunciator logic (first-out, acknowledge, reset)
+  game/         Scenarios, fault injection, grid demand, scoring, save/load
+  engine/       Fixed-step loop, time scaling, Web Worker bridge, history buffers
+  ui/
+    layout/           theme-agnostic panel and widget descriptions bound to sim tags
+    themes/modern/    flat HMI renderer
+    themes/retro/     analog dials, chart recorders, lit tiles
+tests/          Vitest physics and controller tests
+```
+
+Key principles:
+- **The simulation core is pure and headless.** UI and tests drive it the same way: `step(state, operatorInputs, dt) → state`. This keeps it testable, lets it run in a **Web Worker** so fast-forward doesn't stall the UI, and makes save/load trivial (the state is plain JSON).
+- **A tag database.** Every displayed value and control has a tag name such as `RCS.PZR.PRESS` or `ROD.BANK_D.POS`. Widgets bind to tags, which lets the two themes share one layout.
+- **Integration:** a fixed 50 ms thermal step. Kinetics sub-steps with an implicit (stiff) solver, because the prompt neutron lifetime is about 2×10⁻⁵ s. At 100x that's roughly 2000 thermal steps per wall-second, which is cheap.
+
+## 2. Physics model
+
+### 2.1 Neutronics
+- **Point kinetics** with 6 delayed-neutron groups, solved implicitly. Includes an **external neutron source**, so subcritical multiplication and source-range counts behave correctly during approach to criticality.
+- **Total reactivity** is the sum of:
+  - **Control rods:** 4 control banks (A–D) and 2 shutdown banks, with an S-shaped integral worth curve and bank overlap.
+  - **Soluble boron:** about −10 pcm/ppm.
+  - **Doppler (fuel temperature):** about −2.5 pcm/K.
+  - **Moderator temperature coefficient (MTC):** a function of boron concentration. It becomes less negative at high boron and can go slightly positive at beginning of life (BOL), which is a real operational nuance.
+  - **Xenon and samarium:** computed by the poison model in 2.2.
+  - **Core burnup (optional):** a slider for BOL/MOL/EOL that shifts the MTC, boron worth and β-effective.
+- **Power** is split into prompt fission power plus decay heat.
+
+### 2.2 Fission products and decay heat
+- **I-135 → Xe-135 chain** with burnout by flux. This produces equilibrium xenon, the post-trip xenon peak about 8–10 hours later, and the classic "xenon pit" restart challenge.
+- **Sm-149 (optional, low priority).**
+- **Decay heat** uses a roughly 6-group exponential fit to ANS-5.1: about 6–7% just after a trip, about 1% after an hour.
+
+### 2.3 Core heat transfer
+- **Lumped nodes:** fuel → clad → coolant, with a gap conductance and a flow-dependent film coefficient.
+- **Derived margins:** a simplified DNBR margin and the peak fuel centreline temperature. They feed the alarms and scoring and stay out of the operator's way.
+
+### 2.4 Primary system (RCS)
+- **2 loops,** each with a hot leg, SG tubes, a cold leg and an RCP. Two loops make asymmetric faults possible, such as a single pump trip or a single SG problem.
+- **Coolant transport** is modelled as nodes with transport delays, so the temperature at the SG lags the core.
+- **RCP behaviour:**
+  - flow coastdown after a trip
+  - natural circulation at low flow, simplified as a buoyancy-driven flow ∝ (ΔT)^(1/3)
+- **Pressure** comes from the pressurizer model.
+
+### 2.5 Pressurizer
+- **Two-region model:** a steam space and a water space, at saturation. Pressure is derived from mass and energy balances.
+- **Components:**
+  - proportional and backup heaters
+  - spray, taken from the cold leg
+  - PORVs and code safety valves
+  - surge flow driven by RCS thermal expansion and contraction (the main thing the operator fights)
+
+### 2.6 Steam generators and secondary
+- **SG secondary model:**
+  - lumped water/steam inventory at saturation
+  - heat transfer of UA × (T_primary − T_sat)
+  - **shrink/swell** on level, which is the classic operator trap
+- **Steam header and steam flow paths:** turbine control valve, steam dumps to the condenser, atmospheric dump valves, and MSIVs.
+- **Turbine/generator:** steam flow → MWe through an efficiency curve. Includes grid synchronisation, a load setpoint with a ramp rate, and turbine trip.
+- **Feedwater:** main FW pumps with regulating valves, plus auxiliary feedwater for low power and accidents.
+- **Condenser:** simplified to an available/unavailable heat sink, with loss of vacuum as a fault.
+
+### 2.7 Supporting systems (simplified)
+- **CVCS:**
+  - charging and letdown to control pressurizer level
+  - boration and dilution, with mixing delay into the RCS
+  - an auto-makeup mode
+- **ECCS:** high-head SI, accumulators that inject below a set pressure, and low-head SI. Single lumped injection paths, with no piping detail.
+- **Containment:** one lumped pressure/temperature node, used for LOCA scenarios.
+
+### 2.8 Instrumentation
+- **Nuclear instruments:** source range (counts per second), intermediate range (amps) and power range (%), with overlap and range-specific behaviour.
+- **Startup rate** in decades per minute (DPM).
+- **Realistic sensor lag and optional noise.** Indicated values can differ from true values, which allows instrument-failure faults.
+
+### 2.9 Deliberately left out
+- spatial flux shape (beyond an optional axial-offset indicator)
+- detailed two-phase flow in the core
+- piping and valve hydraulics
+- electrical distribution beyond "offsite power available / diesels"
+- chemistry other than boron
+- refuelling
+- cold-shutdown heatup below about 280 °C is skipped at first; scenarios start at hot standby or hot zero power
+
+## 3. Control and protection
+
+### 3.1 Operator controls (each MAN/AUTO where it makes sense)
+
+| Subsystem | Manual controls | Auto behaviour |
+|---|---|---|
+| Rods | Bank select, in/out, speed | Holds Tavg on the programmed Tref(load) |
+| Boron | Borate/dilute volume, blend | Auto-makeup holds the volume control tank (VCT) level |
+| Pressurizer | Heaters, spray, PORV | Holds pressure at 15.5 MPa and level on the programme |
+| RCPs | Start/stop per pump | — |
+| Feedwater | Valve position per SG, AFW | 3-element control (level, steam flow, feed flow) |
+| Turbine | Load setpoint, ramp rate, sync, trip | Load follow to grid demand |
+| Steam dumps | Valve demand | Tavg mode, or pressure mode at low power |
+| Safety | Manual reactor trip, manual SI, MSIV close | — |
+
+With every subsystem in AUTO, one person can supervise the plant; switching subsystems to MAN raises the difficulty.
+
+### 3.2 Reactor protection system (simplified)
+- **Trips:**
+  - high flux (low and high setpoint)
+  - high startup rate
+  - simplified overtemperature ΔT and overpower ΔT
+  - low and high pressurizer pressure
+  - high pressurizer level
+  - low RCS flow / RCP trip
+  - low-low SG level
+  - turbine trip above P-9
+  - manual trip
+- **Permissives,** simplified: P-6 (source range block), P-10 (low-power trip block) and P-9.
+- **ESF actuation:** SI on low pressurizer pressure or high containment pressure, and AFW auto-start.
+- **Trip response:** rods drop in about 2 s.
+
+### 3.3 Alarms
+- **Annunciator:** about 40–60 windows with first-out indication and acknowledge/reset.
+- **Audio:** an optional horn.
+
+## 4. Game layer
+
+- **Sandbox:** pick a starting state (hot standby, hot zero power, 50% power or 100% power) and play freely.
+- **Scenarios:** scripted initial conditions, objectives and timed or conditional events. Planned scenarios:
+  1. Approach to criticality from hot standby, using an inverse count-rate (1/M) plot
+  2. Power ascension to 100%
+  3. Load following a daily curve
+  4. Restart after a trip, racing the xenon peak
+  5. Faults: RCP trip, turbine trip, loss of main feedwater, stuck or dropped rod, PORV stuck open, SG tube rupture, small-break LOCA, loss of offsite power, instrument failures
+- **Fault injection:** faults can be triggered from a menu in sandbox mode, or randomly on harder difficulties.
+- **Grid demand mode:** follow a demand and price curve over a simulated day or week.
+  - **Earns:** revenue in MWh × price.
+  - **Penalties:** deviation from demand, trips, safety-limit violations (DNBR, fuel temperature, pressure) and extra boron waste.
+  - **Difficulty multiplier:** scales with how many subsystems are in MAN.
+- **Save/load:** the full state as JSON in localStorage, plus file export.
+
+## 5. User interface
+
+- **Screens, as tabs or a grid:**
+  1. **Overview:** a plant mimic diagram with key values and the alarm panel.
+  2. **Reactor:** rod positions, NI channels, startup rate, the reactivity breakdown, xenon and boron.
+  3. **Primary:** loops, RCPs, pressurizer and CVCS.
+  4. **Secondary:** SGs, feedwater, turbine/generator and steam dumps.
+  5. **Trends:** configurable charts from a ring-buffer history (hours of data, decimated).
+  6. **Scenario / grid:** objectives, demand curve and score.
+- **Themes:** the layout is described once with widget types (gauge, bar, trend, switch, annunciator tile, mimic element). There are two renderers:
+  - **Modern HMI:** flat dark panels, digital readouts, colour-coded mimic and canvas trends.
+  - **Retro analog:** needle dials, strip-chart recorders, illuminated annunciator tiles and rotary switches.
+- **Time controls** are always visible: pause, 1x, 5x, 20x and 100x. Fast-forward limits itself automatically during fast transients (for example, after a trip it drops to 1x).
+- **Keyboard shortcuts** for rods, trip and time.
+
+## 6. Testing strategy (Vitest)
+
+- **Steady state:** at 100% power with all subsystems in AUTO, the plant holds within tight bands for 1 simulated hour.
+- **Kinetics:** a step reactivity insertion matches the analytic period (inhour equation). Prompt jump/drop behaves correctly.
+- **Scram:** power falls to decay-heat levels, and decay heat matches the fit within tolerance.
+- **Xenon:** equilibrium value is correct, and the post-trip peak lands about 8–10 hours out.
+- **Feedback:** the power defect has the right sign and rough magnitude. A boron change yields the expected reactivity.
+- **Pressurizer:** an insurge raises pressure, and heaters and spray move pressure the right way.
+- **Conservation:** RCS mass and energy balance within tolerance, with no flows.
+- **Controllers:** step responses settle without sustained oscillation.
+
+## 7. Milestones
+
+| # | Milestone | Deliverable |
+|---|---|---|
+| M0 | Scaffolding | Vite + TS + Vitest + lint, engine loop, time control, Web Worker, debug tag viewer |
+| M1 | Neutronics | Kinetics, reactivity, rods, boron, poisons, decay heat, fuel temperature, with tests |
+| M2 | Primary | RCS loops, RCPs, pressurizer, CVCS, with tests |
+| M3 | Secondary | SGs, feedwater, steam header, turbine, steam dumps, with tests |
+| M4 | Control and protection | All AUTO controllers, RPS/ESF, alarms; full-power steady-state test passes |
+| M5 | Modern UI | All screens, mimic, trends, annunciator |
+| M6 | Scenarios and faults | Scenario engine, fault library, save/load |
+| M7 | Grid and scoring | Demand/price curves, scoring, difficulty |
+| M8 | Retro theme | Analog renderer for the same layout |
+| M9 | Balance and polish | Tuning, tutorial hints, keyboard shortcuts, performance |
+
+Each milestone ends with something runnable, so you can steer as we go. M1–M4 can each have a minimal debug UI before the real UI arrives in M5.
+
+## 8. Open questions for you
+
+1. **Plant identity:** do you want a plant name or branding, or a generic label like "Unit 1"?
+2. **Cold shutdown heatup:** should it be added later (a long, slow scenario), or is starting at hot standby enough?
+3. **Loop count:** 2 loops is the plan. Do you want 4 for realism, at the cost of more panels to watch?
+4. **Burnup selection:** should the burnup slider (BOL/MOL/EOL) be in scope for v1?
+5. **Deployment:** do you want a GitHub Pages build set up?
