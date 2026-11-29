@@ -23,9 +23,6 @@ import {
   RCS_METAL_HEAT_CAPACITY,
   RHR_SINK_TEMP,
   RHR_UA,
-  SG_DUMP_GAIN,
-  SG_DUMP_MAX_MW,
-  SG_SECONDARY_HEAT_CAPACITY,
   SG_UA,
   SINGLE_PUMP_FLOW_FACTOR,
   V_COLD_LEG,
@@ -35,7 +32,7 @@ import {
   V_SG_PRIMARY,
   V_UPPER_PLENUM,
 } from '../params';
-import { cpL, hL, psat, rhoL, tFromHL, tsat } from '../water/water';
+import { cpL, hL, rhoL, tFromHL } from '../water/water';
 
 export const LP = 0;
 export const CORE = 1;
@@ -69,12 +66,8 @@ export interface RcsState {
   pumpRunning: boolean[];
   /** Loop mass flow per loop, kg/s. */
   flow: number[];
-  /** SG secondary saturation temperature per SG, °C. */
-  sgT: number[];
   /** Heat transferred primary → secondary per SG last step, MW. */
   sgHeat: number[];
-  /** Steam dumped per SG last step, MW. */
-  dumpHeat: number[];
   /** Heat removed by RHR last step, MW. */
   rhrHeat: number;
   /** Total liquid mass in the loops (excluding the pressurizer), kg. */
@@ -84,10 +77,12 @@ export interface RcsState {
 export interface RcsInputs {
   /** Heat into the core coolant node, MW. */
   coreHeat: number;
-  /** Steam dump pressure setpoint for the SG stand-in, MPa. */
-  steamDumpSetpoint: number;
   /** RHR flow fraction (0 when not in service). */
   rhrFlow: number;
+  /** SG secondary saturation temperature per SG, °C. */
+  sgTsat: readonly number[];
+  /** Fraction of the tube bundle covered by water per SG (scales UA). */
+  sgUaFactor: readonly number[];
 }
 
 export const pumpHeat = (speed: number) => RCP_HEAT_MW * speed ** 3;
@@ -126,9 +121,9 @@ function updateNode(t: number[], i: number, hIn: number, w: number, q: number, d
 }
 
 /** SG primary outlet temperature from inlet temperature, flow and secondary saturation temperature. */
-export function sgOutlet(tIn: number, w: number, tSec: number): number {
+export function sgOutlet(tIn: number, w: number, tSec: number, uaFactor = 1): number {
   if (w <= 1e-6) return tSec;
-  const ntu = SG_UA / ((w * cpL(tIn)) / 1000);
+  const ntu = (SG_UA * uaFactor) / ((w * cpL(tIn)) / 1000);
   return tSec + (tIn - tSec) * Math.exp(-ntu);
 }
 
@@ -155,29 +150,15 @@ export function stepRcs(s: RcsState, inp: RcsInputs, dt: number): number {
   updateNode(t, CORE, hL(t[LP]!), wCore, inp.coreHeat, dt);
   updateNode(t, UP, hL(t[CORE]!), wCore, 0, dt);
 
-  const dumpTsat = tsat(inp.steamDumpSetpoint);
   for (let i = 0; i < N_LOOPS; i++) {
     const w = s.flow[i]!;
     updateNode(t, HL(i), hL(t[UP]!), w, 0, dt);
     // Steam generator: effectiveness-NTU heat exchange, then the outlet plenum/tube inventory mixes.
     const tIn = t[HL(i)]!;
-    const tSec = s.sgT[i]!;
-    const tOut = sgOutlet(tIn, w, tSec);
-    const q = (w * (hL(tIn) - hL(tOut))) / 1000;
-    s.sgHeat[i] = q;
+    const tOut = sgOutlet(tIn, w, inp.sgTsat[i]!, inp.sgUaFactor[i]!);
+    s.sgHeat[i] = (w * (hL(tIn) - hL(tOut))) / 1000;
     updateNode(t, SG(i), hL(tOut), w, 0, dt);
     updateNode(t, CL(i), hL(t[SG(i)]!), w, pumpHeat(s.pumpSpeed[i]!), dt);
-    // Secondary stand-in: saturated lump with a stiff pressure-controlled steam dump,
-    // integrated implicitly; falls back to the clamped (closed or wide open) dump.
-    const C = SG_SECONDARY_HEAT_CAPACITY;
-    let tNew = (C * tSec + dt * (q + SG_DUMP_GAIN * dumpTsat)) / (C + dt * SG_DUMP_GAIN);
-    let dump = SG_DUMP_GAIN * (tNew - dumpTsat);
-    if (dump < 0 || dump > SG_DUMP_MAX_MW) {
-      dump = dump < 0 ? 0 : SG_DUMP_MAX_MW;
-      tNew = tSec + ((q - dump) * dt) / C;
-    }
-    s.dumpHeat[i] = dump;
-    s.sgT[i] = tNew;
   }
 
   const m = liquidMass(t);
@@ -202,8 +183,10 @@ export interface RcsSteadySpec {
 
 export interface RcsSteady {
   rcs: RcsState;
-  /** SG stand-in steam dump setpoint that holds this state, MPa. */
-  steamDumpSetpoint: number;
+  /** SG secondary saturation temperature that holds this state, °C (both SGs). */
+  sgTsat: number;
+  /** Heat to each SG, MW. */
+  sgHeat: number;
   /** RHR flow fraction that holds this state (0 for `sg`). */
   rhrFlow: number;
 }
@@ -218,7 +201,7 @@ export function steadyRcs(spec: RcsSteadySpec): RcsSteady {
   const dhPump = (qp * 1000) / w;
   const t = new Array<number>(9).fill(spec.temp);
   let sgT: number;
-  let steamDumpSetpoint = 7.6;
+  let sgHeat = 0;
   let rhrFlow = 0;
 
   if (spec.sink === 'sg') {
@@ -236,8 +219,7 @@ export function steadyRcs(spec: RcsSteadySpec): RcsSteady {
     const tsgOut = tFromHL(hL(tc) - dhPump);
     const e = Math.exp(-SG_UA / ((w * cpL(th)) / 1000));
     sgT = (tsgOut - th * e) / (1 - e);
-    const qSg = (w * (hL(th) - hL(tsgOut))) / 1000;
-    steamDumpSetpoint = psat(sgT - qSg / SG_DUMP_GAIN);
+    sgHeat = (w * (hL(th) - hL(tsgOut))) / 1000;
     t[LP] = tc;
     t[CORE] = th;
     t[UP] = th;
@@ -268,13 +250,11 @@ export function steadyRcs(spec: RcsSteadySpec): RcsSteady {
     pumpSpeed: [speed, speed],
     pumpRunning: [spec.pumpsRunning, spec.pumpsRunning],
     flow,
-    sgT: [sgT, sgT],
-    sgHeat: [0, 0],
-    dumpHeat: [0, 0],
+    sgHeat: [sgHeat, sgHeat],
     rhrHeat: 0,
     liquidMass: liquidMass(t),
   };
-  return { rcs, steamDumpSetpoint, rhrFlow };
+  return { rcs, sgTsat: sgT, sgHeat, rhrFlow };
 }
 
 /** Loop average temperature (hot leg + cold leg)/2, averaged over both loops, °C. */

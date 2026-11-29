@@ -175,15 +175,9 @@ export const RCP_START_TAU = 5;
 /** Minimum RCS pressure to start an RCP (seal / NPSH limit), MPa. */
 export const RCP_MIN_START_PRESSURE = 2.2;
 
-// ---------------------------------------------------------------- Steam generators (M2 stand-in)
-/** Overall conductance per SG, MW/K (NTU ≈ 1.93 at rated flow). */
+// ---------------------------------------------------------------- Steam generators: tube bundle
+/** Overall conductance per SG with the tube bundle covered, MW/K (NTU ≈ 1.93 at rated flow). */
 export const SG_UA = 87;
-/** Secondary heat capacity per SG (water and metal), MJ/K. */
-export const SG_SECONDARY_HEAT_CAPACITY = 250;
-/** Steam dump gain per SG, MW per K above the dump setpoint's saturation temperature (stiff: SG pressure ≈ setpoint). */
-export const SG_DUMP_GAIN = 5000;
-/** Maximum steam removal per SG, MW. */
-export const SG_DUMP_MAX_MW = 1800;
 
 // ---------------------------------------------------------------- Residual heat removal (simplified)
 /** RHR heat exchanger conductance at 100 % flow, MW/K. */
@@ -238,3 +232,85 @@ export const TRIP_PZR_LOW_P = 13.4;
 export const TRIP_LOW_FLOW_PCT = 87;
 /** Low-pressure and low-flow trips are blocked below this power-range level, %. */
 export const TRIP_LOW_POWER_BLOCK_PCT = 10;
+
+// ================================================================ M3: secondary plant
+// ---------------------------------------------------------------- Steam generator secondary
+/** Secondary-side volume per SG, m³. */
+export const SG_VOLUME = 300;
+/** Liquid + riser-void volume at 50 % narrow-range level, m³. */
+export const SG_LEVEL_REF_VOLUME = 140;
+/** Volume spanned by the 0–100 % narrow-range level, m³. */
+export const SG_NR_SPAN = 70;
+/** Riser void volume at full heat load (1500 MW per SG) and 6.8 MPa, m³; this drives shrink and swell. */
+export const SG_VOID_FULL = 20;
+export const SG_VOID_TAU = 4; // s
+/** Tube bundle starts to uncover below this liquid volume and is bare at SG_TUBES_BARE, m³. */
+export const SG_TUBES_COVERED = 55;
+export const SG_TUBES_BARE = 8;
+/** Programmed narrow-range level, %. */
+export const SG_LEVEL_SETPOINT = 50;
+/** Atmospheric relief valve (per SG): auto setpoint, full-open band, capacity at setpoint. */
+export const ARV_SETPOINT = 7.85; // MPa
+export const ARV_BAND = 0.3; // MPa
+export const ARV_CAPACITY = 85; // kg/s
+/** SG code safety valves (per SG). */
+export const SG_SAFETY_OPEN_P = 8.2;
+export const SG_SAFETY_CLOSE_P = 7.9;
+export const SG_SAFETY_CAPACITY = 500; // kg/s per SG at lift
+
+// ---------------------------------------------------------------- Steam lines and header
+/** SG → header flow coefficient: W = K·√(ρ_g·ΔP) with ΔP in MPa (about 0.17 MPa drop at full flow). */
+export const STEAM_LINE_K = 340;
+/** MSIV stroke time, s. */
+export const MSIV_STROKE = 5;
+
+// ---------------------------------------------------------------- Turbine-generator
+/** Turbine steam flow at rated load and reference throttle pressure, kg/s (both SGs). */
+export const TURBINE_RATED_FLOW = 1675;
+/** Governor valve capacity (wide open, reference pressure), kg/s: 10 % margin above rated flow. */
+export const TURBINE_VALVE_CAPACITY = 1.1 * 1675;
+export const TURBINE_REF_PRESSURE = 6.6; // MPa
+/** Effective enthalpy drop to electrical output at reference pressure, kJ/kg (≈ 1000 MWe at rated flow). */
+export const TURBINE_DH_EFF = 600;
+export const GENERATOR_RATED_MWE = 1000;
+export const TURBINE_RATED_RPM = 1800;
+export const TURBINE_OVERSPEED_RPM = 1980;
+/** Inertia constant (s) on GENERATOR_MVA base. */
+export const TURBINE_INERTIA_H = 4;
+export const GENERATOR_MVA = 1100;
+/** Windage and friction loss at rated speed, MW. */
+export const TURBINE_LOSS_MW = 10;
+/** Speed-up rate when rolling, rpm/min. */
+export const TURBINE_ACCEL_RPM_PER_MIN = 300;
+/** Generator breaker may close within this speed window, rpm. */
+export const SYNC_WINDOW_RPM = 5;
+/** Initial load picked up on synchronising, MWe. */
+export const SYNC_MIN_LOAD = 30;
+
+// ---------------------------------------------------------------- Steam dumps (to condenser)
+/** Total steam dump capacity at reference pressure, kg/s (40 % of rated steam). */
+export const DUMP_CAPACITY = 0.4 * 1675;
+/** Tavg mode: deadband and proportional band above Tref, K. */
+export const DUMP_TAVG_DEADBAND = 1.7;
+export const DUMP_TAVG_BAND = 8;
+/** Tavg mode arms on a load drop larger than this fraction of rated within the lag window. */
+export const DUMP_ARM_LOAD_DROP = 0.1;
+export const DUMP_ARM_LAG_TAU = 120; // s
+
+// ---------------------------------------------------------------- Feedwater
+/** Maximum flow per feedwater regulating valve, kg/s. */
+export const FRV_MAX_FLOW = 1050;
+/** Main feedwater pump capacity each, kg/s (one pump carries about 65 % power). */
+export const MFP_CAPACITY = 1090;
+/** Feedwater temperature: from FW_TEMP_MIN at no turbine load to FW_TEMP_FULL at full load, °C. */
+export const FW_TEMP_MIN = 100;
+export const FW_TEMP_FULL = 227;
+/** Auxiliary feedwater: total capacity (both pumps), temperature from the condensate storage tank (CST). */
+export const AFW_CAPACITY = 80; // kg/s
+export const AFW_TEMP = 40; // °C
+export const CST_CAPACITY = 1.5e6; // kg
+/** SG narrow-range low-low level: reactor trip and AFW auto-start, %; high-high: turbine trip, %. */
+export const SG_LEVEL_LOW_LOW = 15;
+export const SG_LEVEL_HIGH_HIGH = 85;
+/** Interim protection: turbine trip causes a reactor trip above this power, %. */
+export const TRIP_TURBINE_PERMISSIVE_PCT = 50;

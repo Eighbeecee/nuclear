@@ -1,9 +1,9 @@
 /**
  * Unit 1 plant model.
  *
- * M2: reactor core + reactor coolant system (2 loops, RCPs), pressurizer, CVCS
- * and a simplified RHR. The steam generator secondaries are a STAND-IN (a
- * lumped saturated mass with a pressure-controlled steam dump) until M3.
+ * Reactor core, reactor coolant system (2 loops, RCPs), pressurizer, CVCS,
+ * simplified RHR, and the secondary plant: steam generators, steam header,
+ * turbine-generator, steam dumps, relief valves, main and auxiliary feedwater.
  */
 import {
   MAN_AUTO_OPTIONS,
@@ -32,7 +32,7 @@ import { dopplerCoefficient, moderatorCoefficient } from './core/feedback';
 import { intermediateRangeAmps, periodFromSur, powerRangePct, sourceRangeCps } from './core/instruments';
 import { equilibriumXenon } from './core/poisons';
 import { overlapCounter, ROD_SELECT_CONTROL_SEQ, ROD_SELECT_OPTIONS } from './core/rods';
-import { IC_SPECS, tavgProgram } from './initialConditions';
+import { IC_SPECS } from './initialConditions';
 import {
   BANKS,
   CHARGING_MAX,
@@ -56,13 +56,14 @@ import {
   ROD_SPEED_DEFAULT,
   ROD_SPEED_MAX,
   ROD_SPEED_MIN,
-  TAVG_HZP,
+  SG_LEVEL_LOW_LOW,
   TRIP_HIGH_FLUX_PCT,
   TRIP_HIGH_SUR_DPM,
   TRIP_LOW_FLOW_PCT,
   TRIP_LOW_POWER_BLOCK_PCT,
   TRIP_PZR_HIGH_P,
   TRIP_PZR_LOW_P,
+  TRIP_TURBINE_PERMISSIVE_PCT,
 } from './params';
 import {
   initCvcs,
@@ -88,13 +89,28 @@ import {
   steadyRcs,
   type RcsState,
 } from './primary/rcs';
-import { hL, psat, satP, tsat } from './water/water';
+import {
+  initSecondary,
+  readSecondary,
+  SECONDARY_INPUTS,
+  SECONDARY_TAGS,
+  secondaryPostStep,
+  secondaryPreStep,
+  sgCoverage,
+  sgLevels,
+  sgSaturationTemps,
+  trefFor,
+  turbineLoad,
+  type SecondaryState,
+} from './secondary/secondary';
+import { hL, satP, tsat } from './water/water';
 
 export interface Unit1State {
   core: CoreState;
   rcs: RcsState;
   pzr: PzrState;
   cvcs: CvcsState;
+  sec: SecondaryState;
   pressureCtl: PressureCtlState;
   levelCtl: LevelCtlState;
   /** RCS boron concentration, ppm. */
@@ -147,8 +163,7 @@ const INPUTS: InputDef[] = [
   // RHR
   { id: 'RHR.RUN', label: 'RHR in service', group: 'RHR', kind: 'switch', default: false },
   { id: 'RHR.FLOW', label: 'RHR flow', group: 'RHR', unit: '%', kind: 'analog', min: 0, max: 100, step: 1, default: 50 },
-  // SG stand-in
-  { id: 'TEST.STEAM.PSET', label: 'Steam dump pressure setpoint', group: 'Secondary stand-in', unit: 'MPa', kind: 'analog', min: 0.01, max: 8.5, step: 0.01, default: 7.6 },
+  ...SECONDARY_INPUTS,
 ];
 
 // ---------------------------------------------------------------- Tags
@@ -207,9 +222,6 @@ const TAGS: TagDef[] = [
       { id: `RCS.L${n}.FLOW`, label: `Loop ${n} flow`, group: g, unit: '%', precision: 1, min: 0, max: 120 },
       { id: `RCP.${n}.SPEED`, label: `RCP ${n} speed`, group: g, unit: '%', precision: 1, min: 0, max: 100 },
       { id: `RCP.${n}.RUNNING`, label: `RCP ${n} running`, group: g },
-      { id: `SG.${n}.HEAT`, label: `SG ${n} heat transfer`, group: g, unit: 'MW', precision: 1, min: 0, max: 1800 },
-      { id: `SG.${n}.PRESS`, label: `SG ${n} steam pressure`, group: g, unit: 'MPa', precision: 3, min: 0, max: 9 },
-      { id: `SG.${n}.DUMP`, label: `SG ${n} steam dump`, group: g, unit: 'MW', precision: 1, min: 0, max: 1800 },
     ];
   }),
   // Pressurizer
@@ -240,6 +252,7 @@ const TAGS: TagDef[] = [
   // Protection
   { id: 'RPS.TRIPPED', label: 'Reactor tripped', group: 'Protection' },
   { id: 'RPS.TRIP_CAUSE', label: 'Trip cause', group: 'Protection' },
+  ...SECONDARY_TAGS,
 ];
 
 // ---------------------------------------------------------------- Initial conditions
@@ -283,11 +296,17 @@ function buildInit(ic: InitialCondition): PlantInit {
   cvcs.charging = cvcs.letdown;
   pzr.heaterMW = heaterMW;
   pzr.spray = PZR_SPRAY_BYPASS;
+  const sec = initSecondary({
+    sgTsat: rcsSteady.sgTsat,
+    sgHeat: rcsSteady.sgHeat,
+    steamSink: spec.sink === 'rhr' ? 'none' : spec.power > 0 ? 'turbine' : 'dumps',
+  });
   const state: Unit1State = {
     core: ci.core,
     rcs,
     pzr,
     cvcs,
+    sec: sec.state,
     pressureCtl: { integral: outputForProp(propFrac), backupOn: false, output: outputForProp(propFrac) },
     levelCtl: { integral: 0 },
     boron: ci.boronPpm,
@@ -300,9 +319,9 @@ function buildInit(ic: InitialCondition): PlantInit {
   const inputs: Partial<InputValues> = {
     'PZR.PRESS.SP': spec.pressure,
     'PZR.HTR.PROP': propFrac * 100,
-    'TEST.STEAM.PSET': rcsSteady.steamDumpSetpoint,
     'RHR.RUN': spec.sink === 'rhr',
     'RHR.FLOW': rcsSteady.rhrFlow * 100,
+    ...sec.inputs,
   };
   return { state, inputs };
 }
@@ -336,20 +355,9 @@ function tripConditions(s: Unit1State, manual: boolean): string | undefined {
     if (s.pzr.p < TRIP_PZR_LOW_P) return 'Low pressurizer pressure';
     if (coreFlowFrac(s.rcs) * 100 < TRIP_LOW_FLOW_PCT) return 'Low RCS flow';
   }
+  if (sgLevels(s.sec).some((l) => l < SG_LEVEL_LOW_LOW)) return 'SG low-low level';
+  if (!s.sec.turbine.latched && pr > TRIP_TURBINE_PERMISSIVE_PCT) return 'Turbine trip';
   return undefined;
-}
-
-/** No-load steam pressure: saturation at the hot zero power Tavg. */
-const NO_LOAD_STEAM_P = psat(TAVG_HZP);
-
-/**
- * SG stand-in steam dump setpoint. Like the real steam dumps' post-trip mode,
- * after a reactor trip the dumps never control below no-load pressure, so
- * the plant settles at no-load Tavg instead of overcooling.
- */
-function effectiveDumpSetpoint(s: Unit1State, inputs: Readonly<InputValues>): number {
-  const sp = Number(inputs['TEST.STEAM.PSET']);
-  return s.core.tripped ? Math.max(sp, NO_LOAD_STEAM_P) : sp;
 }
 
 function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: number, ctx: StepContext): void {
@@ -405,6 +413,9 @@ function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: number, ctx
   const sprayDrive = (rcs.pumpSpeed[0]! ** 2 + rcs.pumpSpeed[1]! ** 2) / 2;
   const spray = (pressOut.sprayFrac * PZR_SPRAY_MAX + PZR_SPRAY_BYPASS) * sprayDrive;
 
+  // --- Secondary plant controls and steam flows
+  secondaryPreStep(s.sec, inputs, { tavg, reactorTripped: s.core.tripped }, dt, ctx.emit);
+
   // --- Core and RCS
   const rodOut = Boolean(inputs['ROD.OUT']);
   const rodIn = Boolean(inputs['ROD.IN']);
@@ -419,11 +430,13 @@ function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: number, ctx
     rcs,
     {
       coreHeat: s.coreHeat,
-      steamDumpSetpoint: effectiveDumpSetpoint(s, inputs),
       rhrFlow: s.rhrInService ? Number(inputs['RHR.FLOW']) / 100 : 0,
+      sgTsat: sgSaturationTemps(s.sec),
+      sgUaFactor: sgCoverage(s.sec),
     },
     dt,
   );
+  secondaryPostStep(s.sec, rcs.sgHeat, dt, ctx.emit);
 
   // --- CVCS and boron
   const levelSp = levelProgram(tavg);
@@ -534,7 +547,7 @@ function readPlant(s: Unit1State, out: TagValues): void {
 
   const tavg = loopTavg(rcs);
   out['RCS.TAVG'] = tavg;
-  out['RCS.TREF'] = tavgProgram(pth); // on thermal power until the turbine exists (M3)
+  out['RCS.TREF'] = trefFor(turbineLoad(s.sec));
   out['RCS.FLOW.PCT'] = coreFlowFrac(rcs) * 100;
   out['RCS.BORON.PPM'] = s.boron;
   out['RCS.MASS'] = rcsTotalMass(s) / 1000;
@@ -548,9 +561,6 @@ function readPlant(s: Unit1State, out: TagValues): void {
     out[`RCS.L${n1}.FLOW`] = (rcs.flow[i]! / LOOP_FLOW_RATED) * 100;
     out[`RCP.${n1}.SPEED`] = rcs.pumpSpeed[i]! * 100;
     out[`RCP.${n1}.RUNNING`] = rcs.pumpRunning[i]!;
-    out[`SG.${n1}.HEAT`] = rcs.sgHeat[i]!;
-    out[`SG.${n1}.PRESS`] = psat(rcs.sgT[i]!);
-    out[`SG.${n1}.DUMP`] = rcs.dumpHeat[i]!;
   }
 
   const pzr = s.pzr;
@@ -579,6 +589,7 @@ function readPlant(s: Unit1State, out: TagValues): void {
 
   out['RHR.IN_SERVICE'] = s.rhrInService;
   out['RHR.HEAT'] = rcs.rhrHeat;
+  readSecondary(s.sec, pth * RATED_THERMAL_MW, out);
   out['RPS.TRIPPED'] = c.tripped;
   out['RPS.TRIP_CAUSE'] = s.tripCause || '—';
 }
@@ -589,7 +600,7 @@ function readPlant(s: Unit1State, out: TagValues): void {
 export function createUnit1Model(): PlantModel<Unit1State> {
   return {
     id: 'unit1-pwr',
-    name: 'Unit 1 PWR (M2: core + primary; SG stand-in)',
+    name: 'Unit 1 PWR',
     dt: 0.05,
     tags: TAGS,
     inputs: INPUTS,

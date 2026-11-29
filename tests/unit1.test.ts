@@ -109,7 +109,7 @@ describe('reactor operation', () => {
     expect(p.tag('NI.SUR.DPM')).toBeLessThan(1.5);
   });
 
-  it('a dilution batch at power raises Tavg and power; boron falls by the expected amount', () => {
+  it('a dilution batch at power raises Tavg (turbine holds the load); boron falls by the expected amount', () => {
     const p = plant('power-50');
     const b0 = p.tag('RCS.BORON.PPM');
     const t0 = p.tag('RCS.TAVG');
@@ -126,23 +126,28 @@ describe('reactor operation', () => {
     expect(db).toBeGreaterThan(0.6 * ((1500 * b0) / mass));
     expect(db).toBeLessThan(1.1 * ((1500 * b0) / mass));
     expect(p.tag('RCS.TAVG')).toBeGreaterThan(t0 + 0.5);
-    expect(p.tag('NI.PR.PCT')).toBeGreaterThan(pr0);
+    // Reactor power is set by the turbine's steam demand, so it barely moves.
+    expect(Math.abs(p.tag('NI.PR.PCT') - pr0)).toBeLessThan(2);
     expect(p.messages()).toContain('Makeup: batch complete');
   });
 
-  it('lowering steam pressure (more load) raises reactor power through moderator feedback', () => {
+  it('a turbine load increase with rods in manual: reactor follows through moderator feedback', () => {
     const p = plant('power-50');
-    p.e.setInput('TEST.STEAM.PSET', p.e.inputs['TEST.STEAM.PSET'] as number - 0.3);
+    const mwe0 = p.tag('GEN.MWE');
+    p.e.setInput('TURB.LOAD.SP', mwe0 + 80);
     p.run(900);
-    expect(p.tag('NI.PR.PCT')).toBeGreaterThan(53);
-    expect(p.tag('NI.PR.PCT')).toBeLessThan(60);
-    expect(p.tag('RCS.TAVG')).toBeLessThan(299.35);
+    expect(p.tag('GEN.MWE')).toBeCloseTo(mwe0 + 80, 0);
+    expect(p.tag('NI.PR.PCT')).toBeGreaterThan(55);
+    expect(p.tag('NI.PR.PCT')).toBeLessThan(62);
+    // Without rod motion Tavg falls below the rising Tref.
+    expect(p.tag('RCS.TAVG')).toBeLessThan(p.tag('RCS.TREF') - 1);
     expect(p.flag('RPS.TRIPPED')).toBe(false);
   });
 
-  it('a large overcooling at full power trips on high flux, drops rods and requests slowdown', () => {
+  it('a large overcooling at full power (steam dumps wide open) trips on high flux', () => {
     const p = plant('power-100');
-    p.e.setInput('TEST.STEAM.PSET', 4.5);
+    p.e.setInput('DUMP.MODE', 1); // manual
+    p.e.setInput('DUMP.MANUAL', 100);
     expect(p.run(300, () => p.flag('RPS.TRIPPED'))).toBe(true);
     expect(p.e.readTags()['RPS.TRIP_CAUSE']).toBe('High neutron flux');
     expect(p.events.some((ev) => ev.kind === 'slowdown')).toBe(true);
@@ -174,6 +179,7 @@ describe('reactor operation', () => {
     const p = plant('power-100');
     p.e.setInput('RPS.MANUAL_TRIP', true);
     p.run(60);
+    expect(p.e.readTags()['TURB.STATE']).not.toBe('On line'); // reactor trip trips the turbine
     // Post-trip shrink: pressure and level fall, but no low-pressure condition.
     expect(p.tag('PZR.PRESS')).toBeLessThan(15.0);
     expect(p.tag('PZR.PRESS')).toBeGreaterThan(13.4);
@@ -181,6 +187,7 @@ describe('reactor operation', () => {
     expect(Math.abs(p.tag('RCS.TAVG') - TAVG_HZP)).toBeLessThan(1);
     expect(Math.abs(p.tag('PZR.PRESS') - 15.51)).toBeLessThan(0.1);
     expect(Math.abs(p.tag('PZR.LEVEL') - p.tag('PZR.LEVEL.SP'))).toBeLessThan(3);
+    expect(Math.abs(p.tag('SG.1.NR') - 50)).toBeLessThan(5);
     expect(p.tag('RX.RHO.XENON')).toBeLessThan(-2700); // xenon building after the trip
   });
 

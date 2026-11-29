@@ -11,10 +11,9 @@ describe('RCS loops', () => {
     const st = steadyRcs({ coreHeat: sink === 'sg' ? 3000 : 6, sink, temp: sink === 'sg' ? 307 : 60, pumpsRunning: true });
     const t0 = [...st.rcs.t];
     for (let i = 0; i < 2000; i++) {
-      stepRcs(st.rcs, { coreHeat: sink === 'sg' ? 3000 : 6, steamDumpSetpoint: st.steamDumpSetpoint, rhrFlow: st.rhrFlow }, 0.05);
+      stepRcs(st.rcs, { coreHeat: sink === 'sg' ? 3000 : 6, rhrFlow: st.rhrFlow, sgTsat: [st.sgTsat, st.sgTsat], sgUaFactor: [1, 1] }, 0.05);
     }
-    // Within table-interpolation round-off (psat/tsat are inverted separately).
-    st.rcs.t.forEach((t, i) => expect(Math.abs(t - t0[i]!)).toBeLessThan(1e-3));
+    st.rcs.t.forEach((t, i) => expect(t).toBeCloseTo(t0[i]!, 6));
   });
 
   it('flows: one pump gives 57.5 % core flow; coastdown halves speed in τ seconds', () => {

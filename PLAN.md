@@ -206,7 +206,7 @@ With every subsystem in AUTO, one person can supervise the plant; switching subs
 
 ## 7. Milestones
 
-**Progress:** M0, M1 and M2 are complete.
+**Progress:** M0–M3 are complete.
 
 | # | Milestone | Deliverable |
 |---|---|---|
