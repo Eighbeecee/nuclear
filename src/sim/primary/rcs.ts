@@ -115,6 +115,18 @@ function nodeCapacity(i: number, t: number): number {
   return (rhoL(t) * NODE_VOLUMES[i]! * cpL(t)) / 1000 + NODE_METAL[i]!;
 }
 
+/**
+ * Remove energy (MJ) from the hot nodes (core exit and upper plenum), for
+ * example when loop coolant flashes to steam that rises into the pressurizer.
+ */
+export function removeHotEnergy(s: RcsState, mj: number): void {
+  const cCore = nodeCapacity(CORE, s.t[CORE]!);
+  const cUp = nodeCapacity(UP, s.t[UP]!);
+  const dT = mj / (cCore + cUp);
+  s.t[CORE] = s.t[CORE]! - dT;
+  s.t[UP] = s.t[UP]! - dT;
+}
+
 /** Implicit node update. `hIn` kJ/kg, `w` kg/s, `q` MW. */
 function updateNode(t: number[], i: number, hIn: number, w: number, q: number, dt: number): void {
   const T = t[i]!;

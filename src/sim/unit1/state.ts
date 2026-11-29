@@ -40,6 +40,34 @@ export interface RhrState {
   flow: number;
 }
 
+export interface LeakState {
+  /** Small-break LOCA flow out of the RCS, kg/s, and total lost, kg. */
+  loca: number;
+  locaTotal: number;
+  /** Ruptured SG tube flow into SG 1, kg/s, and total, kg. */
+  sgtr: number;
+  sgtrTotal: number;
+}
+
+export interface ObjectiveRun {
+  done: boolean;
+  /** Seconds the condition has held continuously. */
+  held: number;
+}
+
+export interface ScenarioRun {
+  id: string;
+  status: 'running' | 'passed' | 'failed';
+  /** Why the scenario ended, or the latest hint. */
+  message: string;
+  objectives: ObjectiveRun[];
+  firedEvents: number[];
+  /** Faults the scenario injected, with times, for the debrief. */
+  faultLog: string[];
+  /** Accumulator for the once-per-second objective check. */
+  checkClock: number;
+}
+
 export interface Unit1State {
   core: CoreState;
   rcs: RcsState;
@@ -63,6 +91,13 @@ export interface Unit1State {
   rodSpeed: number;
   /** Latches so interlock messages are not repeated every step. */
   notices: Record<string, boolean>;
+  /** Active faults (see faults.ts). */
+  faults: Record<string, boolean>;
+  leaks: LeakState;
+  /** PORV block valves closed by the operator. */
+  porvBlockClosed: boolean;
+  /** Active scenario, if any. */
+  scenario: ScenarioRun | null;
 }
 
 export const rcsTotalMass = (s: Unit1State) => s.rcs.liquidMass + s.pzr.m;

@@ -38,6 +38,7 @@ export const INPUTS: InputDef[] = [
   { id: 'PZR.HEATERS', label: 'Heaters (manual)', group: 'Primary', unit: '%', kind: 'analog', min: 0, max: 100, step: 1, default: 20 },
   { id: 'PZR.SPRAY', label: 'Spray (manual)', group: 'Primary', unit: '%', kind: 'analog', min: 0, max: 100, step: 1, default: 0 },
   { id: 'PZR.PORV', label: 'PORVs', group: 'Primary', kind: 'select', options: PORV_OPTIONS, default: PORV_AUTO },
+  { id: 'PZR.BLOCK', label: 'PORV block valves open', group: 'Primary', kind: 'switch', default: true },
   { id: 'RHR.RUN', label: 'RHR (cools to cold shutdown)', group: 'Primary', kind: 'switch', default: false },
   ...SECONDARY_INPUTS,
 ];

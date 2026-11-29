@@ -142,6 +142,27 @@ export class SimEngine<S> {
     return { steps, lagging, events };
   }
 
+  /**
+   * Run a model command. Returns the events it raised and whether the plant was
+   * restarted (so the host can clear derived data such as history).
+   */
+  command(name: string, args: unknown): { events: SimEvent[]; restarted: boolean } {
+    const events: SimEvent[] = [];
+    if (!this.model.command) throw new Error('This model does not accept commands');
+    const ctx: StepContext = { simTime: this.simTime, emit: (e) => events.push(e) };
+    const result = this.model.command(this.state, this.inputs, name, args, ctx);
+    if (result?.restart) {
+      this.state = result.restart.state;
+      this.inputs = { ...result.restart.inputs };
+      this.initialCondition = result.restart.initialCondition;
+      this.stepCount = 0;
+      this.accumulator = 0;
+      this.clearButtons();
+      return { events, restarted: true };
+    }
+    return { events, restarted: false };
+  }
+
   /** Run exactly one fixed step regardless of pause state (single-step debugging). */
   stepOnce(): SimEvent[] {
     const events: SimEvent[] = [];

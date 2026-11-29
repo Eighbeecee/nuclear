@@ -9,6 +9,7 @@ import { MAKEUP_HOLD } from '../primary/cvcs';
 import { CORE, coreFlowFrac, loopTavg } from '../primary/rcs';
 import { sgLevels, trefFor, turbineLoad } from '../secondary/secondary';
 import { tsat } from '../water/water';
+import { fault } from './faults';
 import { loopDtPct } from './protection';
 import type { Unit1State } from './state';
 
@@ -49,6 +50,12 @@ export const ALARMS: AlarmDef[] = [
   { id: 'MSIV_SHUT', label: 'MSIV closed', group: S },
   { id: 'MFW_OFF', label: 'Main feedwater off at power', group: S },
   { id: 'CST_LOW', label: 'Condensate storage tank low', group: S },
+  { id: 'SG1_RAD', label: 'SG 1 steam line radiation high', group: S, log: true },
+  { id: 'COND_LOST', label: 'Condenser unavailable', group: S, log: true },
+  { id: 'SUMP', label: 'Containment sump level rising', group: P, log: true },
+  { id: 'TAVG_CH', label: 'Tavg channel deviation', group: R },
+  { id: 'PZR_P_CH', label: 'Pressurizer pressure channel deviation', group: P },
+  { id: 'OFFSITE', label: 'Offsite power lost', group: E, log: true },
   { id: 'SI', label: 'Safety injection actuated', group: E },
   { id: 'SI_BLOCKED', label: 'Low-pressure SI blocked', group: E },
   { id: 'FW_ISOL', label: 'Feedwater isolation', group: E },
@@ -103,5 +110,11 @@ export function activeAlarms(s: Unit1State): Record<string, boolean> {
     SI_BLOCKED: s.esf.siBlocked,
     FW_ISOL: s.esf.fwIsolated,
     AFW_RUN: sec.afwCtl.running,
+    SG1_RAD: s.leaks.sgtr > 0.5,
+    COND_LOST: !sec.condenserAvailable,
+    SUMP: s.leaks.loca > 0.5,
+    TAVG_CH: fault(s, 'TAVG_HIGH'),
+    PZR_P_CH: fault(s, 'PZR_P_LOW'),
+    OFFSITE: fault(s, 'LOOP'),
   };
 }

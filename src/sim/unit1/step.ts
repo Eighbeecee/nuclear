@@ -24,8 +24,8 @@ import {
   T_COLD_SHUTDOWN,
 } from '../params';
 import { stepCvcs } from '../primary/cvcs';
-import { stepPzr } from '../primary/pressurizer';
-import { CL, CORE, coreFlowFrac, coreModTemp, HL, loopTavg, LP, stepPumps, stepRcs } from '../primary/rcs';
+import { applyFlashingFloor, stepPzr } from '../primary/pressurizer';
+import { CL, CORE, coreFlowFrac, coreModTemp, HL, loopTavg, LP, removeHotEnergy, stepPumps, stepRcs, UP } from '../primary/rcs';
 import {
   secondaryPostStep,
   secondaryPreStep,
@@ -34,8 +34,18 @@ import {
   trefFor,
   turbineLoad,
 } from '../secondary/secondary';
-import { hL, tsat } from '../water/water';
+import { hL, psat, tsat } from '../water/water';
 import { activeAlarms, ALARMS } from './alarms';
+import {
+  DROPPED_ROD_PCM,
+  fault,
+  MSLB_K,
+  PZR_P_FAULT_BIAS,
+  SBLOCA_K,
+  SGTR_K,
+  TAVG_FAULT_BIAS,
+} from './faults';
+import { stepScenario } from './scenarioRunner';
 import { stepEsf, stepRps } from './protection';
 import { rcsTotalMass, type Unit1State } from './state';
 
@@ -56,7 +66,9 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
 
   // --- Reactor coolant pumps (start interlock on RCS pressure)
   for (let i = 0; i < N_LOOPS; i++) {
-    const cmd = Boolean(inputs[`RCP.${i + 1}.RUN`]);
+    const lostPower = fault(s, 'LOOP') || (i === 0 && fault(s, 'RCP1_TRIP'));
+    if (lostPower && rcs.pumpRunning[i]) ctx.emit({ kind: 'message', text: `RCP ${i + 1} tripped` });
+    const cmd = Boolean(inputs[`RCP.${i + 1}.RUN`]) && !lostPower;
     const blocked = cmd && !rcs.pumpRunning[i] && pzr.p < RCP_MIN_START_PRESSURE;
     notice(s, ctx, `rcp${i}`, blocked, `RCP ${i + 1} start blocked: RCS pressure below ${RCP_MIN_START_PRESSURE} MPa`);
     if (!cmd) rcs.pumpRunning[i] = false;
@@ -96,14 +108,17 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
   const siFlow = stepEsf(s, inputs, ctx);
 
   // --- Pressurizer pressure control (manual = one heater slider and one spray slider)
-  const tavg = loopTavg(rcs);
+  // Controls act on the indicated Tavg and pressure, which an instrument fault can bias.
+  const tavg = loopTavg(rcs) + (fault(s, 'TAVG_HIGH') ? TAVG_FAULT_BIAS : 0);
+  const pCtl = pzr.p + (fault(s, 'PZR_P_LOW') ? PZR_P_FAULT_BIAS : 0);
   s.pzrSetpoint = Number(inputs['PZR.PRESS.SP']);
+  s.porvBlockClosed = !inputs['PZR.BLOCK'];
   const manualHeaterMW = (Number(inputs['PZR.HEATERS']) / 100) * (PZR_HEATER_PROP_MW + PZR_HEATER_BACKUP_MW);
   const pressMode = Number(inputs['PZR.PRESS.MODE']);
   const pressOut = stepPressureCtl(
     s.pressureCtl,
     pressMode,
-    pzr.p,
+    pCtl,
     s.pzrSetpoint,
     {
       propFrac: Math.min(1, manualHeaterMW / PZR_HEATER_PROP_MW),
@@ -117,10 +132,12 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
     pressMode === MODE_AUTO
       ? pressOut.propFrac * PZR_HEATER_PROP_MW + (pressOut.backupOn ? PZR_HEATER_BACKUP_MW : 0)
       : manualHeaterMW;
-  const heaterMW = heatersAvailable ? heaterDemand : 0;
+  const heatersPowered = !fault(s, 'HEATERS_FAIL') && !fault(s, 'LOOP');
+  const heaterMW = heatersAvailable && heatersPowered ? heaterDemand : 0;
   // Spray is driven by RCP head: available only with pumps turning.
   const sprayDrive = (rcs.pumpSpeed[0]! ** 2 + rcs.pumpSpeed[1]! ** 2) / 2;
-  const spray = (pressOut.sprayFrac * PZR_SPRAY_MAX + PZR_SPRAY_BYPASS) * sprayDrive;
+  const sprayFrac = fault(s, 'SPRAY_STUCK') ? 1 : pressOut.sprayFrac;
+  const spray = (sprayFrac * PZR_SPRAY_MAX + PZR_SPRAY_BYPASS) * sprayDrive;
 
   // --- Secondary plant controls and steam flows
   secondaryPreStep(
@@ -131,6 +148,10 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
       reactorTripped: s.core.tripped,
       fwIsolated: s.esf.fwIsolated,
       afwStart: s.esf.siActive ? 'safety injection' : s.esf.fwIsolated ? 'feedwater isolation' : undefined,
+      mfwFailed: fault(s, 'MFW_LOSS') || fault(s, 'LOOP'),
+      afwFailed: fault(s, 'AFW_FAIL'),
+      condenserLost: fault(s, 'LOOP') ? 'Loss of offsite power' : fault(s, 'CONDENSER_LOSS') ? 'Loss of condenser vacuum' : undefined,
+      steamLeakK: fault(s, 'MSLB') ? MSLB_K : 0,
     },
     dt,
     ctx.emit,
@@ -154,14 +175,19 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
   }
   const rodStop = direction > 0 && powerRangePct(s.core.kinetics.n) > ROD_STOP_PR_PCT;
   notice(s, ctx, 'rodstop', rodStop, 'Rod withdrawal blocked: power range above 103 %');
-  if (rodStop || s.core.tripped) direction = 0;
+  if (rodStop || s.core.tripped || fault(s, 'RODS_STUCK')) direction = 0;
   s.rodSpeed = direction * speed;
 
   // --- Core and RCS
   const q = stepCore(
     s.core,
     { select, direction, speed },
-    { boronPpm: s.boron, modTemp: coreModTemp(rcs), flowFrac: coreFlowFrac(rcs) },
+    {
+      boronPpm: s.boron,
+      modTemp: coreModTemp(rcs),
+      flowFrac: coreFlowFrac(rcs),
+      extraRodPcm: fault(s, 'ROD_DROP') ? DROPPED_ROD_PCM : 0,
+    },
     dt,
   );
   s.coreHeat = q * RATED_THERMAL_MW;
@@ -177,7 +203,13 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
     },
     dt,
   );
-  secondaryPostStep(s.sec, rcs.sgHeat, dt, ctx.emit);
+  // --- Primary leaks: small-break LOCA to containment, ruptured tube into SG 1
+  const lk = s.leaks;
+  lk.loca = fault(s, 'SBLOCA') ? SBLOCA_K * Math.sqrt(Math.max(0, pzr.p - 0.1)) : 0;
+  lk.sgtr = fault(s, 'SGTR') ? SGTR_K * Math.sqrt(Math.max(0, pzr.p - s.sec.sg[0]!.p)) : 0;
+  lk.locaTotal += lk.loca * dt;
+  lk.sgtrTotal += lk.sgtr * dt;
+  secondaryPostStep(s.sec, rcs.sgHeat, dt, ctx.emit, lk.sgtr, hL(rcs.t[HL(0)]!));
 
   // --- CVCS: automatic level control and boron feed-and-bleed; SI adds borated water
   const chargingDemand = stepLevelCtl(s.levelCtl, MODE_AUTO, pzr.level, levelProgram(tavg), s.cvcs.letdown, 0, dt);
@@ -197,7 +229,7 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
   s.boron = Math.max(0, s.boron + dBoron + (dt * siFlow * (RWST_BORON_PPM - s.boron)) / mass);
 
   // --- Pressurizer mass/energy balance: the liquid-full loops surge their expansion into it
-  const netIn = s.cvcs.charging - s.cvcs.letdown + siFlow - dmLoops / dt;
+  const netIn = s.cvcs.charging - s.cvcs.letdown + siFlow - lk.loca - lk.sgtr - dmLoops / dt;
   stepPzr(
     pzr,
     {
@@ -206,13 +238,17 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
       spray,
       hSpray: hL(rcs.t[CL(0)]!),
       heaterMW,
-      porvMode: Number(inputs['PZR.PORV']),
+      porvMode: s.porvBlockClosed ? 0 : fault(s, 'PORV_STUCK') ? 2 : Number(inputs['PZR.PORV']),
     },
     dt,
   );
-  notice(s, ctx, 'subcool', tsat(pzr.p) - rcs.t[CORE]! < 0, 'Core exit at saturation: subcooling margin lost');
+  // Coolant hotter than saturation flashes and props pressure up (the loops cannot void in this model).
+  const flashed = applyFlashingFloor(pzr, psat(Math.max(rcs.t[CORE]!, rcs.t[UP]!)) - 0.02);
+  if (flashed > 0) removeHotEnergy(rcs, flashed / 1000);
+  notice(s, ctx, 'subcool', tsat(pzr.p) - rcs.t[CORE]! < 0.5, 'Core exit at saturation: subcooling margin lost');
 
   // --- Protection and alarms
   stepRps(s, inputs, ctx);
   stepAnnunciator(s.ann, ALARMS, activeAlarms(s), Boolean(inputs['ALARM.ACK']), ctx.emit);
+  stepScenario(s, dt, ctx);
 }

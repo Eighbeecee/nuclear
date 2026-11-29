@@ -48,6 +48,7 @@ export class SimHost<S> {
       tags: [...m.tags],
       inputs: [...m.inputs],
       historyChannels: [...this.history.channelIds],
+      extras: m.extras?.(),
     };
   }
 
@@ -85,6 +86,12 @@ export class SimHost<S> {
           this.resetDerived();
           this.post({ type: 'loaded', reqId: msg.reqId });
           break;
+        case 'command': {
+          const r = this.engine.command(msg.name, msg.args);
+          this.pendingEvents.push(...r.events);
+          if (r.restarted) this.resetDerived();
+          break;
+        }
         case 'bye':
           return;
       }

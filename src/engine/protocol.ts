@@ -20,6 +20,8 @@ export type ToSim =
   | { type: 'getHistory'; reqId: number; channels: string[]; span: number; tier?: string }
   | { type: 'save'; reqId: number }
   | { type: 'load'; reqId: number; snapshot: Snapshot }
+  /** Model-specific command (scenarios, faults). */
+  | { type: 'command'; name: string; args?: unknown }
   /** A window is closing (multi-window sessions). */
   | { type: 'bye' };
 
@@ -30,6 +32,8 @@ export interface ModelMeta {
   tags: TagDef[];
   inputs: InputDef[];
   historyChannels: string[];
+  /** Model-specific catalogue (e.g. scenarios and faults). */
+  extras?: unknown;
 }
 
 export interface Frame {

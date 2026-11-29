@@ -10,6 +10,7 @@ import { formatSimTime, formatValue } from '../format';
 import { SCREENS } from '../layout/screens';
 import type { Screen } from '../layout/types';
 import { createAnnunciator } from './annunciator';
+import { scenarioState } from './scenarioWidgets';
 import { TREND_SPANS, TrendRegistry } from './trend';
 import { renderWidget, type Rendered } from './widgets';
 
@@ -94,6 +95,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     chip('PZR', 'PZR.PRESS', 2),
   ];
   const tripChip = h('span', { className: 'chip trip' });
+  const scnChip = h('button', { type: 'button', className: 'chip scn', title: 'Open the Scenarios screen' });
+  scnChip.onclick = () => show('scenarios');
 
   const icSelect = h('select', { title: 'Starting state', className: 'hdr-select' });
   for (const ic of INITIAL_CONDITIONS) icSelect.append(h('option', { value: ic }, INITIAL_CONDITION_LABELS[ic]));
@@ -153,7 +156,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     { className: 'hdr' },
     h('div', { className: 'hdr-brand' }, 'UNIT 1', h('small', {}, 'PWR simulator')),
     h('div', { className: 'hdr-time' }, clock, h('div', { className: 'hdr-speed' }, pauseBtn, ...speedBtns), rate),
-    h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip),
+    h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip),
     newWindow,
     menu,
   );
@@ -262,6 +265,14 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     const tripped = Boolean(ctx.value('RPS.TRIPPED'));
     tripChip.textContent = tripped ? `TRIPPED · ${String(ctx.value('RPS.TRIP_CAUSE'))}` : ctx.value('ESF.SI.ACTIVE') ? 'SI ACTIVE' : 'Reactor normal';
     tripChip.classList.toggle('on', tripped || Boolean(ctx.value('ESF.SI.ACTIVE')));
+    const scn = scenarioState(ctx);
+    scnChip.hidden = !scn;
+    if (scn) {
+      const done = scn.objectives.filter((o) => o.done).length;
+      scnChip.textContent =
+        scn.status === 'running' ? `${scn.title} · ${done}/${scn.objectives.length}` : `${scn.title} · ${scn.status === 'passed' ? 'PASSED' : 'FAILED'}`;
+      scnChip.className = `chip scn ${scn.status}`;
+    }
     const m = mounted.get(active);
     if (m) for (const w of m.widgets) w.update();
     ann.update();

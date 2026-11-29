@@ -86,6 +86,10 @@ export class SimClient {
     this.send({ type: 'reset', ic });
   }
 
+  command(name: string, args?: unknown): void {
+    this.send({ type: 'command', name, args });
+  }
+
   history(channels: string[], span: number, tier?: string): Promise<Series> {
     return this.request<Series>((reqId) => ({ type: 'getHistory', reqId, channels, span, tier }));
   }

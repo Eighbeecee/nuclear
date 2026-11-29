@@ -14,6 +14,8 @@ import { CL, CORE, coreFlowFrac, coreModTemp, HL, loopTavg, LP } from '../primar
 import { readSecondary, trefFor, turbineLoad } from '../secondary/secondary';
 import { tsat } from '../water/water';
 import { ALARMS, rodInsertionLimit } from './alarms';
+import { fault, FAULTS, PZR_P_FAULT_BIAS, TAVG_FAULT_BIAS } from './faults';
+import { scenarioSummary } from './scenarioSummary';
 import { loopDtPct, plantPermissives } from './protection';
 import { rcsTotalMass, type Unit1State } from './state';
 
@@ -60,10 +62,14 @@ export function readPlant(s: Unit1State, out: TagValues): void {
   out['ROD.INSERTION_LIMIT'] = rodInsertionLimit(powerRangePct(n));
   out['ROD.MODE'] = s.rodCtl.auto ? 'Auto' : 'Manual';
   out['ROD.SPEED'] = s.rodSpeed;
-  out['ROD.TAVG_ERROR'] = loopTavg(rcs) - trefFor(turbineLoad(s.sec));
+  out['ROD.TAVG_ERROR'] = loopTavg(rcs) + (fault(s, 'TAVG_HIGH') ? TAVG_FAULT_BIAS : 0) - trefFor(turbineLoad(s.sec));
 
-  const tavg = loopTavg(rcs);
+  const tavgTrue = loopTavg(rcs);
+  const tavg = tavgTrue + (fault(s, 'TAVG_HIGH') ? TAVG_FAULT_BIAS : 0);
   out['RCS.TAVG'] = tavg;
+  out['RCS.TAVG.TRUE'] = tavgTrue;
+  out['RCS.LEAK.LOCA'] = s.leaks.loca;
+  out['SG.1.TUBE_LEAK'] = s.leaks.sgtr;
   out['RCS.TREF'] = trefFor(turbineLoad(s.sec));
   out['RCS.FLOW.PCT'] = coreFlowFrac(rcs) * 100;
   out['RCS.BORON.PPM'] = s.boron;
@@ -82,6 +88,8 @@ export function readPlant(s: Unit1State, out: TagValues): void {
 
   const pzr = s.pzr;
   out['PZR.PRESS'] = pzr.p;
+  out['PZR.PRESS.CTL'] = pzr.p + (fault(s, 'PZR_P_LOW') ? PZR_P_FAULT_BIAS : 0);
+  out['PZR.BLOCK.CLOSED'] = s.porvBlockClosed;
   out['PZR.LEVEL'] = pzr.level;
   out['PZR.LEVEL.SP'] = levelProgram(tavg);
   out['PZR.TEMP'] = pzr.t;
@@ -123,4 +131,6 @@ export function readPlant(s: Unit1State, out: TagValues): void {
   const present = ALARMS.filter((a) => (s.ann.windows[a.id] ?? 0) !== 0).map((a) => a.label);
   out['ALARM.LIST'] = present.length ? present.join('; ') : '—';
   for (const a of ALARMS) out[`ALM.${a.id}`] = s.ann.windows[a.id] ?? 0;
+  out['SCN.STATE'] = scenarioSummary(s);
+  for (const f of FAULTS) out[`FAULT.${f.id}`] = Boolean(s.faults[f.id]);
 }

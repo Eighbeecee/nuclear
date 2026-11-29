@@ -5,6 +5,7 @@ import { h } from '../dom';
 import { formatValue } from '../format';
 import type { Widget } from '../layout/types';
 import { createMimic } from './mimic';
+import { faultsWidget, scenarioListWidget, scenarioWidget } from './scenarioWidgets';
 import { TrendChart, type TrendRegistry } from './trend';
 
 export interface Rendered {
@@ -61,6 +62,12 @@ export function renderWidget(w: Widget, ctx: UiContext, trends: TrendRegistry): 
       return tripsWidget(ctx);
     case 'mimic':
       return createMimic(ctx);
+    case 'scenario':
+      return scenarioWidget(ctx);
+    case 'scenarioList':
+      return scenarioListWidget(ctx);
+    case 'faults':
+      return faultsWidget(ctx);
     case 'note':
       return { el: h('p', { className: 'w-note' }, w.text), update: NOOP };
   }

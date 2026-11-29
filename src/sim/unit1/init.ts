@@ -96,6 +96,10 @@ function buildInit(ic: InitialCondition): PlantInit {
     coreHeat,
     rodSpeed: 0,
     notices: {},
+    faults: {},
+    leaks: { loca: 0, locaTotal: 0, sgtr: 0, sgtrTotal: 0 },
+    porvBlockClosed: false,
+    scenario: null,
   };
   // Alarms that are already in at the start are shown as acknowledged.
   state.ann = initAnnunciator(ALARMS, activeAlarms(state));

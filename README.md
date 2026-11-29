@@ -2,7 +2,7 @@
 
 A browser-based pressurized water reactor simulator that one person can operate. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** M5 (control-room interface) is complete. The simulator now has a modern HMI: an animated plant overview, Reactor, Primary, Secondary and Protection screens, trend charts, an always-visible alarm panel and an event log. M0–M4 built the plant, its automatic controls and its protection.
+**Status:** M6 (scenarios and faults) is complete. There are 13 scenarios with briefings, objectives and failure conditions, and 16 injectable faults. The modern interface (M5) can be spread across several windows (monitors).
 
 ## Development
 
@@ -31,7 +31,7 @@ npm run build      # production build in dist/
 | `src/control/pzrControl.ts` | Pressurizer pressure and level controllers |
 | `src/control/secondaryControl.ts` | Steam dumps (pressure and Tavg modes), ARVs, 3-element feedwater, AFW |
 | `src/sim/initialConditions.ts` | Starting-state definitions (cold shutdown through 100 % power) |
-| `src/sim/unit1/` | The Unit 1 `PlantModel`: state, inputs, tags, initial conditions, step order, protection wiring, alarms |
+| `src/sim/unit1/` | The Unit 1 `PlantModel`: state, inputs, tags, initial conditions, step order, protection wiring, alarms, faults (`faults.ts`), scenarios (`scenarios.ts`, `scenarioRunner.ts`) and commands (`index.ts`) |
 | `src/control/rodControl.ts` | Automatic rod control (Tavg/Tref, 8–72 steps/min, C-5 withdrawal block) |
 | `src/control/rps.ts` | Reactor trips, permissives, SI signal |
 | `src/control/annunciator.ts` | Alarm windows: alert, acknowledge, ringback |
@@ -121,6 +121,7 @@ Always automatic: pressurizer level and letdown, SG feedwater valves, AFW valves
 | Secondary (`4`) | Both steam generators; turbine-generator (latch, synchronise, load); steam dumps and MSIVs; feedwater and AFW; trends |
 | Protection (`5`) | Trip status and first-out; permissives; ΔT trip margins; safety injection |
 | Trends (`6`) | Power, temperatures, pressure, levels, reactivity and source range; spans from 5 minutes to 48 hours, with hover readout |
+| Scenarios (`7`) | Current scenario with live objectives, the scenario library, and fault injection for the sandbox |
 | Debug (`0`) | The developer panel: every tag and input. Also available alone at `?debug` |
 
 **Multiple monitors:** **⧉ New window** in the header opens another window on the same running plant. Drag it to a second monitor and pick any screen; every window controls the same simulation, and closing one leaves the others running. This uses a SharedWorker. In browsers without it, such as Chrome on Android, the button is hidden. A separate browser tab is still an independent plant.
@@ -129,13 +130,30 @@ The alarm panel (35 annunciator windows) and the event log are always on the rig
 
 Screens are described as data in `src/ui/layout/screens.ts` and drawn by the renderer in `src/ui/modern/`, so a second theme (M8) can reuse them.
 
+### Scenarios and faults
+
+| Scenario | Starts at | What you do |
+|---|---|---|
+| Approach to criticality | Hot standby | Pull rods to criticality and level off in the intermediate range (fails above 2 DPM) |
+| Heat-up to hot standby | Cold shutdown | Take RHR out and heat up on pump heat, keeping subcooling above 10 K |
+| Power ascension | Hot zero power | Raise power, start main feed, synchronise before 25 %, reach 950 MWe on auto rods |
+| Load following | 100 % | Drop to 600–650 MWe for 30 minutes, then return to full load against xenon |
+| Restart against xenon | Hot standby, 2 h after a trip | Regain criticality and 10 % power within 4 hours |
+| RCP trip, loss of main feedwater, stuck-open PORV, SG tube rupture, small-break LOCA, loss of offsite power, Tavg channel failure, steam line break | Power | An unannounced fault; diagnose it and reach the stated safe state |
+
+Scenarios run inside the simulation, so they are saved with the game. A scenario passes when every objective has held for its required time, and fails on its failure conditions (for example a trip, loss of subcooling or a release). The debrief names the fault that was injected.
+
+**Faults** (Scenarios screen, sandbox only): RCP 1 trip, PORV stuck open (isolate with the block valves), spray valve stuck open, heater failure, small-break LOCA, SG 1 tube rupture, dropped rod, rod control failure, Tavg channel failing high, pressure control channel failing low, loss of main feedwater, AFW failure, steam line break, loss of condenser vacuum, spurious turbine trip, and loss of offsite power.
+
+Model notes for faults: the loops cannot boil, so when coolant reaches saturation, flashing holds RCS pressure at the saturation pressure of the hottest coolant (the pressurizer gets the energy). There is no containment model: LOCA water simply leaves.
+
 ### Keyboard shortcuts
 
 | Key | Action |
 |---|---|
 | Space | Pause / resume |
 | `[` / `]` | Slower / faster |
-| `1`–`6`, `0` | Switch screen |
+| `1`–`7`, `0` | Switch screen |
 | `A` | Acknowledge alarms |
 
 ## Deployment

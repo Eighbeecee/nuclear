@@ -15,6 +15,8 @@ export interface HeaderInputs {
   gv: number;
   /** Steam dump demand, 0–1. */
   dump: number;
+  /** Header break: choked leak, kg/s per MPa of header pressure (0 = none). */
+  leakK?: number;
 }
 
 export interface HeaderSolution {
@@ -22,6 +24,7 @@ export interface HeaderSolution {
   sgFlow: number[];
   turbineFlow: number;
   dumpFlow: number;
+  leakFlow: number;
 }
 
 /** Flow from one SG into the header at header pressure `ph`, kg/s (check valve: no reverse flow). */
@@ -39,7 +42,8 @@ export function solveHeader(inp: HeaderInputs): HeaderSolution {
     for (let i = 0; i < n; i++) w += steamLineFlow(inp.sgPressure[i]!, inp.sgSteamDensity[i]!, inp.msiv[i]!, ph);
     return w;
   };
-  const load = (ph: number) => turbineFlowAt(inp.gv, ph) + dumpFlowAt(inp.dump, ph);
+  const leakK = inp.leakK ?? 0;
+  const load = (ph: number) => turbineFlowAt(inp.gv, ph) + dumpFlowAt(inp.dump, ph) + leakK * ph;
   // supply − load is decreasing in ph; bisect between 0 and the highest connected SG pressure.
   let hi = 0;
   for (let i = 0; i < n; i++) if (inp.msiv[i]! > 0) hi = Math.max(hi, inp.sgPressure[i]!);
@@ -54,12 +58,13 @@ export function solveHeader(inp: HeaderInputs): HeaderSolution {
   const ph = 0.5 * (lo + hi);
   const tf = turbineFlowAt(inp.gv, ph);
   const df = dumpFlowAt(inp.dump, ph);
-  if (tf + df <= 0) return { pressure: ph, sgFlow: inp.sgPressure.map(() => 0), turbineFlow: 0, dumpFlow: 0 };
+  const lf = leakK * ph;
+  if (tf + df + lf <= 0) return { pressure: ph, sgFlow: inp.sgPressure.map(() => 0), turbineFlow: 0, dumpFlow: 0, leakFlow: 0 };
   const sgFlow = inp.sgPressure.map((p, i) => steamLineFlow(p, inp.sgSteamDensity[i]!, inp.msiv[i]!, ph));
   // Scale loads to match supply exactly (removes the residual bisection error).
   const total = sgFlow.reduce((a, b) => a + b, 0);
-  const k = total / (tf + df);
-  return { pressure: ph, sgFlow, turbineFlow: tf * k, dumpFlow: df * k };
+  const k = total / (tf + df + lf);
+  return { pressure: ph, sgFlow, turbineFlow: tf * k, dumpFlow: df * k, leakFlow: lf * k };
 }
 
 /** Move MSIVs toward their commanded position at the stroke rate. */

@@ -3,6 +3,7 @@ import type { TagDef } from '../../engine/types';
 import { BANKS, CHARGING_MAX, MAKEUP_RATE_MAX } from '../params';
 import { SECONDARY_TAGS } from '../secondary/secondary';
 import { ALARMS } from './alarms';
+import { FAULTS } from './faults';
 
 export const TAGS: TagDef[] = [
   // Nuclear instruments
@@ -48,7 +49,10 @@ export const TAGS: TagDef[] = [
   { id: 'ROD.SPEED', label: 'Rod speed (+ out)', group: 'Rods', unit: 'steps/min', precision: 0, min: -72, max: 72 },
   { id: 'ROD.TAVG_ERROR', label: 'Tavg − Tref', group: 'Rods', unit: 'K', precision: 2, min: -5, max: 5 },
   // RCS
-  { id: 'RCS.TAVG', label: 'Loop Tavg', group: 'Reactor coolant system', unit: '°C', precision: 2, min: 0, max: 350 },
+  { id: 'RCS.TAVG', label: 'Tavg (control channel)', group: 'Reactor coolant system', unit: '°C', precision: 2, min: 0, max: 350 },
+  { id: 'RCS.TAVG.TRUE', label: 'Loop Tavg (average of loops)', group: 'Reactor coolant system', unit: '°C', precision: 2, min: 0, max: 350 },
+  { id: 'RCS.LEAK.LOCA', label: 'RCS leak to containment', group: 'Reactor coolant system', unit: 'kg/s', precision: 1, min: 0, max: 40 },
+  { id: 'SG.1.TUBE_LEAK', label: 'SG 1 tube leak', group: 'Reactor coolant system', unit: 'kg/s', precision: 1, min: 0, max: 40 },
   { id: 'RCS.TREF', label: 'Tref (programme)', group: 'Reactor coolant system', unit: '°C', precision: 2, min: 0, max: 350 },
   { id: 'RCS.FLOW.PCT', label: 'Core flow', group: 'Reactor coolant system', unit: '%', precision: 1, min: 0, max: 110 },
   { id: 'RCS.BORON.PPM', label: 'RCS boron', group: 'Reactor coolant system', unit: 'ppm', precision: 1, min: 0, max: 2500 },
@@ -66,6 +70,8 @@ export const TAGS: TagDef[] = [
   }),
   // Pressurizer
   { id: 'PZR.PRESS', label: 'Pressurizer pressure', group: 'Pressurizer', unit: 'MPa', precision: 3, min: 0, max: 17.5 },
+  { id: 'PZR.PRESS.CTL', label: 'Pressure (control channel)', group: 'Pressurizer', unit: 'MPa', precision: 3, min: 0, max: 17.5 },
+  { id: 'PZR.BLOCK.CLOSED', label: 'PORV block valves closed', group: 'Pressurizer' },
   { id: 'PZR.LEVEL', label: 'Pressurizer level', group: 'Pressurizer', unit: '%', precision: 1, min: 0, max: 100 },
   { id: 'PZR.LEVEL.SP', label: 'Pressurizer level programme', group: 'Pressurizer', unit: '%', precision: 1, min: 0, max: 100 },
   { id: 'PZR.TEMP', label: 'Pressurizer temperature', group: 'Pressurizer', unit: '°C', precision: 1, min: 0, max: 360 },
@@ -104,5 +110,7 @@ export const TAGS: TagDef[] = [
   { id: 'ALARM.UNACKED', label: 'Unacknowledged alarms', group: 'Alarms', precision: 0 },
   { id: 'ALARM.LIST', label: 'Alarms present', group: 'Alarms' },
   ...ALARMS.map((a) => ({ id: `ALM.${a.id}`, label: a.label, group: `Annunciator: ${a.group}`, precision: 0, min: 0, max: 3 })),
+  { id: 'SCN.STATE', label: 'Scenario progress (JSON)', group: 'Scenario' },
+  ...FAULTS.map((f) => ({ id: `FAULT.${f.id}`, label: `Fault: ${f.label}`, group: 'Faults' })),
   ...SECONDARY_TAGS,
 ];

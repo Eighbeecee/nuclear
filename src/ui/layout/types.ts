@@ -32,6 +32,9 @@ export type Widget =
   | { kind: 'permissives' }
   | { kind: 'trips' }
   | { kind: 'mimic' }
+  | { kind: 'scenario' }
+  | { kind: 'scenarioList' }
+  | { kind: 'faults' }
   | { kind: 'note'; text: string };
 
 export interface Panel {

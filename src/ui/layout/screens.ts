@@ -165,6 +165,7 @@ export const SCREENS: Screen[] = [
           { kind: 'slider', input: 'PZR.HEATERS' },
           { kind: 'slider', input: 'PZR.SPRAY' },
           { kind: 'select', input: 'PZR.PORV' },
+          { kind: 'switch', input: 'PZR.BLOCK' },
         ],
       },
       {
@@ -316,6 +317,16 @@ export const SCREENS: Screen[] = [
         title: 'Startup',
         widgets: [{ kind: 'trend', title: 'Source range', unit: 'cps', log: true, min: 0.1, max: 1e6, pens: [{ tag: 'NI.SR.CPS' }] }],
       },
+    ],
+  },
+  {
+    id: 'scenarios',
+    title: 'Scenarios',
+    key: '7',
+    panels: [
+      { title: 'Current scenario', widgets: [{ kind: 'scenario' }] },
+      { title: 'Scenario library', span: 2, widgets: [{ kind: 'scenarioList' }] },
+      { title: 'Fault injection (sandbox)', widgets: [{ kind: 'faults' }] },
     ],
   },
 ];
