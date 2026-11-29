@@ -2,7 +2,7 @@
 
 A browser-based pressurized water reactor simulator that one person can operate. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** M4 (control and protection) is complete. The full plant runs with automatic rod control, a reactor protection system, safety injection, feedwater isolation and an alarm annunciator. The operator controls were also slimmed down so the plant is manageable as a game: routine plumbing runs itself, and you make the decisions that matter.
+**Status:** M5 (control-room interface) is complete. The simulator now has a modern HMI: an animated plant overview, Reactor, Primary, Secondary and Protection screens, trend charts, an always-visible alarm panel and an event log. M0–M4 built the plant, its automatic controls and its protection.
 
 ## Development
 
@@ -34,7 +34,9 @@ npm run build      # production build in dist/
 | `src/control/rodControl.ts` | Automatic rod control (Tavg/Tref, 8–72 steps/min, C-5 withdrawal block) |
 | `src/control/rps.ts` | Reactor trips, permissives, SI signal |
 | `src/control/annunciator.ts` | Alarm windows: alert, acknowledge, ringback |
-| `src/ui/debug/` | Developer panel: controls, tag table, trend and event log |
+| `src/ui/layout/` | Theme-agnostic screen descriptions (panels of widgets bound to tags and inputs) |
+| `src/ui/modern/` | Modern HMI: app shell, widgets, mimic, trends, annunciator, styles |
+| `src/ui/debug/` | Developer panel: every tag and input, quick trend and event log |
 
 The simulation runs in a Web Worker. The UI sends commands to the worker and receives about 20 frames per second of tag values.
 
@@ -108,13 +110,30 @@ Always automatic: pressurizer level and letdown, SG feedwater valves, AFW valves
 - **Turbine trip and re-sync:** at **50% power** trip the turbine. The reactor stays up, the dumps carry the steam and auto rods cut power. Then latch, wait for 1800 rpm, synchronise and reload.
 - **Heatup:** start from **Cold shutdown**, switch off **RHR**, and run at 100x. The plant heats up at about 30 K/h on pump heat. Raise the pressure setpoint ahead of temperature to keep subcooling margin. Above 13.8 MPa the SI block clears by itself.
 
+### Interface
+
+| Screen | What's on it |
+|---|---|
+| Overview (`1`) | Animated plant mimic (click a component to open its screen); plant status; rod mode, boron target and reactor trip; turbine load |
+| Reactor (`2`) | Source, intermediate and power range; rod positions and rod control; reactivity breakdown; boron; core heat; power trend |
+| Primary (`3`) | Coolant temperatures and flow; RCPs; pressurizer with setpoints and relief valves; pressure control; inventory and RHR; pressurizer trends |
+| Secondary (`4`) | Both steam generators; turbine-generator (latch, synchronise, load); steam dumps and MSIVs; feedwater and AFW; trends |
+| Protection (`5`) | Trip status and first-out; permissives; ΔT trip margins; safety injection |
+| Trends (`6`) | Power, temperatures, pressure, levels, reactivity and source range; spans from 5 minutes to 48 hours, with hover readout |
+| Debug (`0`) | The developer panel: every tag and input. Also available alone at `?debug` |
+
+The alarm panel (35 annunciator windows) and the event log are always on the right. The header shows the clock, speed, key readings and trip status; the **Plant** menu holds restart, quick save/load and file export/import.
+
+Screens are described as data in `src/ui/layout/screens.ts` and drawn by the renderer in `src/ui/modern/`, so a second theme (M8) can reuse them.
+
 ### Keyboard shortcuts
 
 | Key | Action |
 |---|---|
 | Space | Pause / resume |
-| `.` | Single step (while paused) |
-| `1`–`4` | Time scale 1x / 5x / 20x / 100x |
+| `[` / `]` | Slower / faster |
+| `1`–`6`, `0` | Switch screen |
+| `A` | Acknowledge alarms |
 
 ## Deployment
 

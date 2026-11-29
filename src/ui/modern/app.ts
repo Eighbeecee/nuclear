@@ -1,0 +1,332 @@
+/** Modern HMI application shell. */
+import type { SimClient } from '../../engine/client';
+import { TIME_SCALES } from '../../engine/engine';
+import type { Frame, ModelMeta } from '../../engine/protocol';
+import { INITIAL_CONDITIONS, INITIAL_CONDITION_LABELS, type InitialCondition, type Snapshot } from '../../engine/types';
+import { createContext, type UiContext } from '../context';
+import { mountDebugView } from '../debug/debugView';
+import { h } from '../dom';
+import { formatSimTime, formatValue } from '../format';
+import { SCREENS } from '../layout/screens';
+import type { Screen } from '../layout/types';
+import { createAnnunciator } from './annunciator';
+import { TREND_SPANS, TrendRegistry } from './trend';
+import { renderWidget, type Rendered } from './widgets';
+
+const QUICKSAVE_KEY = 'unit1.quicksave';
+const PREFS_KEY = 'unit1.prefs';
+
+interface Prefs {
+  screen?: string;
+  span?: number;
+}
+function loadPrefs(): Prefs {
+  try {
+    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Prefs;
+  } catch {
+    return {};
+  }
+}
+function savePrefs(p: Prefs): void {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+interface MountedScreen {
+  screen: Screen | { id: 'debug'; title: string; key?: string };
+  el: HTMLElement;
+  widgets: Rendered[];
+  trends: TrendRegistry;
+  tab: HTMLButtonElement;
+}
+
+export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta): void {
+  const prefs = loadPrefs();
+  let frame: Frame = client.lastFrame!;
+  let active = '';
+  let span = prefs.span ?? 1800;
+  const mounted = new Map<string, MountedScreen>();
+
+  const ctx: UiContext = createContext(client, meta, () => frame, (id) => show(id));
+
+  // ---------------------------------------------------------------- Header
+  const clock = h('span', { className: 'hdr-clock' });
+  const rate = h('span', { className: 'hdr-rate' });
+  const pauseBtn = h('button', { type: 'button', className: 'hdr-btn', title: 'Pause / resume (Space)' });
+  pauseBtn.onclick = () => client.setPaused(!frame.paused);
+  const speedBtns = TIME_SCALES.map((s) => {
+    const b = h('button', { type: 'button', className: 'hdr-btn', title: `${s}× speed` }, `${s}×`);
+    b.onclick = () => client.setTimeScale(s);
+    return b;
+  });
+  const chip = (label: string, tag: string, precision?: number) => {
+    const v = h('b');
+    const el = h('span', { className: 'chip' }, label, ' ', v);
+    return {
+      el,
+      update: () => {
+        const def = ctx.tags.get(tag);
+        v.textContent = `${formatValue(ctx.value(tag), precision === undefined ? def : { precision })}${def?.unit ? ` ${def.unit}` : ''}`;
+      },
+    };
+  };
+  const chips = [
+    chip('Power', 'NI.PR.PCT', 1),
+    chip('Output', 'GEN.MWE', 0),
+    chip('Tavg', 'RCS.TAVG', 1),
+    chip('PZR', 'PZR.PRESS', 2),
+  ];
+  const tripChip = h('span', { className: 'chip trip' });
+
+  const icSelect = h('select', { title: 'Starting state', className: 'hdr-select' });
+  for (const ic of INITIAL_CONDITIONS) icSelect.append(h('option', { value: ic }, INITIAL_CONDITION_LABELS[ic]));
+  const resetBtn = h('button', { type: 'button', className: 'hdr-btn' }, 'Restart');
+  resetBtn.onclick = () => {
+    const ic = icSelect.value as InitialCondition;
+    if (confirm(`Restart the plant at "${INITIAL_CONDITION_LABELS[ic]}"? Unsaved progress will be lost.`)) {
+      client.reset(ic);
+      log(`Restarted at ${INITIAL_CONDITION_LABELS[ic]}`, 'info', 0);
+    }
+  };
+  const fileInput = h('input', { type: 'file', accept: '.json,application/json' });
+  fileInput.style.display = 'none';
+  fileInput.onchange = async () => {
+    const f = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!f) return;
+    try {
+      await load(JSON.parse(await f.text()) as Snapshot, `Loaded ${f.name}`);
+    } catch (err) {
+      log(`Load failed: ${msg(err)}`, 'error');
+    }
+  };
+  const menu = h(
+    'details',
+    { className: 'hdr-menu' },
+    h('summary', { className: 'hdr-btn' }, 'Plant ▾'),
+    h(
+      'div',
+      { className: 'hdr-menu-body' },
+      h('label', {}, 'Starting state', icSelect),
+      resetBtn,
+      h('hr'),
+      button('Quick save', quickSave),
+      button('Quick load', quickLoad),
+      button('Export save…', exportSave),
+      button('Import save…', () => fileInput.click()),
+      fileInput,
+    ),
+  );
+
+  const header = h(
+    'header',
+    { className: 'hdr' },
+    h('div', { className: 'hdr-brand' }, 'UNIT 1', h('small', {}, 'PWR simulator')),
+    h('div', { className: 'hdr-time' }, clock, h('div', { className: 'hdr-speed' }, pauseBtn, ...speedBtns), rate),
+    h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip),
+    menu,
+  );
+
+  // ---------------------------------------------------------------- Tabs and screens
+  const tabs = h('nav', { className: 'tabs', role: 'tablist' });
+  const spanSelect = h('select', { className: 'hdr-select', title: 'Trend time span' });
+  for (const s of TREND_SPANS) spanSelect.append(h('option', { value: String(s.s) }, s.label));
+  spanSelect.value = String(span);
+  spanSelect.onchange = () => {
+    span = Number(spanSelect.value);
+    savePrefs({ ...loadPrefs(), span });
+    void refreshTrends();
+  };
+  const spanBox = h('label', { className: 'tabs-span' }, 'Trend span ', spanSelect);
+  const main = h('main', { className: 'screens' });
+
+  // Masonry layout: each panel spans grid rows (4 px each) covering its height plus the 12 px gap.
+  const masonry = new ResizeObserver((entries) => {
+    for (const e of entries) {
+      const el = e.target as HTMLElement;
+      const height = el.getBoundingClientRect().height;
+      if (height > 0) el.style.gridRowEnd = `span ${Math.ceil((height + 12) / 4)}`;
+    }
+  });
+  for (const sc of SCREENS) {
+    const trends = new TrendRegistry();
+    const widgets: Rendered[] = [];
+    const el = h('section', { className: 'screen', role: 'tabpanel', hidden: true });
+    for (const p of sc.panels) {
+      const body = h('div', { className: 'panel-body' });
+      for (const w of p.widgets) {
+        const r = renderWidget(w, ctx, trends);
+        widgets.push(r);
+        body.append(r.el);
+      }
+      const panel = h('div', { className: `panel span-${p.span ?? 1}` }, h('h2', { className: 'panel-title' }, p.title), body);
+      masonry.observe(panel);
+      el.append(panel);
+    }
+    main.append(el);
+    mounted.set(sc.id, { screen: sc, el, widgets, trends, tab: addTab(sc.id, sc.title, sc.key) });
+  }
+  // Debug screen: the developer panel, mounted on first use.
+  const debugEl = h('section', { className: 'screen debug-screen', hidden: true });
+  main.append(debugEl);
+  let debugMounted = false;
+  mounted.set('debug', {
+    screen: { id: 'debug', title: 'Debug' },
+    el: debugEl,
+    widgets: [],
+    trends: new TrendRegistry(),
+    tab: addTab('debug', 'Debug', '0'),
+  });
+  tabs.append(spanBox);
+
+  function addTab(id: string, title: string, key?: string): HTMLButtonElement {
+    const t = h('button', { type: 'button', role: 'tab', className: 'tab' }, title, key ? h('kbd', {}, key) : null);
+    t.onclick = () => show(id);
+    tabs.append(t);
+    return t;
+  }
+
+  function show(id: string): void {
+    if (!mounted.has(id)) id = 'overview';
+    active = id;
+    for (const [sid, m] of mounted) {
+      const on = sid === id;
+      m.el.hidden = !on;
+      m.tab.classList.toggle('active', on);
+      m.tab.setAttribute('aria-selected', String(on));
+    }
+    if (id === 'debug' && !debugMounted) {
+      debugMounted = true;
+      mountDebugView(debugEl, client, meta, { embedded: true });
+    }
+    spanBox.style.visibility = mounted.get(id)!.trends.size ? 'visible' : 'hidden';
+    savePrefs({ ...loadPrefs(), screen: id });
+    render();
+    void refreshTrends();
+  }
+
+  // ---------------------------------------------------------------- Sidebar: alarms and event log
+  const ann = createAnnunciator(ctx);
+  const events = h('ol', { className: 'log-list' });
+  const sidebar = h('div', { className: 'sidebar' }, ann.el, h('section', { className: 'log' }, h('h2', {}, 'Event log'), events));
+
+  root.replaceChildren(h('div', { className: 'app' }, header, tabs, h('div', { className: 'body' }, main, sidebar)));
+
+  // ---------------------------------------------------------------- Behaviour
+  function log(text: string, kind: 'info' | 'warn' | 'error' | 'alarm' = 'info', simTime = frame.simTime): void {
+    events.prepend(h('li', { className: kind }, h('time', {}, formatSimTime(simTime).replace('Day ', 'D')), text));
+    while (events.children.length > 150) events.lastElementChild?.remove();
+  }
+
+  function render(): void {
+    clock.textContent = formatSimTime(frame.simTime);
+    pauseBtn.textContent = frame.paused ? '▶ Resume' : '❚❚ Pause';
+    pauseBtn.classList.toggle('on', frame.paused);
+    speedBtns.forEach((b, i) => b.classList.toggle('on', TIME_SCALES[i] === frame.timeScale && !frame.paused));
+    rate.textContent = frame.paused ? 'Paused' : frame.lagging ? `Lagging (${frame.actualRate.toFixed(0)}×)` : '';
+    rate.classList.toggle('lag', frame.lagging);
+    for (const c of chips) c.update();
+    const tripped = Boolean(ctx.value('RPS.TRIPPED'));
+    tripChip.textContent = tripped ? `TRIPPED · ${String(ctx.value('RPS.TRIP_CAUSE'))}` : ctx.value('ESF.SI.ACTIVE') ? 'SI ACTIVE' : 'Reactor normal';
+    tripChip.classList.toggle('on', tripped || Boolean(ctx.value('ESF.SI.ACTIVE')));
+    const m = mounted.get(active);
+    if (m) for (const w of m.widgets) w.update();
+    ann.update();
+  }
+
+  async function refreshTrends(): Promise<void> {
+    try {
+      await mounted.get(active)?.trends.refresh(ctx, span);
+    } catch (err) {
+      log(`Trend update failed: ${msg(err)}`, 'error');
+    }
+  }
+
+  async function quickSave(): Promise<void> {
+    try {
+      localStorage.setItem(QUICKSAVE_KEY, JSON.stringify(await client.save()));
+      log('Quick saved');
+    } catch (err) {
+      log(`Quick save failed: ${msg(err)}`, 'error');
+    }
+  }
+  async function quickLoad(): Promise<void> {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(QUICKSAVE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    if (!raw) return log('No quick save found', 'warn');
+    try {
+      await load(JSON.parse(raw) as Snapshot, 'Quick loaded');
+    } catch (err) {
+      log(`Quick load failed: ${msg(err)}`, 'error');
+    }
+  }
+  async function exportSave(): Promise<void> {
+    const snap = await client.save();
+    const a = h('a', {
+      href: URL.createObjectURL(new Blob([JSON.stringify(snap)], { type: 'application/json' })),
+      download: `unit1-${formatSimTime(frame.simTime).replace(/[^0-9a-z]+/gi, '-')}.json`,
+    });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  async function load(snap: Snapshot, message: string): Promise<void> {
+    await client.load(snap);
+    icSelect.value = snap.initialCondition;
+    log(message, 'info', snap.stepCount * meta.dt);
+    void refreshTrends();
+  }
+
+  client.onFrame((f) => {
+    frame = f;
+    for (const e of f.events) {
+      if (e.kind === 'slowdown') log(`Slowed to 1× — ${e.reason}`, 'warn', f.simTime);
+      else {
+        const kind = /TRIP|SAFETY INJECTION|ALARM/.test(e.text) ? 'alarm' : 'info';
+        log(e.text, kind, f.simTime);
+      }
+    }
+    render();
+  });
+  client.onError((m) => log(m, 'error'));
+  setInterval(() => void refreshTrends(), 1000);
+
+  window.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === ' ' && !(t instanceof HTMLButtonElement)) {
+      e.preventDefault();
+      client.setPaused(!frame.paused);
+    } else if (e.key === ']' || e.key === '[') {
+      const i = TIME_SCALES.indexOf(frame.timeScale as (typeof TIME_SCALES)[number]);
+      const next = TIME_SCALES[Math.min(TIME_SCALES.length - 1, Math.max(0, i + (e.key === ']' ? 1 : -1)))]!;
+      client.setTimeScale(next);
+    } else if (e.key.toLowerCase() === 'a') {
+      client.setInput('ALARM.ACK', true);
+      setTimeout(() => client.setInput('ALARM.ACK', false), 100);
+    } else {
+      const target = [...mounted.values()].find((m) => m.screen.key === e.key);
+      if (target) show(target.screen.id);
+    }
+  });
+
+  icSelect.value = frame.initialCondition;
+  show(prefs.screen ?? 'overview');
+}
+
+function button(label: string, onclick: () => void): HTMLButtonElement {
+  const b = h('button', { type: 'button', className: 'hdr-btn' }, label);
+  b.onclick = onclick;
+  return b;
+}
+
+function msg(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}

@@ -118,7 +118,7 @@ export const AFW_AUTO = 1;
 export const AFW_RUN = 2;
 export const AFW_MODE_OPTIONS = [
   { value: AFW_OFF, label: 'Off' },
-  { value: AFW_AUTO, label: 'Auto (start on signal)' },
+  { value: AFW_AUTO, label: 'Auto' },
   { value: AFW_RUN, label: 'Run' },
 ];
 const AFW_KP = 2; // kg/s per %
