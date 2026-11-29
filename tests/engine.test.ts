@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SimEngine } from '../src/engine/engine';
 import type { PlantModel } from '../src/engine/types';
-import { createDemoModel } from '../src/sim/demoModel';
+import { createDemoModel } from './fixtures/demoModel';
 
 /** Tiny counting model for engine mechanics. */
 interface CountState {

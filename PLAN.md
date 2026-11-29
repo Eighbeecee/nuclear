@@ -206,6 +206,8 @@ With every subsystem in AUTO, one person can supervise the plant; switching subs
 
 ## 7. Milestones
 
+**Progress:** M0 and M1 are complete.
+
 | # | Milestone | Deliverable |
 |---|---|---|
 | M0 | Scaffolding | Vite + TS + Vitest + lint, engine loop, time control, Web Worker, debug tag viewer |

@@ -91,6 +91,10 @@ export class SimEngine<S> {
       if (def.min !== undefined) v = Math.max(def.min, v);
       if (def.max !== undefined) v = Math.min(def.max, v);
       this.inputs[id] = v;
+    } else if (def.kind === 'select') {
+      const v = Number(value);
+      if (!def.options?.some((o) => o.value === v)) throw new Error(`Invalid option for ${id}: ${String(value)}`);
+      this.inputs[id] = v;
     } else if (def.kind === 'button') {
       if (value) {
         this.inputs[id] = true;

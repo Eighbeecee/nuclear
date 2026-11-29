@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SimHost } from '../src/engine/host';
 import type { FromSim } from '../src/engine/protocol';
-import { createDemoModel } from '../src/sim/demoModel';
+import { createDemoModel } from './fixtures/demoModel';
 
 function makeHost() {
   const msgs: FromSim[] = [];

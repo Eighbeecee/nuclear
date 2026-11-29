@@ -19,9 +19,11 @@ export interface TagDef {
   /** Nominal display range (used by gauges, bars and trend scaling). */
   min?: number;
   max?: number;
+  /** Spans decades: display in exponential notation and trend on a log scale. */
+  log?: boolean;
 }
 
-export type InputKind = 'analog' | 'switch' | 'button';
+export type InputKind = 'analog' | 'switch' | 'button' | 'select';
 export type InputValue = number | boolean;
 export type InputValues = Record<string, InputValue>;
 
@@ -31,6 +33,8 @@ export interface InputDef extends TagDef {
   default: InputValue;
   /** Slider step for analog inputs. */
   step?: number;
+  /** Choices for `select` inputs; the input value is the option's numeric value. */
+  options?: { value: number; label: string }[];
 }
 
 /** Plant starting states available from the sandbox. */

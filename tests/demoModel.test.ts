@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SimEngine } from '../src/engine/engine';
 import { INITIAL_CONDITIONS } from '../src/engine/types';
-import { createDemoModel } from '../src/sim/demoModel';
+import { createDemoModel } from './fixtures/demoModel';
 
 describe('demo model (M0 placeholder)', () => {
   it.each(INITIAL_CONDITIONS)('starts in steady state from %s', (ic) => {
