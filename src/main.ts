@@ -1,5 +1,6 @@
 import './style.css';
 import './ui/modern/modern.css';
+import './ui/retro/retro.css';
 import { SimClient } from './engine/client';
 import { mountDebugView } from './ui/debug/debugView';
 import { mountApp } from './ui/modern/app';

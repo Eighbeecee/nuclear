@@ -15,7 +15,7 @@ A browser-based simulator of a pressurized water reactor (PWR) that one person c
 | Usage | Sandbox, scenarios with faults, and grid demand with scoring |
 | Automation | Routine plumbing is automatic; Manual/Auto choices only where they are interesting (rods, pressurizer pressure). 30 operator controls in total |
 | Time | Pause, 1x, and fast-forward up to 100x |
-| UI | Two themes, Modern HMI (built) and Retro analog (M9), sharing one layout model; screens can be spread across several windows/monitors |
+| UI | Two themes, Modern HMI and Retro analog, sharing one layout model and chosen per window; screens can be spread across several windows/monitors |
 | Testing | Vitest: about 150 physics, control, protection, scenario and UI-layout tests in CI |
 
 ---
@@ -46,7 +46,7 @@ src/
     layout/           theme-agnostic screen descriptions (panels of widgets bound to tags and inputs)
     modern/           modern HMI renderer: app shell, widgets, mimic, trends, annunciator, scenarios
     debug/            developer panel (every tag and input)
-    (retro/)          retro renderer, M9
+    retro/            retro analog renderer and control-board stylesheet
 tests/          Vitest: physics, controllers, protection, scenarios, layouts, multi-window routing
 ```
 
@@ -270,8 +270,9 @@ Step-by-step lessons played inside the simulator, plus a written operator guide 
   - **Sidebar:** the alarm panel and the event log.
 - **Multiple monitors:** **New window** opens another window on the same running plant through a SharedWorker. Each window shows its own screen, and closing one leaves the others running.
 - **Themes:** the layout is described once as data (panels of widgets bound to tags and inputs). There are two renderers:
-  - **Modern HMI (built):** flat dark panels, digital readouts, a colour-coded animated mimic and canvas trends.
-  - **Retro analog (M9):** needle dials, strip-chart recorders, illuminated annunciator tiles and rotary switches, selectable from the header.
+  - **Modern HMI:** flat dark panels, digital readouts, a colour-coded animated mimic and canvas trends.
+  - **Retro analog:** a sea-foam control board with engraved label plates. Readings with a range become needle dials (warning and alarm arcs from the layout) and bars become edgewise meters; switches are bat-handle toggles, selectors rotary switches, commands pushbuttons, setpoints −/+ stations with a typed value. Annunciators are backlit tiles and trends are paper strip charts. Widgets with no analog form (mimic, rods, scenario and grid panels) reuse the modern widgets, restyled.
+  - The theme is chosen from the header, per window (session storage), with the last choice remembered for new windows. Switching remounts the UI without touching the simulation.
 - **Time controls** are always visible: pause, 1×, 5×, 20× and 100×. The simulation drops to 1× automatically on a reactor trip, safety injection or scenario end.
 - **Keyboard:**
 
@@ -304,7 +305,7 @@ About 150 tests run in CI on every push (per-test timeout 60 s, since plant test
 
 ## 7. Milestones
 
-**Progress:** M0–M8 are complete.
+**Progress:** M0–M9 are complete.
 
 **Design direction (from M4 on):** the plant should be playable by one person. Physics stays detailed, but the operator surface stays small: routine plumbing is automatic, and controls exist only where the decision is interesting (rods, boron, load, pumps, turbine, safety systems). New features should follow this rule.
 
@@ -319,7 +320,7 @@ About 150 tests run in CI on every push (per-test timeout 60 s, since plant test
 | M6 | Scenarios and faults | Scenario engine, fault library, save/load |
 | M7 | Grid and scoring | Demand/price curves, scoring, difficulty |
 | M8 | Tutorials | Guided tutorials 1–4 (section 4.1): step engine, tutorial panel, "show me" highlighting, 1/M plot, ECP readout, written operator guide |
-| M9 | Retro theme | Analog renderer for the same layout (needle dials, strip-chart recorders, lit annunciator tiles, rotary switches), switchable from the header |
+| M9 | Retro theme | Analog renderer for the same layout (needle dials, edgewise meters, strip-chart trends, lit annunciator tiles, toggles, rotary switches, pushbuttons), switchable per window from the header |
 | M10 | Balance and polish | Tuning, contextual hints outside the tutorials, keyboard shortcuts, performance |
 
 Each milestone ends with something runnable, so you can steer as we go. M1–M4 can each have a minimal debug UI before the real UI arrives in M5.

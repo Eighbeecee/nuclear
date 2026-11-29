@@ -60,8 +60,32 @@ interface MountedScreen {
   tab: HTMLButtonElement;
 }
 
-export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, opts: { session?: string } = {}): void {
+export type Theme = 'modern' | 'retro';
+const THEME_KEY = 'unit1.theme';
+
+/** Theme for this window: its own choice, else the last one chosen anywhere, else modern. */
+export function windowTheme(): Theme {
+  try {
+    const t = sessionStorage.getItem(THEME_KEY) ?? localStorage.getItem(THEME_KEY);
+    return t === 'retro' ? 'retro' : 'modern';
+  } catch {
+    return 'modern';
+  }
+}
+function saveTheme(t: Theme): void {
+  try {
+    sessionStorage.setItem(THEME_KEY, t);
+    localStorage.setItem(THEME_KEY, t);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** Mount the control-room interface. Returns a function that tears it down. */
+export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, opts: { session?: string } = {}): () => void {
   const prefs = loadPrefs();
+  const theme = windowTheme();
+  const cleanups: (() => void)[] = [];
   let frame: Frame = client.lastFrame!;
   let active = '';
   let span = prefs.span ?? 1800;
@@ -137,6 +161,18 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   };
   if (!client.shared) newWindow.hidden = true;
 
+  // Theme switch: rebuild this window's interface in the other theme (the plant keeps running).
+  const themeBtn = h(
+    'button',
+    { type: 'button', className: 'hdr-btn', title: 'Switch between the modern HMI and the retro control panel (this window)' },
+    theme === 'retro' ? '▣ Modern' : '◉ Retro',
+  );
+  themeBtn.onclick = () => {
+    saveTheme(theme === 'retro' ? 'modern' : 'retro');
+    dispose();
+    mountApp(root, client, meta, opts);
+  };
+
   const menu = h(
     'details',
     { className: 'hdr-menu' },
@@ -162,6 +198,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     h('div', { className: 'hdr-time' }, clock, h('div', { className: 'hdr-speed' }, pauseBtn, ...speedBtns), rate),
     h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip, gridChip),
     newWindow,
+    themeBtn,
     menu,
   );
 
@@ -193,7 +230,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     for (const p of sc.panels) {
       const body = h('div', { className: 'panel-body' });
       for (const w of p.widgets) {
-        const r = renderWidget(w, ctx, trends);
+        const r = renderWidget(w, ctx, trends, theme);
         widgets.push(r);
         body.append(r.el);
       }
@@ -235,7 +272,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     }
     if (id === 'debug' && !debugMounted) {
       debugMounted = true;
-      mountDebugView(debugEl, client, meta, { embedded: true });
+      cleanups.push(mountDebugView(debugEl, client, meta, { embedded: true }));
     }
     spanBox.style.visibility = mounted.get(id)!.trends.size ? 'visible' : 'hidden';
     saveWindowScreen(id);
@@ -249,7 +286,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const events = h('ol', { className: 'log-list' });
   const sidebar = h('div', { className: 'sidebar' }, tutorial.el, ann.el, h('section', { className: 'log' }, h('h2', {}, 'Event log'), events));
 
-  root.replaceChildren(h('div', { className: 'app' }, header, tabs, h('div', { className: 'body' }, main, sidebar)));
+  root.replaceChildren(h('div', { className: `app theme-${theme}` }, header, tabs, h('div', { className: 'body' }, main, sidebar)));
 
   // ---------------------------------------------------------------- Behaviour
   function log(text: string, kind: 'info' | 'warn' | 'error' | 'alarm' = 'info', simTime = frame.simTime): void {
@@ -358,7 +395,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     void refreshTrends();
   }
 
-  client.onFrame((f) => {
+  const offFrame = client.onFrame((f) => {
     frame = f;
     // While auto-dispatch drives the turbine, keep the manual load setpoint on the target so
     // switching auto-dispatch off is bumpless.
@@ -375,10 +412,10 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     }
     render();
   });
-  client.onError((m) => log(m, 'error'));
-  setInterval(() => void refreshTrends(), 1000);
+  const offError = client.onError((m) => log(m, 'error'));
+  const trendTimer = setInterval(() => void refreshTrends(), 1000);
 
-  window.addEventListener('keydown', (e) => {
+  const onKey = (e: KeyboardEvent) => {
     const t = e.target;
     if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -396,10 +433,21 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       const target = [...mounted.values()].find((m) => m.screen.key === e.key);
       if (target) show(target.screen.id);
     }
-  });
+  };
+  window.addEventListener('keydown', onKey);
+
+  function dispose(): void {
+    offFrame();
+    offError();
+    clearInterval(trendTimer);
+    window.removeEventListener('keydown', onKey);
+    masonry.disconnect();
+    for (const c of cleanups) c();
+  }
 
   icSelect.value = frame.initialCondition;
   show(windowScreen() ?? 'overview');
+  return dispose;
 }
 
 function button(label: string, onclick: () => void): HTMLButtonElement {

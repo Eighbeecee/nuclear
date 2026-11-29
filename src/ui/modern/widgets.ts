@@ -6,6 +6,7 @@ import { formatValue } from '../format';
 import type { Widget } from '../layout/types';
 import { gridForecastWidget, gridScoreWidget, gridSessionWidget } from './gridWidgets';
 import { createMimic } from './mimic';
+import { retroWidget } from '../retro/widgets';
 import { invmWidget, tutorialsWidget } from './tutorialWidgets';
 import { faultsWidget, scenarioListWidget, scenarioWidget } from './scenarioWidgets';
 import { TrendChart, type TrendRegistry } from './trend';
@@ -61,8 +62,16 @@ export function widgetRefs(w: Widget): string[] {
   }
 }
 
-export function renderWidget(w: Widget, ctx: UiContext, trends: TrendRegistry): Rendered {
-  const r = renderWidgetInner(w, ctx, trends);
+export function renderWidget(w: Widget, ctx: UiContext, trends: TrendRegistry, theme: 'modern' | 'retro' = 'modern'): Rendered {
+  let r: Rendered | undefined;
+  if (theme === 'retro') {
+    r = retroWidget(w, ctx);
+    if (!r) {
+      // No analog equivalent: the modern widget, restyled by the retro theme, spans the panel.
+      r = renderWidgetInner(w, ctx, trends);
+      (r.el as HTMLElement | SVGElement).classList.add('rw-wide');
+    }
+  } else r = renderWidgetInner(w, ctx, trends);
   (r.el as HTMLElement | SVGElement).dataset.ref = widgetRefs(w).join(' ');
   return r;
 }
