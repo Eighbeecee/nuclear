@@ -17,8 +17,22 @@ const QUICKSAVE_KEY = 'unit1.quicksave';
 const PREFS_KEY = 'unit1.prefs';
 
 interface Prefs {
-  screen?: string;
   span?: number;
+}
+/** The screen shown in this window (per window, so each monitor keeps its own). */
+function windowScreen(): string | undefined {
+  try {
+    return new URLSearchParams(location.search).get('screen') ?? sessionStorage.getItem('unit1.screen') ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+function saveWindowScreen(id: string): void {
+  try {
+    sessionStorage.setItem('unit1.screen', id);
+  } catch {
+    /* storage unavailable */
+  }
 }
 function loadPrefs(): Prefs {
   try {
@@ -43,7 +57,7 @@ interface MountedScreen {
   tab: HTMLButtonElement;
 }
 
-export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta): void {
+export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, opts: { session?: string } = {}): void {
   const prefs = loadPrefs();
   let frame: Frame = client.lastFrame!;
   let active = '';
@@ -103,6 +117,19 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta):
       log(`Load failed: ${msg(err)}`, 'error');
     }
   };
+  // Multi-monitor: open another window on the same running plant.
+  const newWindow = h('button', { type: 'button', className: 'hdr-btn', title: 'Open another window on this plant (for a second monitor)' }, '⧉ New window');
+  newWindow.onclick = () => {
+    const order = SCREENS.map((s) => s.id);
+    const next = order[(order.indexOf(active) + 1) % order.length] ?? 'overview';
+    const url = new URL(location.href);
+    url.search = '';
+    url.searchParams.set('session', opts.session ?? '');
+    url.searchParams.set('screen', next);
+    window.open(url.toString(), `unit1-${Date.now()}`, 'popup,width=1400,height=900');
+  };
+  if (!client.shared) newWindow.hidden = true;
+
   const menu = h(
     'details',
     { className: 'hdr-menu' },
@@ -127,6 +154,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta):
     h('div', { className: 'hdr-brand' }, 'UNIT 1', h('small', {}, 'PWR simulator')),
     h('div', { className: 'hdr-time' }, clock, h('div', { className: 'hdr-speed' }, pauseBtn, ...speedBtns), rate),
     h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip),
+    newWindow,
     menu,
   );
 
@@ -203,7 +231,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta):
       mountDebugView(debugEl, client, meta, { embedded: true });
     }
     spanBox.style.visibility = mounted.get(id)!.trends.size ? 'visible' : 'hidden';
-    savePrefs({ ...loadPrefs(), screen: id });
+    saveWindowScreen(id);
     render();
     void refreshTrends();
   }
@@ -229,6 +257,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta):
     rate.textContent = frame.paused ? 'Paused' : frame.lagging ? `Lagging (${frame.actualRate.toFixed(0)}×)` : '';
     rate.classList.toggle('lag', frame.lagging);
     for (const c of chips) c.update();
+    // Another window may have restarted the plant.
+    if (!menu.open && icSelect.value !== frame.initialCondition) icSelect.value = frame.initialCondition;
     const tripped = Boolean(ctx.value('RPS.TRIPPED'));
     tripChip.textContent = tripped ? `TRIPPED · ${String(ctx.value('RPS.TRIP_CAUSE'))}` : ctx.value('ESF.SI.ACTIVE') ? 'SI ACTIVE' : 'Reactor normal';
     tripChip.classList.toggle('on', tripped || Boolean(ctx.value('ESF.SI.ACTIVE')));
@@ -318,7 +348,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta):
   });
 
   icSelect.value = frame.initialCondition;
-  show(prefs.screen ?? 'overview');
+  show(windowScreen() ?? 'overview');
 }
 
 function button(label: string, onclick: () => void): HTMLButtonElement {

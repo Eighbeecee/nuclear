@@ -4,29 +4,60 @@ import type { InitialCondition, InputValue, Snapshot } from './types';
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void };
 
+export interface ClientOptions {
+  /**
+   * Session id. When set and the browser supports SharedWorker, every window
+   * with the same session shares one simulation (multi-monitor use).
+   */
+  session?: string;
+}
+
 /** UI-side handle to the simulation worker. */
 export class SimClient {
-  private readonly worker: Worker;
+  private readonly port: { postMessage(msg: ToSim): void };
   private nextReqId = 1;
   private readonly pending = new Map<number, Pending>();
   private readonly frameListeners = new Set<(f: Frame) => void>();
   private readonly errorListeners = new Set<(message: string) => void>();
   readonly ready: Promise<ModelMeta>;
+  /** True when this window shares its simulation with other windows. */
+  readonly shared: boolean;
   meta: ModelMeta | undefined;
   lastFrame: Frame | undefined;
 
-  constructor() {
-    this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-    this.ready = new Promise((resolve, reject) => {
-      this.worker.onerror = (e) => reject(new Error(e.message || 'Simulation worker failed to start'));
-      this.worker.onmessage = (e: MessageEvent<FromSim>) => {
-        if (e.data.type === 'ready') {
-          this.meta = e.data.meta;
-          resolve(e.data.meta);
-        }
-        this.dispatch(e.data);
-      };
+  constructor(options: ClientOptions = {}) {
+    let resolveReady!: (m: ModelMeta) => void;
+    let rejectReady!: (e: Error) => void;
+    this.ready = new Promise((res, rej) => {
+      resolveReady = res;
+      rejectReady = rej;
     });
+    const onMessage = (e: MessageEvent<FromSim>) => {
+      if (e.data.type === 'ready') {
+        this.meta = e.data.meta;
+        resolveReady(e.data.meta);
+      }
+      this.dispatch(e.data);
+    };
+
+    if (options.session && typeof SharedWorker !== 'undefined') {
+      const sw = new SharedWorker(new URL('./sharedWorker.ts', import.meta.url), {
+        type: 'module',
+        name: `unit1-${options.session}`,
+      });
+      sw.onerror = () => rejectReady(new Error('Simulation worker failed to start'));
+      sw.port.onmessage = onMessage;
+      sw.port.start();
+      this.port = sw.port;
+      this.shared = true;
+      addEventListener('pagehide', () => sw.port.postMessage({ type: 'bye' } satisfies ToSim));
+    } else {
+      const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      w.onerror = (e) => rejectReady(new Error(e.message || 'Simulation worker failed to start'));
+      w.onmessage = onMessage;
+      this.port = w;
+      this.shared = false;
+    }
   }
 
   onFrame(fn: (f: Frame) => void): () => void {
@@ -66,7 +97,7 @@ export class SimClient {
   }
 
   private send(msg: ToSim): void {
-    this.worker.postMessage(msg);
+    this.port.postMessage(msg);
   }
 
   private request<T>(build: (reqId: number) => ToSim): Promise<T> {

@@ -19,7 +19,9 @@ export type ToSim =
   | { type: 'reset'; ic: InitialCondition }
   | { type: 'getHistory'; reqId: number; channels: string[]; span: number; tier?: string }
   | { type: 'save'; reqId: number }
-  | { type: 'load'; reqId: number; snapshot: Snapshot };
+  | { type: 'load'; reqId: number; snapshot: Snapshot }
+  /** A window is closing (multi-window sessions). */
+  | { type: 'bye' };
 
 export interface ModelMeta {
   modelId: string;

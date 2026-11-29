@@ -85,6 +85,8 @@ export class SimHost<S> {
           this.resetDerived();
           this.post({ type: 'loaded', reqId: msg.reqId });
           break;
+        case 'bye':
+          return;
       }
       // State changed: push a fresh frame immediately so the UI feels responsive.
       this.sendFrame();
@@ -119,7 +121,8 @@ export class SimHost<S> {
     return ((last.simTime - first.simTime) * 1000) / (last.wallMs - first.wallMs);
   }
 
-  private sendFrame(): void {
+  /** Push a frame now (also used when a new window connects). */
+  sendFrame(): void {
     const e = this.engine;
     const frame: Frame = {
       simTime: e.simTime,

@@ -21,7 +21,8 @@ npm run build      # production build in dist/
 | `src/engine/engine.ts` | Timer-free fixed-step engine: time scaling, pause/step, slowdown events, input validation, save/restore |
 | `src/engine/history.ts` | Multi-resolution ring-buffer trend history (1 s × 1 h, 30 s × 48 h) |
 | `src/engine/host.ts` | Runs the engine for a remote UI: frames, history and save/load requests |
-| `src/engine/worker.ts` / `client.ts` | Web Worker entry and UI-side client |
+| `src/engine/hub.ts` | Routes one simulation to several windows: frames to all, replies to the asker |
+| `src/engine/worker.ts` / `sharedWorker.ts` / `client.ts` | Dedicated and shared worker entries, and the UI-side client |
 | `src/sim/params.ts` | All plant constants (reactivity budget, kinetics data, rod worths, instrument ranges) |
 | `src/sim/core/` | Core physics: point kinetics, rods, feedback, xenon/samarium, decay heat, fuel/clad heat transfer, nuclear instruments |
 | `src/sim/primary/` | RCS loops and pumps (`rcs.ts`), pressurizer (`pressurizer.ts`), CVCS (`cvcs.ts`) |
@@ -121,6 +122,8 @@ Always automatic: pressurizer level and letdown, SG feedwater valves, AFW valves
 | Protection (`5`) | Trip status and first-out; permissives; ΔT trip margins; safety injection |
 | Trends (`6`) | Power, temperatures, pressure, levels, reactivity and source range; spans from 5 minutes to 48 hours, with hover readout |
 | Debug (`0`) | The developer panel: every tag and input. Also available alone at `?debug` |
+
+**Multiple monitors:** **⧉ New window** in the header opens another window on the same running plant. Drag it to a second monitor and pick any screen; every window controls the same simulation, and closing one leaves the others running. This uses a SharedWorker. In browsers without it, such as Chrome on Android, the button is hidden. A separate browser tab is still an independent plant.
 
 The alarm panel (35 annunciator windows) and the event log are always on the right. The header shows the clock, speed, key readings and trip status; the **Plant** menu holds restart, quick save/load and file export/import.
 
