@@ -11,10 +11,12 @@ export function formatSimTime(seconds: number): string {
   return `Day ${day}  ${pad(h)}:${pad(m)}:${pad(s)}`;
 }
 
-export function formatValue(value: TagValue | undefined, def?: Pick<TagDef, 'precision'>): string {
+export function formatValue(value: TagValue | undefined, def?: Pick<TagDef, 'precision' | 'log'>): string {
   if (value === undefined) return '—';
   if (typeof value === 'boolean') return value ? 'ON' : 'OFF';
   if (typeof value === 'string') return value;
-  if (!Number.isFinite(value)) return String(value);
+  if (Number.isNaN(value)) return '—';
+  if (!Number.isFinite(value)) return value > 0 ? '∞' : '−∞';
+  if (def?.log) return value.toExponential(def.precision ?? 2);
   return value.toFixed(def?.precision ?? 2);
 }

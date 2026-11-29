@@ -1,7 +1,7 @@
-/** Factory for the active plant model. M1 swaps the placeholder for the real PWR model. */
+/** Factory for the active plant model. */
 import type { PlantModel } from '../engine/types';
-import { createDemoModel } from './demoModel';
+import { createUnit1Model } from './unit1';
 
 export function createPlantModel(): PlantModel<unknown> {
-  return createDemoModel() as PlantModel<unknown>;
+  return createUnit1Model() as PlantModel<unknown>;
 }

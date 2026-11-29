@@ -3,7 +3,7 @@
  * time scaling, inputs, events and history. Milestone M1 replaces it with the
  * real reactor model behind the same `PlantModel` interface.
  */
-import type { InitialCondition, InputDef, PlantModel, TagDef } from '../engine/types';
+import type { InitialCondition, InputDef, PlantModel, TagDef } from '../../src/engine/types';
 
 export interface DemoState {
   /** Loop temperature, °C. */

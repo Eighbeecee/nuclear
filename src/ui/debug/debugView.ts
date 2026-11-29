@@ -36,7 +36,10 @@ export function mountDebugView(root: HTMLElement, client: SimClient, meta: Model
   root.replaceChildren();
   const tagDefs = new Map<string, TagDef>(meta.tags.map((t) => [t.id, t]));
   tagDefs.set('SIM.TIME', { id: 'SIM.TIME', label: 'Simulated time', group: 'Simulation', unit: 's', precision: 1 });
-  const trended: string[] = meta.tags.filter((t) => t.min !== undefined).slice(0, 2).map((t) => t.id);
+  const preferred = ['NI.SR.CPS', 'NI.PR.PCT', 'NI.SUR.DPM'].filter((id) => tagDefs.has(id));
+  const trended: string[] = preferred.length
+    ? preferred
+    : meta.tags.filter((t) => t.min !== undefined).slice(0, 2).map((t) => t.id);
   let trendSpan = TREND_SPANS[0]!;
 
   // ---------- Top bar ----------
@@ -98,7 +101,12 @@ export function mountDebugView(root: HTMLElement, client: SimClient, meta: Model
   // ---------- Inputs ----------
   const inputsPanel = el('section', { className: 'dbg-panel' }, el('h2', {}, 'Operator inputs'));
   const inputUpdaters: ((f: Frame) => void)[] = [];
+  let lastGroup = '';
   for (const def of meta.inputs) {
+    if (def.group !== lastGroup) {
+      inputsPanel.append(el('h3', { className: 'ctl-group' }, def.group));
+      lastGroup = def.group;
+    }
     const { node, update } = buildInput(def, client);
     inputsPanel.append(node);
     inputUpdaters.push(update);
@@ -317,6 +325,19 @@ function buildInput(def: InputDef, client: SimClient): { node: HTMLElement; upda
         const v = Number(f.inputs[def.id]);
         readout.textContent = `${formatValue(v, def)}${def.unit ? ` ${def.unit}` : ''}`;
         if (!dragging && document.activeElement !== slider) slider.value = String(v);
+      },
+    };
+  }
+
+  if (def.kind === 'select') {
+    const select = el('select');
+    for (const o of def.options ?? []) select.append(el('option', { value: String(o.value) }, o.label));
+    select.onchange = () => client.setInput(def.id, Number(select.value));
+    node.append(select, el('div', { className: 'ctl-id' }, def.id));
+    return {
+      node,
+      update: (f) => {
+        if (document.activeElement !== select) select.value = String(f.inputs[def.id]);
       },
     };
   }

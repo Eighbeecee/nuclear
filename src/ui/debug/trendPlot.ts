@@ -6,6 +6,7 @@ export const TREND_COLORS = ['#f5b301', '#4fa3ff', '#3fbf6f', '#ff6b9a', '#b48cf
 /**
  * Minimal canvas trend for the debug view. Each series is scaled to its own
  * tag range (min/max metadata, or its data extent), so mixed units share a plot.
+ * Log tags are drawn on a log scale.
  * M5 replaces this with the full trend widget.
  */
 export function drawTrend(canvas: HTMLCanvasElement, series: Series, defs: TagDef[], span: number): void {
@@ -52,20 +53,26 @@ export function drawTrend(canvas: HTMLCanvasElement, series: Series, defs: TagDe
   ctx.fillText('now', pad.l + pw, h - 4);
 
   defs.forEach((def, i) => {
-    const vals = series.values[def.id];
-    if (!vals) return;
-    let lo = def.min;
-    let hi = def.max;
-    if (lo === undefined || hi === undefined) {
+    const raw = series.values[def.id];
+    if (!raw) return;
+    // Log tags are plotted as log10 over their decade range.
+    const tf = def.log ? (v: number) => (v > 0 ? Math.log10(v) : NaN) : (v: number) => v;
+    const vals = raw.map(tf);
+    let lo = def.min !== undefined ? tf(def.min) : undefined;
+    let hi = def.max !== undefined ? tf(def.max) : undefined;
+    if (lo === undefined || hi === undefined || !Number.isFinite(lo) || !Number.isFinite(hi)) {
       const finite = vals.filter(Number.isFinite);
-      lo ??= Math.min(...finite);
-      hi ??= Math.max(...finite);
+      if (!finite.length) return;
+      lo = Math.min(...finite);
+      hi = Math.max(...finite);
     }
     if (!(hi > lo)) {
       hi = lo + 1;
       lo = lo - 1;
     }
-    const y = (v: number) => pad.t + ph - ((v - lo) / (hi - lo)) * ph;
+    const yLo = lo;
+    const ySpan = hi - lo;
+    const y = (v: number) => pad.t + ph - Math.min(1.02, Math.max(-0.02, (v - yLo) / ySpan)) * ph;
 
     ctx.strokeStyle = TREND_COLORS[i % TREND_COLORS.length]!;
     ctx.lineWidth = 1.5;
