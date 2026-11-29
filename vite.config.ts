@@ -8,5 +8,8 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    // Plant tests simulate hours of operation; CI runners can be several times
+    // slower than a workstation, so the 5 s default is far too tight.
+    testTimeout: 60_000,
   },
 });
