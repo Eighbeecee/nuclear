@@ -9,7 +9,7 @@ The aim is the same fidelity as the PWR: simplified where realism would only add
 - the operational reactivity margin (ORM);
 - the positive scram effect of the original rod design.
 
-**Progress:** R0 and R1 are complete (section 7 notes what R1 changed in this plan). The open questions are settled (section 9); a few smaller defaults are listed there too.
+**Progress:** R0 to R3 are complete (section 7 notes what they changed in this plan). The open questions are settled (section 9); a few smaller defaults are listed there too.
 
 **Controls are deliberately different from the PWR.** There is no boron: reactivity is controlled only by rods (and xenon). The operator selects and drives individual control rods from a rod selection panel that shows every rod as a lamp in its place in the core lattice, watches a radial power map as well as an axial one, and gets the operational reactivity margin from a plant computer with a delay. Section 3.1 has the details.
 
@@ -375,6 +375,16 @@ Each milestone ends with something runnable, as with the PWR.
 - Rod drive in R1 is by group (8 manual sectors, all manual rods, USP, AR, LAR, AZ for re-cocking) with hold-to-move buttons; the rod selection panel arrives in R4/R5.
 - AZ-5 already trips on excess power (110 %) and short period (10 s); R4 adds the rest.
 - Starting states are built in the balanced state the local regulators would hold (the solver averages each node with its opposite), with extra manual rods fully inserted in mirror pairs rather than every rod pushed a little deeper, which keeps the axial shape balanced at any power.
+
+**What R2 and R3 changed in this plan:**
+- Each loop's drums, risers, channels and downcomers are lumped into one saturated volume (mass and energy balances, two-phase equilibrium for pressure). Drum level is what is left in the drums after the risers' void, which gives shrink and swell.
+- Channels boil at drum pressure plus a 0.15 MPa static head, so a cold loop at low pressure does not boil.
+- Natural circulation flows forward through the stopped pumps; there is no separate bypass.
+- Heat reaches the coolant from the fuel temperature, so fuel heat storage delays it in fast transients.
+- The drum pressure regulator's output is a steam demand, split-range over the synchronised turbines and then BRU-K, so it hands over without a bump after a turbine trip.
+- Feedwater temperature is fixed at 165 °C (the deaerator is not modelled).
+- The MCPs are always powered from offsite; the turbine-generator rundown supply for the 1986 test arrives with that scenario (R7).
+- Starting states carry a few pcm of constant calibration bias (what the rod search leaves over), so each starts exactly critical or exactly at its subcritical margin.
 
 ---
 

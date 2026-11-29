@@ -8,6 +8,8 @@ import { DESIGNS, RATED_THERMAL_MW } from '../params';
 import { ALARMS } from './alarms';
 import { leftRightTilt, maxFuelCentreline, maxNodePower, reactivityBreakdown, thermalPower } from './core';
 import { GAME } from './game';
+import { generatorOutput, turbineStateLabel } from './steam';
+import { tFromHL } from '../water/water';
 import { zoneHalf } from './lattice';
 import type { Unit2State } from './state';
 
@@ -51,6 +53,47 @@ export function readPlant(s: Unit2State, out: TagValues): void {
   out['CORE.GRAPHITE.MAX'] = Math.max(...c.graphite);
   out['CORE.VOID.AVG'] = mean(c.void) * 100;
   out['CORE.COOLANT.AVG'] = mean(c.coolant);
+
+  s.circ.loops.forEach((l, h) => {
+    const n = h + 1;
+    out[`LOOP.${n}.FLOW`] = l.flow;
+    out[`LOOP.${n}.HEAT`] = c.out.heat[h]!;
+    out[`LOOP.${n}.QUALITY`] = Math.max(0, c.out.quality[h]!) * 100;
+    out[`LOOP.${n}.INLET`] = Math.min(l.t, tFromHL(c.bc.hIn[h]!));
+    out[`LOOP.${n}.CAV`] = l.margin;
+    out[`DRUM.${n}.PRESS`] = l.p;
+    out[`DRUM.${n}.LEVEL`] = l.level;
+    out[`DRUM.${n}.TEMP`] = l.t;
+    out[`STEAM.${n}.FLOW`] = l.steam;
+    out[`FW.${n}.FLOW`] = l.feed;
+    out[`FW.${n}.VALVE`] = s.feed.valve[h]! * 100;
+  });
+  s.circ.pumps.forEach((p, k) => {
+    out[`MCP.${k + 1}.SPEED`] = p.speed * 100;
+    out[`MCP.${k + 1}.FLOW`] = p.flow;
+  });
+  out['PUMPS.MW'] = s.circ.loops[0].pumpMW + s.circ.loops[1].pumpMW;
+  out['COOLDOWN.MW'] = s.circ.loops[0].cooldownMW + s.circ.loops[1].cooldownMW;
+  const st = s.steam;
+  out['HDR.PRESS'] = st.header;
+  out['PRESS.REG'] = st.actuator === 'turbines' ? 'Turbines' : st.actuator === 'bruk' ? 'BRU-K' : 'None';
+  out['BRUK.POS'] = st.bruk * 100;
+  out['BRUK.FLOW'] = st.flows.bruk;
+  out['BRUA.POS'] = st.brua * 100;
+  out['SAFETY.OPEN'] = st.safety[0] || st.safety[1];
+  st.turbines.forEach((t, k) => {
+    out[`TG.${k + 1}.STATE`] = turbineStateLabel(t);
+    out[`TG.${k + 1}.SPEED`] = t.speed;
+    out[`TG.${k + 1}.GV`] = (t.latched ? t.gv : 0) * 100;
+    out[`TG.${k + 1}.MWE`] = t.breaker ? Math.max(0, t.mwe) : 0;
+    out[`TG.${k + 1}.STEAM`] = st.flows.turbines[k]!;
+    out[`TG.${k + 1}.ONLINE`] = t.breaker;
+  });
+  const mwe = generatorOutput(st);
+  out['GEN.MWE'] = mwe;
+  const mwt = thermalPower(c) * RATED_THERMAL_MW;
+  out['PLANT.EFFICIENCY'] = mwt > 50 ? (mwe / mwt) * 100 : 0;
+  out['EFW.RUNNING'] = s.feed.efw;
 
   out['AZ5.ACTIVE'] = s.az5.active;
   out['AZ5.CAUSE'] = s.az5.cause || '—';

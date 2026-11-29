@@ -29,8 +29,9 @@ export const PLANT_UI: PlantUi = {
   subtitle: 'RBMK simulator',
   chips: [
     { label: 'Power', tag: 'NI.POWER.PCT', precision: 1 },
-    { label: 'Period', tag: 'NI.PERIOD.S', precision: 0 },
     { label: 'ORM', tag: 'ROD.ORM', precision: 1 },
+    { label: 'Drums', tag: 'DRUM.1.PRESS', precision: 2 },
+    { label: 'Output', tag: 'GEN.MWE', precision: 0 },
   ],
   trip: { tag: 'AZ5.ACTIVE', causeTag: 'AZ5.CAUSE', label: 'AZ-5' },
   holdKeys: { w: 'ROD.OUT', s: 'ROD.IN' },

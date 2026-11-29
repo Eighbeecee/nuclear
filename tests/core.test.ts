@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SimEngine } from '../src/engine/engine';
 import { INITIAL_CONDITIONS } from '../src/engine/types';
-import { ROD_COUNT, ZONES, type CoreDesign } from '../src/sim/params';
+import { CHANNEL_PRESSURE, ROD_COUNT, ZONES, type CoreDesign } from '../src/sim/params';
 import { createUnit2Model, type Unit2State } from '../src/sim/rbmk';
-import { SATURATION_TEMP } from '../src/sim/rbmk/channels';
+
 import { baseKinf, buildCore, crossSections, type CoreState, reactivityBreakdown, stepCore, stepRods } from '../src/sim/rbmk/core';
 import { groupByValue } from '../src/sim/rbmk/groups';
 import { coreAt } from '../src/sim/rbmk/init';
@@ -126,7 +126,7 @@ describe('core physics', () => {
 
   it('gives the 1986 core a positive power coefficient at low power and a negative one at full power', () => {
     const fast = (design: CoreDesign, p: number) => {
-      const b = reactivityBreakdown(buildCore(design, { power: p, loopTemp: SATURATION_TEMP, poisons: 'equilibrium' }, 0));
+      const b = reactivityBreakdown(buildCore(design, { power: p, pressure: CHANNEL_PRESSURE, poisons: 'equilibrium' }, 0));
       return b.doppler + b.void + b.coolant;
     };
     const coeff = (d: CoreDesign, p1: number, p2: number) => (fast(d, p2) - fast(d, p1)) / ((p2 - p1) * 100);
@@ -140,7 +140,7 @@ describe('core physics', () => {
     // A bottom-peaked core with the rods withdrawn (as in a deep xenon pit at low power):
     // insert every withdrawn top-entry rod together by 0.6 m.
     for (const [design, sign] of [['1986', 1], ['upgrade', -1]] as const) {
-      const c = buildCore(design, { power: 0.05, loopTemp: SATURATION_TEMP, poisons: 'equilibrium' }, 0);
+      const c = buildCore(design, { power: 0.05, pressure: CHANNEL_PRESSURE, poisons: 'equilibrium' }, 0);
       for (const r of RODS) if (r.kind !== 'USP' && !REFERENCE_DEEP_RODS.has(r.i)) c.rods.pos[r.i] = 0;
       for (const r of RODS) if (r.kind === 'USP') c.rods.pos[r.i] = 0;
       for (let k = 8; k < 16; k++) for (let z = 0; z < ZONES; z++) c.poisons[k * ZONES + z]!.xenon *= 10;

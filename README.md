@@ -2,10 +2,12 @@
 
 "Unit 2": a browser-based simulator of an RBMK-1000 graphite-moderated channel reactor that one person can run. It is built on the framework of the [Unit 1 PWR simulator](https://github.com/Eighbeecee/nuclear-pwr): the same engine, multi-window support, modern and retro themes, scenarios, grid mode, tutorials, advisor and alarm sounds, with a new plant model.
 
-**Status:** R0 (framework) and R1 (neutronics) are complete. See [PLAN.md](PLAN.md) for the design and milestones.
+**Status:** R0 (framework), R1 (neutronics), R2 (circulation) and R3 (steam and feed) are complete. See [PLAN.md](PLAN.md) for the design and milestones.
 
 - **R0:** the PWR code is copied in with its plant removed; the game layer (scenarios, faults, tutorials, advisor, grid mode) is plant-agnostic in `src/sim/game/`.
-- **R1:** the RBMK core. Point kinetics for the power amplitude with a coarse nodal shape (12 radial zones × 16 axial nodes); all 211 rods modelled individually along their height (absorber, graphite displacer, water columns; USP from below); per-node Doppler, void, graphite and coolant temperature feedback and xenon/samarium; both the 1986 and the upgraded core. The 1986 core shows the positive scram effect and a positive power coefficient at low power; the upgraded one does not. The coolant is still a fixed-flow boundary model (the circulation circuit arrives in R2), and rods are driven by group with hold-to-move buttons. AZ-5 trips on excess power and short period.
+- **R1:** the RBMK core. Point kinetics for the power amplitude with a coarse nodal shape (12 radial zones × 16 axial nodes); all 211 rods modelled individually along their height (absorber, graphite displacer, water columns; USP from below); per-node Doppler, void, graphite and coolant temperature feedback and xenon/samarium; both the 1986 and the upgraded core. The 1986 core shows the positive scram effect and a positive power coefficient at low power; the upgraded one does not. Rods are driven by group with hold-to-move buttons. AZ-5 trips on excess power and short period.
+- **R2:** the circulation circuit, one loop per half of the core. Four main circulation pumps per loop (head curves, flow control valves, spin-up and coastdown, pump heat), loop flow from the pump/loop balance with two-phase friction and natural circulation, drum separators as a saturated volume with mass and energy balances (pressure from the two-phase equilibrium, level with shrink and swell), channel inlet subcooling from feedwater mixing, pump cavitation margin, and a cooldown circuit for shutdown and heat-up.
+- **R3:** the steam side and feedwater. Both loops feed one steam header; two 500 MWe turbine-generators (latch, roll, synchronise, load), BRU-K steam dumps to the condenser, BRU-A to atmosphere and main safety valves. One drum pressure regulator works split-range over the synchronised turbines and then BRU-K, or holds pressure on BRU-K while the turbines follow their load setpoints. Main and emergency feed pumps with three-element level control per loop.
 
 ### Core model at a glance
 
@@ -37,7 +39,7 @@ npm run build
 | `src/sim/game/` | Plant-agnostic game layer: scenarios, faults, tutorials, advisor, grid mode (`game.ts` wires them into a model) |
 | `src/sim/core/` | Reusable core physics: point kinetics, decay heat, poisons, fuel |
 | `src/sim/water/` | IAPWS-97 water and steam tables |
-| `src/sim/rbmk/` | The Unit 2 plant model: lattice (`lattice.ts`), rods along their height (`rods.ts`), nodal shape solver (`nodal.ts`), core (`core.ts`), coolant boundary (`channels.ts`), starting states (`init.ts`) |
+| `src/sim/rbmk/` | The Unit 2 plant model: lattice (`lattice.ts`), rods along their height (`rods.ts`), nodal shape solver (`nodal.ts`), core (`core.ts`), fuel channels (`channels.ts`), circulation loops and drums (`circulation.ts`), steam header and pressure regulator (`steam.ts`), turbines (`turbine.ts`), feedwater (`feed.ts`), starting states (`init.ts`) |
 | `src/control/` | Controllers and protection logic (annunciator) |
 | `src/ui/layout/` | Screens as data (`screens.ts`) and the plant-specific shell settings (`plant.ts`: header readings, trip status, keys) |
 | `src/ui/modern/`, `src/ui/retro/` | The two renderers |
