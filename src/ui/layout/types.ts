@@ -35,6 +35,11 @@ export type Widget =
   | { kind: 'scenario' }
   | { kind: 'scenarioList' }
   | { kind: 'faults' }
+  | { kind: 'gridSession' }
+  | { kind: 'gridForecast' }
+  | { kind: 'gridScore' }
+  | { kind: 'invm' }
+  | { kind: 'tutorials' }
   | { kind: 'note'; text: string };
 
 export interface Panel {

@@ -9,8 +9,13 @@ import { h } from '../dom';
 import { formatSimTime, formatValue } from '../format';
 import { SCREENS } from '../layout/screens';
 import type { Screen } from '../layout/types';
+import { createAdvisorPanel } from './advisor';
 import { createAnnunciator } from './annunciator';
+import { Horn } from './horn';
+import { createShortcutHelp } from './shortcuts';
+import { gridState, money } from './gridWidgets';
 import { scenarioState } from './scenarioWidgets';
+import { createTutorialPanel } from './tutorialWidgets';
 import { TREND_SPANS, TrendRegistry } from './trend';
 import { renderWidget, type Rendered } from './widgets';
 
@@ -19,6 +24,8 @@ const PREFS_KEY = 'unit1.prefs';
 
 interface Prefs {
   span?: number;
+  /** Show advisor hints (default on). */
+  advisor?: boolean;
 }
 /** The screen shown in this window (per window, so each monitor keeps its own). */
 function windowScreen(): string | undefined {
@@ -58,8 +65,32 @@ interface MountedScreen {
   tab: HTMLButtonElement;
 }
 
-export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, opts: { session?: string } = {}): void {
+export type Theme = 'modern' | 'retro';
+const THEME_KEY = 'unit1.theme';
+
+/** Theme for this window: its own choice, else the last one chosen anywhere, else modern. */
+export function windowTheme(): Theme {
+  try {
+    const t = sessionStorage.getItem(THEME_KEY) ?? localStorage.getItem(THEME_KEY);
+    return t === 'retro' ? 'retro' : 'modern';
+  } catch {
+    return 'modern';
+  }
+}
+function saveTheme(t: Theme): void {
+  try {
+    sessionStorage.setItem(THEME_KEY, t);
+    localStorage.setItem(THEME_KEY, t);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** Mount the control-room interface. Returns a function that tears it down. */
+export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, opts: { session?: string } = {}): () => void {
   const prefs = loadPrefs();
+  const theme = windowTheme();
+  const cleanups: (() => void)[] = [];
   let frame: Frame = client.lastFrame!;
   let active = '';
   let span = prefs.span ?? 1800;
@@ -97,6 +128,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const tripChip = h('span', { className: 'chip trip' });
   const scnChip = h('button', { type: 'button', className: 'chip scn', title: 'Open the Scenarios screen' });
   scnChip.onclick = () => show('scenarios');
+  const gridChip = h('button', { type: 'button', className: 'chip grid', title: 'Open the Grid screen' });
+  gridChip.onclick = () => show('grid');
 
   const icSelect = h('select', { title: 'Starting state', className: 'hdr-select' });
   for (const ic of INITIAL_CONDITIONS) icSelect.append(h('option', { value: ic }, INITIAL_CONDITION_LABELS[ic]));
@@ -133,6 +166,43 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   };
   if (!client.shared) newWindow.hidden = true;
 
+  // Theme switch: rebuild this window's interface in the other theme (the plant keeps running).
+  const themeBtn = h(
+    'button',
+    { type: 'button', className: 'hdr-btn', title: 'Switch between the modern HMI and the retro control panel (this window)' },
+    theme === 'retro' ? '▣ Modern' : '◉ Retro',
+  );
+  themeBtn.onclick = () => {
+    saveTheme(theme === 'retro' ? 'modern' : 'retro');
+    dispose();
+    mountApp(root, client, meta, opts);
+  };
+
+  // Options: advisor hints (all windows) and the alarm horn (this window).
+  let advisorOn = prefs.advisor ?? true;
+  const horn = new Horn();
+  const advisorBox = h('input', { type: 'checkbox', checked: advisorOn });
+  const hornBox = h('input', { type: 'checkbox', checked: horn.enabled });
+  const advisorToggle = h('label', { className: 'hdr-check', title: 'Contextual hints when the plant needs attention (H)' }, advisorBox, 'Advisor hints');
+  const hornToggle = h('label', { className: 'hdr-check', title: 'Sound a chime while alarms are unacknowledged, in this window (M)' }, hornBox, 'Alarm horn (this window)');
+  const setAdvisor = (on: boolean) => {
+    advisorOn = on;
+    advisorBox.checked = on;
+    savePrefs({ ...loadPrefs(), advisor: on });
+    advisor.update();
+  };
+  const setHorn = (on: boolean) => {
+    horn.set(on);
+    hornBox.checked = on;
+    hornBtn.textContent = on ? '🔔' : '🔕';
+    hornBtn.title = on ? 'Alarm horn on (M)' : 'Alarm horn off (M)';
+  };
+  advisorBox.onchange = () => setAdvisor(advisorBox.checked);
+  hornBox.onchange = () => setHorn(hornBox.checked);
+  const hornBtn = h('button', { type: 'button', className: 'hdr-btn horn-btn' });
+  hornBtn.onclick = () => setHorn(!horn.enabled);
+  const help = createShortcutHelp();
+
   const menu = h(
     'details',
     { className: 'hdr-menu' },
@@ -148,6 +218,10 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       button('Export save…', exportSave),
       button('Import save…', () => fileInput.click()),
       fileInput,
+      h('hr'),
+      advisorToggle,
+      hornToggle,
+      button('Keyboard shortcuts (?)', () => help.toggle(true)),
     ),
   );
 
@@ -156,8 +230,9 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     { className: 'hdr' },
     h('div', { className: 'hdr-brand' }, 'UNIT 1', h('small', {}, 'PWR simulator')),
     h('div', { className: 'hdr-time' }, clock, h('div', { className: 'hdr-speed' }, pauseBtn, ...speedBtns), rate),
-    h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip),
+    h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip, gridChip),
     newWindow,
+    themeBtn,
     menu,
   );
 
@@ -189,7 +264,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     for (const p of sc.panels) {
       const body = h('div', { className: 'panel-body' });
       for (const w of p.widgets) {
-        const r = renderWidget(w, ctx, trends);
+        const r = renderWidget(w, ctx, trends, theme);
         widgets.push(r);
         body.append(r.el);
       }
@@ -231,7 +306,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     }
     if (id === 'debug' && !debugMounted) {
       debugMounted = true;
-      mountDebugView(debugEl, client, meta, { embedded: true });
+      cleanups.push(mountDebugView(debugEl, client, meta, { embedded: true }));
     }
     spanBox.style.visibility = mounted.get(id)!.trends.size ? 'visible' : 'hidden';
     saveWindowScreen(id);
@@ -240,11 +315,15 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   }
 
   // ---------------------------------------------------------------- Sidebar: alarms and event log
+  const tutorial = createTutorialPanel(ctx, { highlight });
   const ann = createAnnunciator(ctx);
+  ann.el.querySelector('.ann-head')?.insertBefore(hornBtn, ann.el.querySelector('.ann-head .w-btn'));
+  setHorn(horn.enabled);
+  const advisor = createAdvisorPanel(ctx, { enabled: () => advisorOn, active: () => active });
   const events = h('ol', { className: 'log-list' });
-  const sidebar = h('div', { className: 'sidebar' }, ann.el, h('section', { className: 'log' }, h('h2', {}, 'Event log'), events));
+  const sidebar = h('div', { className: 'sidebar' }, tutorial.el, advisor.el, ann.el, h('section', { className: 'log' }, h('h2', {}, 'Event log'), events));
 
-  root.replaceChildren(h('div', { className: 'app' }, header, tabs, h('div', { className: 'body' }, main, sidebar)));
+  root.replaceChildren(h('div', { className: `app theme-${theme}` }, header, tabs, h('div', { className: 'body' }, main, sidebar), help.el));
 
   // ---------------------------------------------------------------- Behaviour
   function log(text: string, kind: 'info' | 'warn' | 'error' | 'alarm' = 'info', simTime = frame.simTime): void {
@@ -257,7 +336,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     pauseBtn.textContent = frame.paused ? '▶ Resume' : '❚❚ Pause';
     pauseBtn.classList.toggle('on', frame.paused);
     speedBtns.forEach((b, i) => b.classList.toggle('on', TIME_SCALES[i] === frame.timeScale && !frame.paused));
-    rate.textContent = frame.paused ? 'Paused' : frame.lagging ? `Lagging (${frame.actualRate.toFixed(0)}×)` : '';
+    // The highlighted Resume button already says the simulation is paused; keep the header on one line.
+    rate.textContent = !frame.paused && frame.lagging ? `Lagging (${frame.actualRate.toFixed(0)}×)` : '';
     rate.classList.toggle('lag', frame.lagging);
     for (const c of chips) c.update();
     // Another window may have restarted the plant.
@@ -265,6 +345,16 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     const tripped = Boolean(ctx.value('RPS.TRIPPED'));
     tripChip.textContent = tripped ? `TRIPPED · ${String(ctx.value('RPS.TRIP_CAUSE'))}` : ctx.value('ESF.SI.ACTIVE') ? 'SI ACTIVE' : 'Reactor normal';
     tripChip.classList.toggle('on', tripped || Boolean(ctx.value('ESF.SI.ACTIVE')));
+    const gs = gridState(ctx);
+    gridChip.hidden = !gs;
+    if (gs) {
+      const dev = ctx.num('GRID.DEVIATION');
+      gridChip.textContent =
+        gs.status === 'complete'
+          ? `Grid · final ${money(gs.score)}`
+          : `Grid ${money(gs.profit)} · Δ ${Number.isFinite(dev) ? `${dev >= 0 ? '+' : '−'}${Math.abs(Math.round(dev))}` : '—'} MWe`;
+      gridChip.classList.toggle('off', Number.isFinite(dev) && Math.abs(dev) > 20 && gs.status === 'running');
+    }
     const scn = scenarioState(ctx);
     scnChip.hidden = !scn;
     if (scn) {
@@ -276,6 +366,27 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     const m = mounted.get(active);
     if (m) for (const w of m.widgets) w.update();
     ann.update();
+    advisor.update();
+    horn.update(ctx.num('ALARM.UNACKED'));
+    tutorial.update();
+  }
+
+  /** Tutorial "show me": open the screen holding the widgets for these ids and make them pulse. */
+  function highlight(ids: string[], screen: string): void {
+    const sel = ids.map((id) => `[data-ref~="${CSS.escape(id)}"]`).join(',');
+    if (!sel) return;
+    const order = [screen, active, ...SCREENS.map((s) => s.id)].filter(Boolean);
+    const target = order.map((id) => mounted.get(id)).find((m) => m && m.el.querySelector(sel));
+    if (!target) return;
+    show(target.screen.id);
+    const els = [...target.el.querySelectorAll<HTMLElement>(sel)];
+    els[0]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    for (const e of els) {
+      e.classList.remove('tut-highlight');
+      void e.getBoundingClientRect();
+      e.classList.add('tut-highlight');
+      setTimeout(() => e.classList.remove('tut-highlight'), 6000);
+    }
   }
 
   async function refreshTrends(): Promise<void> {
@@ -324,8 +435,14 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     void refreshTrends();
   }
 
-  client.onFrame((f) => {
+  const offFrame = client.onFrame((f) => {
     frame = f;
+    // While auto-dispatch drives the turbine, keep the manual load setpoint on the target so
+    // switching auto-dispatch off is bumpless.
+    const target = f.tags['GRID.TARGET'];
+    if (f.inputs['GRID.AUTO_DISPATCH'] && typeof target === 'number' && Number.isFinite(target)) {
+      if (Math.abs(Number(f.inputs['TURB.LOAD.SP']) - target) > 0.5) client.setInput('TURB.LOAD.SP', target);
+    }
     for (const e of f.events) {
       if (e.kind === 'slowdown') log(`Slowed to 1× — ${e.reason}`, 'warn', f.simTime);
       else {
@@ -333,33 +450,112 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
         log(e.text, kind, f.simTime);
       }
     }
-    render();
+    // A minimised or background window skips drawing (the horn still follows the alarms).
+    if (document.hidden) horn.update(Number(f.tags['ALARM.UNACKED']) || 0);
+    else render();
   });
-  client.onError((m) => log(m, 'error'));
-  setInterval(() => void refreshTrends(), 1000);
+  const onVisible = () => {
+    if (!document.hidden) render();
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  const offError = client.onError((m) => log(m, 'error'));
+  const trendTimer = setInterval(() => {
+    if (!document.hidden) void refreshTrends();
+  }, 1000);
 
-  window.addEventListener('keydown', (e) => {
+  /** Press a momentary input briefly (long enough for the simulation to see it). */
+  const tap = (id: string) => {
+    client.setInput(id, true);
+    setTimeout(() => client.setInput(id, false), 150);
+  };
+  /** Nudge an analog input by `delta`, clamped to its range. */
+  const nudge = (id: string, delta: number) => {
+    const def = ctx.inputs.get(id);
+    const v = Number(ctx.input(id)) + delta;
+    client.setInput(id, Math.min(def?.max ?? Infinity, Math.max(def?.min ?? -Infinity, v)));
+  };
+  /** Held keys drive momentary inputs (rods) until released. */
+  const HOLD_KEYS: Record<string, string> = { w: 'ROD.OUT', s: 'ROD.IN' };
+  const held = new Set<string>();
+  const scaleReq = { scale: 1, at: -Infinity };
+  const releaseAll = () => {
+    for (const k of held) client.setInput(HOLD_KEYS[k]!, false);
+    held.clear();
+  };
+  const onKey = (e: KeyboardEvent) => {
     const t = e.target;
     if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (help.isOpen()) {
+      if (e.key === 'Escape' || e.key === '?') help.toggle(false);
+      return;
+    }
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (HOLD_KEYS[key]) {
+      e.preventDefault();
+      if (!e.repeat && !held.has(key)) {
+        held.add(key);
+        client.setInput(HOLD_KEYS[key], true);
+      }
+      return;
+    }
+    if (e.repeat && !['-', '_', '=', '+', 'd', 'b', '[', ']'].includes(key)) return;
     if (e.key === ' ' && !(t instanceof HTMLButtonElement)) {
       e.preventDefault();
       client.setPaused(!frame.paused);
     } else if (e.key === ']' || e.key === '[') {
-      const i = TIME_SCALES.indexOf(frame.timeScale as (typeof TIME_SCALES)[number]);
+      // Quick repeated presses step from the last request, not the (not yet updated) frame.
+      const cur = performance.now() - scaleReq.at < 500 ? scaleReq.scale : frame.timeScale;
+      const i = TIME_SCALES.indexOf(cur as (typeof TIME_SCALES)[number]);
       const next = TIME_SCALES[Math.min(TIME_SCALES.length - 1, Math.max(0, i + (e.key === ']' ? 1 : -1)))]!;
+      scaleReq.scale = next;
+      scaleReq.at = performance.now();
       client.setTimeScale(next);
-    } else if (e.key.toLowerCase() === 'a') {
-      client.setInput('ALARM.ACK', true);
-      setTimeout(() => client.setInput('ALARM.ACK', false), 100);
-    } else {
+    } else if (key === 'a') tap('ALARM.ACK');
+    else if (e.key === 'X' && e.shiftKey) {
+      tap('RPS.MANUAL_TRIP');
+      log('Manual reactor trip (keyboard)', 'alarm');
+    } else if (key === 'd') nudge('CVCS.BORON.TARGET', e.shiftKey ? -1 : -5);
+    else if (key === 'b') nudge('CVCS.BORON.TARGET', e.shiftKey ? 1 : 5);
+    else if (key === '-' || key === '_') nudge('TURB.LOAD.SP', e.shiftKey ? -50 : -10);
+    else if (key === '=' || key === '+') nudge('TURB.LOAD.SP', e.shiftKey ? 50 : 10);
+    else if (key === 'm') setHorn(!horn.enabled);
+    else if (key === 'h') setAdvisor(!advisorOn);
+    else if (key === 't') themeBtn.click();
+    else if (e.key === '?') help.toggle(true);
+    else {
       const target = [...mounted.values()].find((m) => m.screen.key === e.key);
       if (target) show(target.screen.id);
     }
-  });
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (held.delete(key)) client.setInput(HOLD_KEYS[key]!, false);
+  };
+  const onGesture = () => horn.unlock();
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', releaseAll);
+  window.addEventListener('pointerdown', onGesture);
+  window.addEventListener('keydown', onKey);
+
+  function dispose(): void {
+    offFrame();
+    offError();
+    clearInterval(trendTimer);
+    window.removeEventListener('keydown', onKey);
+    window.removeEventListener('keyup', onKeyUp);
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('blur', releaseAll);
+    window.removeEventListener('pointerdown', onGesture);
+    releaseAll();
+    horn.dispose();
+    masonry.disconnect();
+    for (const c of cleanups) c();
+  }
 
   icSelect.value = frame.initialCondition;
   show(windowScreen() ?? 'overview');
+  return dispose;
 }
 
 function button(label: string, onclick: () => void): HTMLButtonElement {

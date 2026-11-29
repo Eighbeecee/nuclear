@@ -45,7 +45,12 @@ import {
   SGTR_K,
   TAVG_FAULT_BIAS,
 } from './faults';
+import { autoDispatchSetpoint, stepGrid } from './grid';
 import { stepScenario } from './scenarioRunner';
+import { stepInvM } from './aids';
+import { stepTutorial } from './tutorialRunner';
+import { stepAdvisor } from './advisor';
+import { tripTurbine } from '../secondary/turbine';
 import { stepEsf, stepRps } from './protection';
 import { rcsTotalMass, type Unit1State } from './state';
 
@@ -115,6 +120,7 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
   s.porvBlockClosed = !inputs['PZR.BLOCK'];
   const manualHeaterMW = (Number(inputs['PZR.HEATERS']) / 100) * (PZR_HEATER_PROP_MW + PZR_HEATER_BACKUP_MW);
   const pressMode = Number(inputs['PZR.PRESS.MODE']);
+  s.pressureAuto = pressMode === MODE_AUTO;
   const pressOut = stepPressureCtl(
     s.pressureCtl,
     pressMode,
@@ -139,6 +145,12 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
   const sprayFrac = fault(s, 'SPRAY_STUCK') ? 1 : pressOut.sprayFrac;
   const spray = (sprayFrac * PZR_SPRAY_MAX + PZR_SPRAY_BYPASS) * sprayDrive;
 
+  // --- One-shot faults (a random spurious turbine trip from a grid session)
+  if (s.faults.TURBINE_TRIP) {
+    s.faults.TURBINE_TRIP = false;
+    tripTurbine(s.sec.turbine, 'Spurious trip', ctx.emit);
+  }
+
   // --- Secondary plant controls and steam flows
   secondaryPreStep(
     s.sec,
@@ -152,6 +164,7 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
       afwFailed: fault(s, 'AFW_FAIL'),
       condenserLost: fault(s, 'LOOP') ? 'Loss of offsite power' : fault(s, 'CONDENSER_LOSS') ? 'Loss of condenser vacuum' : undefined,
       steamLeakK: fault(s, 'MSLB') ? MSLB_K : 0,
+      loadSetpoint: autoDispatchSetpoint(s, inputs),
     },
     dt,
     ctx.emit,
@@ -251,4 +264,8 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
   stepRps(s, inputs, ctx);
   stepAnnunciator(s.ann, ALARMS, activeAlarms(s), Boolean(inputs['ALARM.ACK']), ctx.emit);
   stepScenario(s, dt, ctx);
+  stepGrid(s, inputs, dt, ctx);
+  stepInvM(s, dt);
+  stepTutorial(s, dt, ctx);
+  stepAdvisor(s, dt);
 }

@@ -37,7 +37,7 @@ export function mountDebugView(
   client: SimClient,
   meta: ModelMeta,
   options: { embedded?: boolean } = {},
-): void {
+): () => void {
   root.replaceChildren();
   const tagDefs = new Map<string, TagDef>(meta.tags.map((t) => [t.id, t]));
   tagDefs.set('SIM.TIME', { id: 'SIM.TIME', label: 'Simulated time', group: 'Simulation', unit: 's', precision: 1 });
@@ -284,12 +284,13 @@ export function mountDebugView(
     for (const e of f.events) log(e.kind, e.kind === 'message' ? e.text : `Slowed to 1x: ${e.reason}`, f.simTime);
   }
 
-  client.onFrame(render);
-  client.onError((m) => log('error', m));
+  const offFrame = client.onFrame(render);
+  const offError = client.onError((m) => log('error', m));
   if (client.lastFrame) render(client.lastFrame);
   icSelect.value = client.lastFrame?.initialCondition ?? 'hot-standby';
-  setInterval(refreshTrend, 1000);
-  window.addEventListener('resize', () => void refreshTrend());
+  const timer = setInterval(refreshTrend, 1000);
+  const onResize = () => void refreshTrend();
+  window.addEventListener('resize', onResize);
   refreshTrend();
 
   if (!options.embedded) window.addEventListener('keydown', (e) => {
@@ -305,6 +306,12 @@ export function mountDebugView(
       if (s !== undefined) client.setTimeScale(s);
     }
   });
+  return () => {
+    offFrame();
+    offError();
+    clearInterval(timer);
+    window.removeEventListener('resize', onResize);
+  };
 }
 
 function buildInput(def: InputDef, client: SimClient): { node: HTMLElement; update: (f: Frame) => void } {

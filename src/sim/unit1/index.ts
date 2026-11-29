@@ -5,7 +5,10 @@
 import type { CommandResult, InputValues, PlantModel, StepContext } from '../../engine/types';
 import { tripTurbine } from '../secondary/turbine';
 import { FAULTS, type FaultId } from './faults';
+import { GRID_PROFILES, newGridRun, SCORE } from './grid';
 import { newScenarioRun } from './scenarioRunner';
+import { newTutorialRun, tutorialNavigate } from './tutorialRunner';
+import { tutorialById, TUTORIALS } from './tutorials';
 import { scenarioById, SCENARIOS } from './scenarios';
 import { computeReactivity } from '../core/core';
 import { coreFlowFrac, coreModTemp } from '../primary/rcs';
@@ -32,6 +35,9 @@ export function createUnit1Model(): PlantModel<Unit1State> {
     command: unit1Command,
     extras: () => ({
       faults: FAULTS.map(({ id, label, group, description }) => ({ id, label, group, description })),
+      gridProfiles: GRID_PROFILES.map(({ id, title, summary, duration }) => ({ id, title, summary, duration })),
+      gridScoring: SCORE,
+      tutorials: TUTORIALS.map((t) => ({ id: t.id, title: t.title, summary: t.summary, ic: t.ic, minutes: t.minutes, steps: t.steps.length })),
       scenarios: SCENARIOS.map((d) => ({
         id: d.id,
         title: d.title,
@@ -97,6 +103,39 @@ function unit1Command(
       ctx.emit({ kind: 'message', text: `${on ? 'Fault injected' : 'Fault cleared'}: ${def.label}` });
       return;
     }
+    case 'grid.start': {
+      const g = (args ?? {}) as { profile?: string; start?: string; randomFaults?: boolean; seed?: number };
+      const start = g.start === 'hot-zero-power' ? 'hot-zero-power' : 'power-100';
+      const state = structuredClone(plantInit(start).state);
+      const inputs = defaultInputs(start);
+      state.grid = newGridRun(g.profile ?? 'day', start, Boolean(g.randomFaults), g.seed ?? 12345);
+      const p = GRID_PROFILES.find((x) => x.id === state.grid!.profile)!;
+      ctx.emit({ kind: 'message', text: `Grid session started: ${p.title}${g.randomFaults ? ' with random faults' : ''}` });
+      return { restart: { state, inputs, initialCondition: start } };
+    }
+    case 'tutorial.start': {
+      const def = tutorialById(a.id ?? '');
+      if (!def) throw new Error(`Unknown tutorial: ${a.id}`);
+      const state = structuredClone(plantInit(def.ic).state);
+      const inputs = defaultInputs(def.ic);
+      state.tutorial = newTutorialRun(def.id);
+      ctx.emit({ kind: 'message', text: `Tutorial started: ${def.title}` });
+      return { restart: { state, inputs, initialCondition: def.ic } };
+    }
+    case 'tutorial.next':
+      tutorialNavigate(s, 1);
+      return;
+    case 'tutorial.back':
+      tutorialNavigate(s, -1);
+      return;
+    case 'tutorial.stop':
+      if (s.tutorial) ctx.emit({ kind: 'message', text: 'Tutorial closed' });
+      s.tutorial = null;
+      return;
+    case 'grid.stop':
+      if (s.grid) ctx.emit({ kind: 'message', text: 'Grid session ended' });
+      s.grid = null;
+      return;
     case 'fault.clearAll':
       for (const k of Object.keys(s.faults)) s.faults[k] = false;
       ctx.emit({ kind: 'message', text: 'All faults cleared' });

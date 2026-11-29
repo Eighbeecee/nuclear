@@ -53,7 +53,8 @@ export class TrendChart {
       const td = ctx.tags.get(p.tag);
       const val = h('span', { className: 'trend-val' });
       const sw = h('i');
-      sw.style.background = PEN_COLORS[i % PEN_COLORS.length]!;
+      // Themes can override pen colours with --pen-1 … --pen-6.
+      sw.style.background = `var(--pen-${(i % PEN_COLORS.length) + 1}, ${PEN_COLORS[i % PEN_COLORS.length]})`;
       legend.append(h('span', { className: 'trend-pen' }, sw, p.label ?? td?.label ?? p.tag, ' ', val));
       return { tag: p.tag, val };
     });
@@ -100,6 +101,8 @@ export class TrendChart {
     const css = getComputedStyle(c);
     const grid = css.getPropertyValue('--trend-grid').trim() || '#2b343e';
     const text = css.getPropertyValue('--trend-text').trim() || '#8592a0';
+    const penColor = (i: number) =>
+      css.getPropertyValue(`--pen-${(i % PEN_COLORS.length) + 1}`).trim() || PEN_COLORS[i % PEN_COLORS.length]!;
 
     const pad = { l: 48, r: 8, t: 6, b: 18 };
     const pw = w - pad.l - pad.r;
@@ -172,7 +175,7 @@ export class TrendChart {
     g.rect(pad.l, pad.t, pw, ph);
     g.clip();
     pens.forEach((vals, i) => {
-      g.strokeStyle = PEN_COLORS[i % PEN_COLORS.length]!;
+      g.strokeStyle = penColor(i);
       g.lineWidth = 1.75;
       g.beginPath();
       let pen = false;
@@ -207,7 +210,7 @@ export class TrendChart {
       const lines = this.def.pens.map((p, i) => {
         const raw = s?.values[p.tag]?.[k];
         const td = this.ctx.tags.get(p.tag);
-        return { color: PEN_COLORS[i % PEN_COLORS.length]!, text: `${raw === undefined ? '—' : formatValue(raw, td)}` };
+        return { color: penColor(i), text: `${raw === undefined ? '—' : formatValue(raw, td)}` };
       });
       g.textAlign = 'left';
       g.textBaseline = 'top';

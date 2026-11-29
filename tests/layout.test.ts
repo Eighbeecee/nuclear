@@ -55,3 +55,18 @@ describe('screen layouts', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('tutorial focus targets', () => {
+  it('every "show me" id and screen in every tutorial exists in the layouts', async () => {
+    const { widgetRefs } = await import('../src/ui/modern/widgets');
+    const { TUTORIALS } = await import('../src/sim/unit1/tutorials');
+    const all = new Set(SCREENS.flatMap((s) => s.panels.flatMap((p) => p.widgets.flatMap((w) => widgetRefs(w)))));
+    const screens = new Set(SCREENS.map((s) => s.id));
+    for (const t of TUTORIALS) {
+      for (const step of t.steps) {
+        for (const id of step.focus ?? []) expect(all, `${t.id} / ${step.title}: ${id}`).toContain(id);
+        if (step.screen) expect(screens, `${t.id} / ${step.title}`).toContain(step.screen);
+      }
+    }
+  });
+});

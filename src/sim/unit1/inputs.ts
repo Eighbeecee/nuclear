@@ -41,4 +41,6 @@ export const INPUTS: InputDef[] = [
   { id: 'PZR.BLOCK', label: 'PORV block valves open', group: 'Primary', kind: 'switch', default: true },
   { id: 'RHR.RUN', label: 'RHR (cools to cold shutdown)', group: 'Primary', kind: 'switch', default: false },
   ...SECONDARY_INPUTS,
+  // Grid
+  { id: 'GRID.AUTO_DISPATCH', label: 'Follow grid dispatch automatically', group: 'Grid', kind: 'switch', default: false },
 ];

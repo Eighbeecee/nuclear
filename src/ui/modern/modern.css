@@ -33,6 +33,7 @@
 .hdr-clock { font-family: var(--mono); font-size: 18px; color: var(--warn); min-width: 15ch; }
 .hdr-speed { display: flex; gap: 2px; }
 .hdr-rate { font-size: 12px; color: var(--muted); }
+.hdr-rate:empty { display: none; }
 .hdr-rate.lag { color: var(--alarm); }
 .hdr-btn {
   background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
@@ -295,3 +296,76 @@
 .fault-row small { display: block; color: var(--muted); font-size: 11px; line-height: 1.35; margin-top: 2px; }
 .fault-label { color: var(--text); }
 .w-toggle.fault-on { background: var(--alarm); border-color: var(--alarm); color: #fff; }
+
+/* ---------------------------------------------------------------- Grid */
+.chip.grid { cursor: pointer; color: var(--text); }
+.chip.grid.off { border-color: var(--warn); color: var(--warn); }
+.w-grid-session, .grid-setup, .grid-active { display: flex; flex-direction: column; gap: 10px; }
+.grid-setup[hidden], .grid-active[hidden], .grid-report[hidden] { display: none; }
+.grid-profiles { display: flex; flex-direction: column; gap: 6px; }
+.grid-profile {
+  display: flex; flex-direction: column; gap: 2px; text-align: left; cursor: pointer;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; color: var(--text);
+}
+.grid-profile span { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.grid-profile.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.grid-report { display: flex; flex-direction: column; gap: 4px; font-size: 13px; padding: 8px 10px; border-radius: 6px; background: rgba(79, 163, 255, 0.12); }
+.grid-final strong { font-size: 22px; font-family: var(--mono); }
+.grid-canvas[hidden] { display: none; }
+.grid-log { max-height: 220px; }
+
+/* ---------------------------------------------------------------- Tutorials */
+.tutorial-panel { padding: 12px; border-bottom: 1px solid var(--border); background: linear-gradient(rgba(79, 163, 255, 0.08), transparent); }
+.tutorial-panel[hidden] { display: none; }
+.tut-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.tut-title { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.tut-close { padding: 2px 8px; font-size: 12px; }
+.tut-body { display: flex; flex-direction: column; gap: 8px; }
+.tut-progress { font-size: 11px; color: var(--muted); }
+.tut-step-title { margin: 0; font-size: 16px; }
+.tut-text { margin: 0; font-size: 14px; line-height: 1.5; }
+.tut-why { font-size: 13px; color: var(--muted); }
+.tut-why summary { cursor: pointer; color: var(--accent); }
+.tut-why p { margin: 6px 0 0; line-height: 1.5; }
+.tut-why[hidden], .tut-hint[hidden], .tut-hold[hidden], .tut-result[hidden] { display: none; }
+.tut-hint { margin: 0; font-size: 13px; color: var(--warn); }
+.tut-hold { font-size: 12px; color: var(--ok); font-family: var(--mono); }
+.tut-warning { margin: 0; padding: 6px 8px; border-radius: 6px; background: rgba(245, 179, 1, 0.15); color: var(--warn); font-size: 13px; }
+.tut-result { margin: 0; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
+.tut-result.complete { background: rgba(63, 191, 111, 0.15); color: var(--ok); }
+.tut-result.failed { background: rgba(255, 77, 79, 0.15); color: var(--alarm); }
+.tut-actions, .tut-nav { display: flex; gap: 6px; }
+.tut-actions .w-btn, .tut-nav .w-btn { flex: 1; padding: 7px 10px; font-size: 13px; }
+.tut-nav .w-btn:disabled { opacity: 0.4; cursor: default; }
+.tut-pause { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.tut-tick { color: var(--ok); font-size: 12px; white-space: nowrap; }
+.w-tutorials { display: flex; flex-direction: column; gap: 8px; }
+.tut-highlight { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; animation: tut-pulse 1s ease-in-out 6; }
+@keyframes tut-pulse { 50% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .tut-highlight { animation: none; } }
+
+/* ---------------------------------------------------------------- M10: advisor, horn, options, shortcuts */
+.advisor { padding: 12px; border-bottom: 1px solid var(--border); }
+.advisor[hidden] { display: none; }
+.advisor h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.adv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.adv-hint { border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 4px; padding: 8px 10px; font-size: 13px; line-height: 1.4; }
+.adv-hint.warn { border-left-color: var(--warn); }
+.adv-hint p { margin: 0; }
+.adv-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.adv-go, .adv-close { background: none; border: 1px solid var(--border); color: var(--text); border-radius: 4px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
+.adv-go:hover, .adv-close:hover { border-color: var(--accent); }
+.adv-go[hidden] { display: none; }
+.ann-head .horn-btn { margin-left: auto; padding: 3px 7px; font-size: 13px; }
+.ann-head .horn-btn + .w-btn { margin-left: 0; }
+.hdr-menu-body .hdr-check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 13px; cursor: pointer; }
+.kb-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.kb-overlay[hidden] { display: none; }
+.kb-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 18px 22px; max-width: 560px; width: 100%; max-height: 90vh; overflow: auto; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+.kb-dialog h2 { margin: 0 0 10px; font-size: 16px; }
+.kb-dialog table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.kb-dialog td { padding: 4px 6px; vertical-align: top; }
+.kb-dialog td:first-child { white-space: nowrap; width: 1%; }
+.kb-group th { text-align: left; padding: 10px 6px 2px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.kb-dialog kbd { font-family: var(--mono); background: var(--panel-2); border: 1px solid var(--border); border-radius: 3px; padding: 1px 6px; }
+.kb-close { margin-top: 14px; float: right; }

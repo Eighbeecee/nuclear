@@ -293,6 +293,8 @@ export interface SecondaryPlantSignals {
   /** Ruptured-tube leak into SG 1, kg/s and kJ/kg. */
   tubeLeak?: number;
   hTubeLeak?: number;
+  /** Turbine load setpoint override (grid auto-dispatch), MWe. */
+  loadSetpoint?: number | null;
 }
 
 /** Controls and steam flows for this step. */
@@ -318,7 +320,7 @@ export function secondaryPreStep(
       trip: Boolean(inputs['TURB.TRIP']),
       speedTarget: TURBINE_RATED_RPM,
       sync: Boolean(inputs['TURB.SYNC']),
-      loadSetpoint: Number(inputs['TURB.LOAD.SP']),
+      loadSetpoint: sig.loadSetpoint ?? Number(inputs['TURB.LOAD.SP']),
       loadRate: Number(inputs['TURB.LOAD.RATE']),
     },
     s.headerPressure,
