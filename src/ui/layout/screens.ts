@@ -166,6 +166,7 @@ export const SCREENS: Screen[] = [
         widgets: [
           { kind: 'select', input: 'ROD.GROUP' },
           { kind: 'selectedRods' },
+          { kind: 'slider', input: 'ROD.SPEED' },
           { kind: 'button', input: 'ROD.OUT', label: '▲ Withdraw' },
           { kind: 'button', input: 'ROD.IN', label: '▼ Insert' },
           { kind: 'value', tag: 'ROD.MOVING' },

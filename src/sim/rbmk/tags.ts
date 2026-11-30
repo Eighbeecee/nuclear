@@ -32,6 +32,7 @@ export const TAGS: TagDef[] = [
   { id: 'ROD.ORM.AGE', label: 'ORM age (SKALA)', group: 'Rods', unit: 'min', precision: 1, min: 0, max: 10 },
   { id: 'ROD.ORM.PENDING', label: 'Requested ORM ready in', group: 'Rods', unit: 's', precision: 0 },
   { id: 'ROD.SELECTED', label: 'Selected rods (JSON)', group: 'Rods' },
+  { id: 'ROD.DRIVEN', label: 'Rods the drive buttons move: the selection or the chosen group (JSON)', group: 'Rods' },
   { id: 'ROD.MOTION', label: 'Rod motion (JSON: −1 out, 1 in)', group: 'Rods' },
   { id: 'ROD.MANUAL_REGS', label: 'Regulator rods in manual (JSON)', group: 'Rods' },
   { id: 'ROD.WITHDRAW.BLOCK', label: 'Withdrawal blocked', group: 'Rods' },
