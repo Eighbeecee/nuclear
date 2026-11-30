@@ -85,4 +85,51 @@ describe('the grid with both units', () => {
     expect(r.nadir()).toBeLessThan(49.95);
     expect(r.nadir()).toBeGreaterThan(49.2);
   });
+
+  it('every grid scenario starts, and ending one scores the dispatcher and the units', () => {
+    for (const id of ['morning-ramp', 'wind-collapse', 'black-start']) {
+      const r = rig();
+      r.cmd('sys.scenario.start', { id });
+      expect(r.sys().scenario).toMatchObject({ id, status: 'running' });
+      r.runTo(30);
+      if (id === 'black-start') {
+        expect(r.sys().dead).toBe(true);
+        expect(r.tags()['SYS.U1.MWE']).toBe(0);
+        r.cmd('sys.gen.start', { id: 'hydro' });
+        r.runTo(200);
+        expect(r.sys().dead).toBe(false);
+        r.cmd('sys.restore');
+        r.runTo(260);
+        expect(r.sys().dead).toBe(false);
+      } else {
+        expect(Math.abs(Number(r.tags()['SYS.FREQ.DEV']))).toBeLessThan(0.1);
+        r.cmd('sys.order', { unit: 'u2', target: 800, minutes: 10 });
+      }
+      r.cmd('sys.scenario.stop');
+      const res = r.sys().scenario!.result!;
+      expect(res.score).toBeGreaterThanOrEqual(0);
+      expect(res.score).toBeLessThanOrEqual(100);
+      expect(res.lines.map((l) => l.label)).toContain(id === 'black-start' ? 'Customers restored' : 'Energy not served');
+      if (id !== 'black-start') expect(res.lines.map((l) => l.label)).toContain('Unit orders');
+    }
+  });
+
+  it('a unit desk sees its own plant, and its commands reach the right unit', async () => {
+    const { deskView } = await import('../../src/plants/grid/desk');
+    const r = rig();
+    r.runTo(2);
+    const v = deskView('u2');
+    const raw = { modelId: 'grid-system', modelName: '', dt: 0.05, tags: r.engine.model.tags as never, inputs: r.engine.model.inputs as never, historyChannels: ['SIM.TIME', 'U2.DRUM.1.LEVEL', 'U1.PZR.PRESS'], initialConditions: [], extras: r.engine.model.extras!() };
+    const meta = v.meta(raw);
+    expect(meta.modelId).toBe('unit2-rbmk');
+    expect(meta.historyChannels).toEqual(['SIM.TIME', 'DRUM.1.LEVEL']);
+    const f = v.frame({ simTime: 2, timeScale: 1, paused: false, lagging: false, actualRate: 1, initialCondition: 'power-100', tags: r.tags(), inputs: r.engine.inputs, events: [{ kind: 'message', text: 'x', source: 'u1' }, { kind: 'message', text: 'y', source: 'u2' }] });
+    expect(f.tags['DRUM.1.LEVEL']).toBe(r.tags()['U2.DRUM.1.LEVEL']);
+    expect(f.tags['PZR.PRESS']).toBeUndefined();
+    expect(f.events.map((e) => (e.kind === 'message' ? e.text : ''))).toEqual(['y']);
+    expect(v.out({ type: 'setInput', id: 'REG.SP', value: 1000 })).toEqual({ type: 'setInput', id: 'U2.REG.SP', value: 1000 });
+    expect(v.out({ type: 'command', name: 'order.ack' })).toEqual({ type: 'command', name: 'sys.order.ack', args: { unit: 'u2' } });
+    expect(v.out({ type: 'reset', ic: 'power-100' })).toMatch(/dispatcher desk/);
+  });
 });
+

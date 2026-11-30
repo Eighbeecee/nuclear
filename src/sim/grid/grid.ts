@@ -18,7 +18,7 @@
  * Everything is deterministic (a seeded random walk for load and wind).
  */
 import { BIAS_MW_PER_HZ, FREQ_BAND, GENS, HYDRO_WATER, LOAD_DAMPING, RESERVE_REQUIRED, TIE, UFLS_BLOCK, UFLS_STAGES, VOLL, profileLoad, solarForecast, windForecast } from './fleet';
-import type { GenDef, GenState, GridState, Order, UnitLink } from './types';
+import type { GenDef, GridState, Order, UnitLink } from './types';
 
 const AGC_PERIOD = 2;
 /** The neighbour's frequency response as seen through the tie, MW per unit frequency. */
@@ -485,7 +485,11 @@ export function gridCommand(sys: GridState, name: string, args: unknown, units: 
     case 'sys.order.ack': {
       const unit = a.unit === 'u2' ? 'u2' : 'u1';
       let n = 0;
-      for (const o of sys.orders) if (o.unit === unit && o.ackedAt === undefined && o.status !== 'replaced') (o.ackedAt = sys.t), n++;
+      for (const o of sys.orders) {
+        if (o.unit !== unit || o.ackedAt !== undefined || o.status === 'replaced') continue;
+        o.ackedAt = sys.t;
+        n++;
+      }
       if (n) log(sys, `${UNIT_LABEL[unit]} acknowledged the order`, emit);
       return true;
     }

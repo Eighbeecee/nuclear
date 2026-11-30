@@ -53,7 +53,7 @@ export type Widget =
   /** One-line diagram of the area: generators, load, the tie-line. */
   | { kind: 'gridOneLine' }
   /** Load, wind and solar forecast for the next six hours. */
-  | { kind: 'gridForecast' }
+  | { kind: 'loadForecast' }
   /** Tie-line schedule, load shedding and restoration, AGC and UFLS. */
   | { kind: 'gridControls' }
   /** Orders to the units and how they stand. */

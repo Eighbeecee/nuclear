@@ -13,8 +13,10 @@ export const SCREENS: Screen[] = [
         span: 2,
         widgets: [{ kind: 'trend', title: 'Frequency', pens: [{ tag: 'SYS.FREQ' }], unit: 'Hz', height: 200 }],
       },
+      { title: 'Area controls', widgets: [{ kind: 'gridControls' }] },
       {
         title: 'Area',
+        span: 2,
         widgets: [
           { kind: 'value', tag: 'SYS.CLOCK', big: true },
           { kind: 'value', tag: 'SYS.ACE', big: true, warn: [-100, 100], alarm: [-300, 300] },
@@ -27,7 +29,6 @@ export const SCREENS: Screen[] = [
         ],
       },
       { title: 'Generation', span: 3, widgets: [{ kind: 'gridUnits' }] },
-      { title: 'Area controls', widgets: [{ kind: 'gridControls' }] },
       { title: 'Orders to the units', span: 2, widgets: [{ kind: 'gridOrders' }] },
     ],
   },
@@ -52,7 +53,7 @@ export const SCREENS: Screen[] = [
     title: 'Forecast',
     key: '3',
     panels: [
-      { title: 'Next six hours', span: 2, widgets: [{ kind: 'gridForecast' }] },
+      { title: 'Next six hours', span: 2, widgets: [{ kind: 'loadForecast' }] },
       {
         title: 'Weather and water',
         widgets: [

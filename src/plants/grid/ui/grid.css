@@ -111,3 +111,5 @@
 .theme-retro .g-freq { font-family: 'Courier New', monospace; color: #111; }
 .theme-retro .g-freq-sub { color: #444; }
 .theme-retro .g-controls, .theme-retro .g-table-wrap, .theme-retro .g-orders, .theme-retro .w-forecast { grid-column: 1 / -1; }
+.chip.order[hidden], .chip[hidden] { display: none; }
+.g-busfreq { font-size: 14px; font-weight: 700; }

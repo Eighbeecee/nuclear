@@ -107,7 +107,7 @@ export function gridModernWidget(w: Widget, ctx: UiContext): Rendered | undefine
       return unitsTable(ctx);
     case 'gridOneLine':
       return oneLine(ctx);
-    case 'gridForecast':
+    case 'loadForecast':
       return forecast(ctx);
     case 'gridControls':
       return controls(ctx);
@@ -129,7 +129,7 @@ export function gridWidgetRefs(w: Widget): string[] | undefined {
     case 'gridControls':
     case 'gridOrders':
     case 'gridScenarios':
-    case 'gridForecast':
+    case 'loadForecast':
       return ['SYS.STATE'];
     default:
       return undefined;
@@ -158,7 +158,7 @@ function freqMeter(ctx: UiContext): Rendered {
     const [x1, y1] = pt(d, r + 4);
     dial.append(svg('line', { x1: x0, y1: y0, x2: x1, y2: y1, class: 'g-tick' }));
     const [tx, ty] = pt(d, r + 16);
-    dial.append(svg('text', { x: tx, y: ty + 4, class: 'g-tick-label', 'text-anchor': 'middle' }, d === 0 ? '0' : d.toFixed(1)));
+    dial.append(svg('text', { x: tx, y: ty + 4, class: 'g-tick-label', 'text-anchor': 'middle' }, Math.abs(d) < 1e-6 ? '0' : d.toFixed(1)));
   }
   const needle = svg('line', { x1: cx, y1: cy, x2: cx, y2: cy - r + 14, class: 'g-needle' });
   dial.append(needle, svg('circle', { cx, cy, r: 6, class: 'g-hub' }));
@@ -357,7 +357,7 @@ function oneLine(ctx: UiContext): Rendered {
   const tieT = svg('text', { x: 670, y: 260, class: 'g-mw' }, '');
   const tieArrow = svg('path', { d: '', class: 'g-arrow' });
   root.append(tieLine, tieBrk, tieT, tieArrow, svg('rect', { x: 600, y: 300, width: 100, height: 30, class: 'g-neighbour' }), svg('text', { x: 650, y: 320, class: 'g-name', 'text-anchor': 'middle' }, 'Neighbour'));
-  const freqT = svg('text', { x: W - 40, y: busY - 10, class: 'g-mw', 'text-anchor': 'end' }, '');
+  const freqT = svg('text', { x: 40, y: busY + 26, class: 'g-mw g-busfreq' }, '');
   root.append(freqT);
   return {
     el: h('div', { className: 'w-oneline' }, root),
