@@ -9,7 +9,7 @@ The aim is the same fidelity as the PWR: simplified where realism would only add
 - the operational reactivity margin (ORM);
 - the positive scram effect of the original rod design.
 
-**Progress:** R0 to R12 are complete (section 7 notes what they changed in this plan). The open questions are settled (section 9); a few smaller defaults are listed there too.
+**Progress:** R0 to R12 are complete (section 7 notes what they changed in this plan). Next: the combined simulator and crew features, C0–C4 (section 11), starting with merging the two repositories. The open questions are settled (section 9); a few smaller defaults are listed there too.
 
 **Controls are deliberately different from the PWR.** There is no boron: reactivity is controlled only by rods (and xenon). The operator selects and drives individual control rods from a rod selection panel that shows every rod as a lamp in its place in the core lattice, watches a radial power map as well as an axial one, and gets the operational reactivity margin from a plant computer with a delay. Section 3.1 has the details.
 
@@ -524,3 +524,204 @@ AZ-5 trips on reactor-space pressure (any ruptured channel). Damage is reported 
 - `engine/session/`: `wire.ts` (the two message channels, chunking for long messages, the `Link` interface), `policy.ts` (supervisor, operators by area, observers, open controls), `hostSession.ts` (admission, checking every message, frames at 10 a second with events merged, reconnects by token, hand-over), `joinSession.ts` (the joiner's client port and local gate), `rtc.ts` (data channels; invitation and reply codes, compressed; which side could not be reached when a connection fails), `nostr.ts` (room codes over public Nostr relays: signed ephemeral events, encrypted with a key derived from the code).
 - UI: the **👥 Crew** panel (`ui/session/lobby.ts`), the join screen (`ui/session/joinScreen.ts`), locked controls and supervisor-only header items for joiners.
 - Areas for this plant (`sim/sessionAreas.ts`): reactor and protection (with rod selection), circulation and feed, turbines and steam; alarm acknowledge and AZ-5 are open to every operator. Tests: `tests/session.test.ts`, `tests/nostr.test.ts` (against a local relay, `scripts/nostr-relay.mjs`), and the two-browser check `scripts/e2e-session.mjs`.
+
+## 11. Next: one combined simulator, then crew features (C0–C4)
+
+This section is the same in both repositories' plans. It becomes the plan of the combined repository after C0.
+
+| # | Milestone | Outcome |
+|---|---|---|
+| C0 | One repository, one site | Both plants in one app, with an opening screen to choose the RBMK or the PWR |
+| C1 | Alarm-flood handling | First-out indication, priorities, grouping of consequential alarms, expected-alarm suppression, shelving, an alarm list |
+| C2 | Procedures | Checklists and flowcharts with live condition checks and shared placekeeping; a critical safety function status tree for the PWR |
+| C3 | Instructor mode | Hidden malfunctions and instrument failures, triggers, backtrack, lesson plans, grading and a debrief timeline |
+| C4 | Grid dispatcher | A grid control centre that balances frequency across both units and other generators, as a crew role |
+
+C0 comes first: C1–C3 would otherwise be built twice, and C4 needs both plants in one app.
+
+### C0: one repository, one site
+
+**Where things stand.** The engines, the session layer and the shared physics (kinetics, decay heat, poisons) are already identical, or nearly. The RBMK copy is the more general of the two: its game layer (scenarios, faults, tutorials, advisor, grid mode) is plant-agnostic in `sim/game/`, and its UI shell reads plant settings from `ui/layout/plant.ts`. The PWR keeps these inside `sim/unit1/` and hard-codes its shell. The widget sets have drifted the most (about 170 changed lines in the modern widgets, 290 in the retro widgets, 130 in the retro CSS), mostly RBMK additions such as the lamp-tile rod panel.
+
+**Which repository survives.** Keep `nuclear-pwr`: it has the Pages site, the history and the pull requests. Rename it to something plant-neutral (for example `nuclear`). GitHub redirects the old name. Bring the RBMK history in with a subtree merge, so `git log` and blame keep working for both plants. Then archive `nuclear-rbmk`, and replace its Pages site with a redirect to the combined site with `?plant=rbmk`, so old links and bookmarks still work. Merge the open pull requests in both repositories first.
+
+**Layout.**
+
+```
+src/engine/              shared runtime and sessions (already identical)
+src/sim/shared/          kinetics, decay heat, poisons, fuel, water tables
+src/sim/game/            plant-agnostic game layer (the RBMK's, with the PWR moved onto it)
+src/plants/pwr/sim/      the PWR model (today's unit1, primary, secondary, core, control)
+src/plants/pwr/ui/       PWR screens, mimic, axial widget, plant settings, session areas
+src/plants/rbmk/sim/     the RBMK model
+src/plants/rbmk/ui/      RBMK screens, rod panel and desk, plant settings, session areas
+src/ui/shell/            one app shell and one widget set for both themes
+src/ui/home/             the opening screen
+src/ui/session/          crew panel and join screen
+```
+
+**Steps.**
+1. **Bring both into one tree and keep both test suites green** before changing any code (two `src/` trees side by side for one commit).
+2. **Shared code first.**
+   - Take the RBMK's general shell and game layer.
+   - Move the PWR's scenarios, tutorials, advisor and grid mode onto `sim/game/`.
+   - Give the PWR a `plant.ts` settings file like the RBMK's.
+   - Merge the widget sets into one registry, keeping every widget kind from both.
+   - Merge the water tables: the PWR's pressure-dependent table is the superset.
+3. **Starting states belong to each plant.** Today `InitialCondition` is one global list with different names per plant (`hot-zero-power` against `low-power`). Each model should declare its own starting states and labels in its metadata.
+4. **One worker that loads a plant on demand.** The worker gets the plant id when it starts and imports only that plant, so the opening screen loads neither model. The shared-worker name includes the plant, so a PWR window and an RBMK window never share a simulation.
+5. **Keep people's data.**
+   - Storage keys stay as they are (`unit1.*` for the PWR, `unit2.*` for the RBMK), so saved games, quick saves and settings survive the move.
+   - The save format becomes plant-neutral. Old saves still load.
+   - Loading a save from the other plant offers to switch to it rather than failing.
+6. **Sessions across plants.**
+   - Room codes use one shared namespace, and the host's welcome says which plant it is.
+   - The join screen becomes plant-neutral: it loads that plant's interface after the host lets the person in.
+   - Control areas and open controls come from the plant.
+7. **The opening screen.**
+   - Two large cards in the retro panel style, one per unit, each with a live miniature mimic, a short description and the key facts.
+   - **Continue**, with the last plant and the time of its quick save.
+   - **Join a session**, with the room-code field right there.
+   - The theme choice, and links to both operator guides.
+   - `?plant=pwr` or `?plant=rbmk` skips it, and so do join links.
+   - **Plant ▾ → Switch plant** returns to it, after a confirmation, because the running plant stops.
+8. **CSS:** plant-specific styles are scoped under `.plant-pwr` and `.plant-rbmk`, so the two retro boards cannot clash.
+9. **Docs:**
+   - One README, with a section per plant.
+   - The two operator guides, kept as `docs/pwr-operator-guide.md` and `docs/rbmk-operator-guide.md`.
+   - One PLAN with both histories (M0–M13 and R0–R12) and then this C series.
+10. **Tests and CI:**
+    - Tests in `tests/shared`, `tests/pwr` and `tests/rbmk`.
+    - CI runs the plants in parallel jobs; the RBMK suite alone takes about four minutes.
+    - The two-browser session check runs for both plants.
+    - A layout test checks that every screen of each plant only references its own tags.
+11. **Bundle check:** each plant loads as its own chunk, and the opening screen stays small.
+
+**Risks.** The widget merge is the largest job, and the retro board is the most likely place for regressions. Screenshot both themes of every screen of both plants before and after, and compare them.
+
+### C1: alarm-flood handling
+
+A trip raises dozens of alarms at once. The first one tells you why; the rest are consequences.
+
+- **First-out.** Each first-out group (reactor trip, turbine trip, and for the RBMK, AZ-5) marks the alarm that came in first with a distinct fast flash and a "1st" tag, until reset. This is the most useful single change.
+- **Priorities.** Every alarm gets a priority from 1 to 3, with its own colour and tone. The annunciator tiles keep their layout and show the priority as a band.
+- **Consequential grouping.** After a trip, alarms that are an expected result of it (for example "turbine tripped" and "generator off line" after a reactor trip) fold under the cause: "Reactor trip + 14 consequential". They can be expanded.
+- **Expected-alarm suppression by plant mode.** Alarms that are normal in the current mode are shown dimmed as *expected* rather than alarming. Examples are low loop flow at cold shutdown with the pumps off, or the generator off line during heat-up. A suppressed alarm comes back the moment the mode no longer explains it.
+- **Shelving.** An operator can shelve a nuisance alarm for a set time. A shelved alarm reappears when the time runs out, and the alarm list keeps a "shelved" count. In a crew session, only the supervisor can shelve.
+- **Alarm list.** A chronological list alongside the tiles, with times to the tenth of a second, priority, state (new, acknowledged, cleared), who acknowledged it in a crew session, and filters by priority and area. A *sequence of events* view shows the first 30 seconds after a trip.
+- **Sound.** One tone per priority. In a flood (more than ten alarms in ten seconds) single chimes give way to one flood tone, so the room does not become noise.
+- **Crew sessions.** Each operator acknowledges the alarms in their own area; anyone can acknowledge all of them.
+- **Measures.** The alarm rate (alarms per 10 minutes) and the peak flood size go into the grid score and the debrief. The industry guideline (EEMUA 191) is about one alarm per 10 minutes in normal operation.
+- **Tests:**
+  - The first-out alarm is the true first cause in each trip scenario.
+  - Suppression never hides an alarm whose condition the mode does not explain. For example, low flow with a pump that tripped rather than one stopped by the operator.
+  - Shelving expires.
+
+### C2: procedures as checklists and flowcharts
+
+- **Procedures are data**, as tutorials are, with a schema test that checks:
+  - every tag a procedure reads exists;
+  - every branch leads somewhere;
+  - no step is unreachable.
+- **Kinds of step:**
+  - *Action*: do something, with an expected response.
+  - *Check*: verify a condition, with a *response not obtained* branch, as in the two-column layout of real emergency procedures.
+  - *Decision*: if or else.
+  - *Continuous action*: a condition watched for the whole procedure, for example "if subcooling falls below 15 K, stop the reactor coolant pumps".
+  - *Transition*: go to another procedure.
+- **Live checks, manual placekeeping.** Each condition shows a live tick or cross from the plant tags, but the crew marks steps done; procedures never advance themselves (unlike tutorials). This is the difference between a procedure and a tutorial.
+- **Two views of the same data.**
+  - A checklist, in the two-column layout.
+  - A flowchart drawn as SVG, with the current step lit and the path taken so far traced.
+  - Both themes: on the retro panel it looks like a laminated procedure card on a clipboard.
+- **PWR critical safety function status tree:** subcriticality, core cooling, heat sink, integrity, containment and inventory, each green, yellow, orange or red from live tags. Each colour beyond green points to its recovery procedure. This makes a good panel in its own right.
+- **Library.**
+  - PWR normal procedures, from the operator guide: heat-up, approach to criticality, power ascension, shutdown.
+  - PWR abnormal procedures: dropped rod, reactor coolant pump trip, steam generator level, loss of feed.
+  - PWR emergency procedures, for the events the model covers: reactor trip or safety injection, trip recovery, loss of secondary heat sink.
+  - RBMK: start-up, the response to AZ-5, main circulation pump trip, low ORM, drum level. Also **the April 1986 test programme**, set out as a procedure, so that the 1986 scenario's debrief can compare the steps with what was actually done.
+  - The texts are written for this simulator, in the style of real procedures, not copied from any.
+- **Crew sessions.** Placekeeping lives in the simulation, so everyone sees the same marked steps. The supervisor reads; operators act. Marking a step is logged with a name.
+- **Ties to the rest.**
+  - Advisor hints link to the relevant procedure.
+  - Scenarios can ask for the right procedure to be entered.
+  - The debrief shows the steps marked against the plant's history.
+
+### C3: instructor mode
+
+How real simulator training works: an instructor runs the scenario, and the crew does not know what has been done to the plant.
+
+- **The instructor role.**
+  - In a crew session, the host can take the instructor role. The supervisor role then passes to a crew member.
+  - The instructor gets a private **instructor station** screen.
+  - The crew never sees it.
+- **What must stay hidden.**
+  - Fault and scenario tags.
+  - Instructor events in the event log.
+  - The debug screen.
+  - All of these are stripped from what joiners receive (the session layer already filters per person, so this extends it).
+  - A test checks that no joiner frame contains an instructor-only tag.
+- **Malfunctions.**
+  - The existing faults.
+  - **Instrument failures**: a reading failing high, low or as-is, drifting, or noisy, so a gauge can lie while the plant is fine. This needs a small layer between the model's true values and the indicated tags.
+  - Each malfunction can have a severity, a ramp time, and a trigger: at a time, when a tag crosses a value (such as "when power exceeds 50 %"), or when the instructor presses it.
+  - A malfunction can be removed again.
+- **Freeze, snapshots and backtrack.**
+  - The plant can be frozen.
+  - A snapshot is taken automatically every five minutes, keeping the last twelve.
+  - The instructor can go back to any snapshot and replay from there: "let's try that again from before the leak".
+- **Lesson plans:**
+  - a sequence of malfunctions;
+  - the expected crew actions, with *critical tasks* and time limits (for example "stop the reactor coolant pumps within 5 minutes of losing subcooling");
+  - notes for the instructor.
+- **Grading:**
+  - time to diagnose;
+  - critical tasks met or missed;
+  - procedure use (C2);
+  - alarm handling (C1).
+- **Debrief timeline.**
+  - What the instructor inserted, what the plant did, what each person did, and which procedure steps were marked, on one time axis.
+  - It can be exported as a file.
+- **Remote functions.** The instructor plays the field operators: the crew asks in the chat for a local action (open a drain, rack out a breaker), and the instructor performs it with a realistic delay.
+- **Solo practice.** A *hidden fault* mode where the simulator plays instructor: a random malfunction at a random time, then a graded debrief. It builds on the random faults in grid mode.
+
+### C4: grid dispatcher
+
+A third kind of panel: the grid control centre that both units feed.
+
+- **Grid model:**
+  - one control area, whose frequency follows the swing equation (system inertia and load damping);
+  - a daily load profile with noise and events (a large load lost, a cold snap);
+  - other generators: fast but expensive gas turbines, hydro with a water budget, slow coal, and wind and solar with their own forecasts and errors;
+  - a tie-line to a neighbouring area with a scheduled flow;
+  - the area control error, and automatic generation control;
+  - under-frequency load shedding in stages.
+- **The units are real generators on it.**
+  - The PWR and the RBMK run their full models: their generator output feeds the grid, and grid frequency feeds back to their turbine governors (droop).
+  - A unit trip is the real plant tripping, and the dispatcher sees the frequency fall.
+  - Dispatch instructions reach a unit's crew as orders they must acknowledge ("Unit 2: 700 MWe by 14:30").
+- **Frequency.** The PWR was built as a 60 Hz unit (1800 rpm) and the RBMK as a 50 Hz unit (3000 rpm). On a shared grid, turbines and grid work in per-unit, the grid's nominal frequency is set per scenario, and each unit's speed scales to it. *Decision needed:* show each unit's own rpm, or simply call them "rated speed".
+- **Running both plants at once.** A dispatcher session runs the grid and both units in one worker: every model steps at its own time step, and the grid couples them every step. Both models together cost roughly 0.5 ms of computing per 0.05 s plant step, so speed is limited to about 20× in these sessions. Solo dispatchers can let simple automatic crews run the units, or switch between the three desks.
+- **Dispatcher interface:**
+  - a large frequency meter and a frequency strip chart;
+  - the area control error;
+  - the units, with output, limits, ramp rate, cost and status;
+  - the reserve margin;
+  - the load forecast;
+  - a one-line diagram of the grid;
+  - instructions to units.
+  - In the retro theme, a wall-sized mimic board with lit lines and breakers, and pen recorders.
+- **Game:**
+  - Keep frequency within ±0.2 Hz.
+  - Hold reserve.
+  - Avoid shedding load.
+  - Do it at the lowest cost.
+  - Scenarios include a morning ramp, a unit trip at peak, a wind collapse, an islanded area, and a black start from hydro.
+  - Units are scored on following instructions; the dispatcher on frequency, cost and energy not served.
+- **Crew role.** *Dispatcher* becomes a control area in sessions, alongside the existing areas of each unit.
+
+### Decisions needed (with recommendations)
+1. **Name of the combined repository and site.** Recommended: `nuclear`.
+2. **Keep the RBMK's git history** in the combined repository. Recommended: yes, through a subtree merge.
+3. **Frequency on the shared grid** (C4). Recommended: per-unit, with "rated speed" in the interface and each scenario choosing 50 or 60 Hz.
+4. **The order of C1–C3.** Recommended: as listed. Alarm handling is the smallest and makes procedures and grading better; instructor mode builds on both.
