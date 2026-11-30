@@ -5,10 +5,9 @@ import { h } from '../dom';
 import { formatValue } from '../format';
 import type { Widget } from '../layout/types';
 import { gridForecastWidget, gridScoreWidget, gridSessionWidget } from './gridWidgets';
-import { rodDialPanel } from '../../plants/rbmk/ui/rbmkDesk';
 import { retroWidget } from '../retro/widgets';
 import { tutorialsWidget } from './tutorialWidgets';
-import { axialShapeWidget, rbmkMimic, rodMapWidget, selectedRodsWidget, zoneMapWidget } from '../../plants/rbmk/ui/rbmkWidgets';
+import { plant } from '../plant';
 import { faultsWidget, scenarioListWidget, scenarioWidget } from './scenarioWidgets';
 import { TrendChart, type TrendRegistry } from './trend';
 
@@ -54,18 +53,9 @@ export function widgetRefs(w: Widget): string[] {
       return [w.input, ...(w.readback ? [w.readback] : [])];
     case 'trend':
       return w.pens.map((p) => p.tag);
-    case 'rodMap':
-      return ['rodMap', 'ROD.POS', 'ROD.SELECTED'];
-    case 'selectedRods':
-      return ['ROD.SELECTED'];
-    case 'axialShape':
-      return ['CORE.AXIAL', 'CORE.AO'];
-    case 'rodDials':
-      return ['rodDials', 'ROD.POS'];
-    case 'zoneMap':
-      return ['zoneMap', ...Array.from({ length: 12 }, (_, z) => `CORE.ZONE.${z + 1}`), 'CORE.TILT'];
     default:
-      return [w.kind];
+      // The plant's own widgets.
+      return plant().widgetRefs(w) ?? [w.kind];
   }
 }
 
@@ -77,8 +67,8 @@ export function renderWidget(w: Widget, ctx: UiContext, trends: TrendRegistry, t
       // No analog equivalent: the modern widget, restyled by the retro theme, spans the panel.
       r = renderWidgetInner(w, ctx, trends);
       (r.el as HTMLElement | SVGElement).classList.add('rw-wide');
-      // Trends become strip-chart recorders.
-      if (w.kind === 'trend') r.el.classList.add('rw-recorder');
+      // Trends (and plots such as the PWR's 1/M) become strip-chart recorders.
+      if (w.kind === 'trend' || plant().recorders?.includes(w.kind)) r.el.classList.add('rw-recorder');
     }
   } else r = renderWidgetInner(w, ctx, trends);
   (r.el as HTMLElement | SVGElement).dataset.ref = widgetRefs(w).join(' ');
@@ -103,18 +93,6 @@ function renderWidgetInner(w: Widget, ctx: UiContext, trends: TrendRegistry): Re
       return buttonWidget(w, ctx);
     case 'trend':
       return trendWidget(w, ctx, trends);
-    case 'rodMap':
-      return rodMapWidget(ctx);
-    case 'selectedRods':
-      return selectedRodsWidget(ctx);
-    case 'axialShape':
-      return axialShapeWidget(ctx);
-    case 'zoneMap':
-      return zoneMapWidget(ctx);
-    case 'rodDials':
-      return rodDialPanel(ctx);
-    case 'mimic':
-      return rbmkMimic(ctx);
     case 'scenario':
       return scenarioWidget(ctx);
     case 'scenarioList':
@@ -131,6 +109,12 @@ function renderWidgetInner(w: Widget, ctx: UiContext, trends: TrendRegistry): Re
       return tutorialsWidget(ctx);
     case 'note':
       return { el: h('p', { className: 'w-note' }, w.text), update: NOOP };
+    default: {
+      // The plant's own widgets (rod panels, mimics, axial shape…).
+      const r = plant().modernWidget(w, ctx);
+      if (!r) throw new Error(`No renderer for widget kind ${w.kind} in ${plant().id}`);
+      return r;
+    }
   }
 }
 

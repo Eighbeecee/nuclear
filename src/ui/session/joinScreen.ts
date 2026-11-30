@@ -15,18 +15,21 @@ import { JoinSession, type JoinEvent } from '../../engine/session/joinSession';
 import type { SessionConfig } from '../../engine/session/policy';
 import { formatRoom, isRoomCode, joinRoom, normaliseRoom, relayList } from '../../engine/session/nostr';
 import { answerInvite, describeReach } from '../../engine/session/rtc';
-import type { Link, SessionMsg } from '../../engine/session/wire';
+import { SESSION_APP, type Link, type SessionMsg } from '../../engine/session/wire';
 import { h } from '../dom';
 import { Crew, checkIce, iceServers, joinUrl, loadCrewPrefs, readToken, saveCrewPrefs, writeToken } from './crew';
 
 export interface JoinBoot {
-  config: SessionConfig;
-  /** Title shown on the join screen, e.g. "UNIT 1 · PWR simulator". */
+  /** The control areas of the plant a model id belongs to. */
+  configFor: (modelId: string) => SessionConfig | undefined;
+  /** The plant id ('pwr', 'rbmk') of a model id. */
+  plantFor: (modelId: string) => string | undefined;
+  /** Title shown on the join screen. */
   brand: string;
-  /** Mount the interface on a client (replacing whatever is mounted). */
-  mount: (client: SimClient, meta: ModelMeta, crew: Crew) => void;
-  /** A new local session id (when this window is handed the plant). */
-  newSession: () => string;
+  /** Mount that plant's interface on a client (replacing whatever is mounted). */
+  mount: (client: SimClient, meta: ModelMeta, crew: Crew) => Promise<void>;
+  /** A new local session id for a plant (when this window is handed the plant). */
+  newSession: (plant: string) => string;
 }
 
 const msg = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -60,8 +63,7 @@ function againButton(): HTMLButtonElement {
 }
 
 export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
-  const { config } = boot;
-  const prefs = loadCrewPrefs(config.app);
+  const prefs = loadCrewPrefs();
   const roomParam = normaliseRoom(new URLSearchParams(location.search).get('join') ?? '');
 
   // ---------------------------------------------------------------- form
@@ -78,7 +80,7 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
   iceInput.onchange = () => {
     const err = checkIce(iceInput.value);
     iceError.textContent = err ?? '';
-    if (!err) saveCrewPrefs(config.app, { ...loadCrewPrefs(config.app), ice: iceInput.value.trim() });
+    if (!err) saveCrewPrefs({ ...loadCrewPrefs(), ice: iceInput.value.trim() });
   };
   const replyBtn = h('button', { type: 'button', className: 'hdr-btn on' }, 'Make my reply code');
   const copyReply = h('button', { type: 'button', className: 'hdr-btn' }, 'Copy');
@@ -86,7 +88,7 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
   replyBox.append(h('label', {}, 'Send this reply code back to the host', replyOut), replyReach, h('div', { className: 'crew-row' }, copyReply));
 
   const name = () => nameInput.value.trim();
-  const remember = () => saveCrewPrefs(config.app, { ...loadCrewPrefs(config.app), name: name() });
+  const remember = () => saveCrewPrefs({ ...loadCrewPrefs(), name: name() });
   const needName = () => {
     if (name()) return false;
     status.textContent = 'Enter your name first: the crew sees it next to everything you do.';
@@ -106,8 +108,8 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
     joinRoomBtn.disabled = replyBtn.disabled = true;
     status.textContent = 'Looking for the host…';
     try {
-      const p = loadCrewPrefs(config.app);
-      start(await joinRoom(config.app, room, relayList(p.relays), { iceServers: iceServers(p) }), room);
+      const p = loadCrewPrefs();
+      start(await joinRoom(SESSION_APP, room, relayList(p.relays), { iceServers: iceServers(p) }), room);
     } catch (err) {
       status.textContent = msg(err);
       joinRoomBtn.disabled = replyBtn.disabled = false;
@@ -123,7 +125,7 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
     replyBtn.disabled = true;
     status.textContent = 'Preparing your reply…';
     try {
-      const { code, reach, link } = await answerInvite(inviteInput.value, { iceServers: iceServers(loadCrewPrefs(config.app)) });
+      const { code, reach, link } = await answerInvite(inviteInput.value, { iceServers: iceServers(loadCrewPrefs()) });
       replyOut.value = code;
       const r = describeReach(reach);
       replyReach.textContent = r.text;
@@ -191,7 +193,7 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
     let crew: Crew | undefined;
     let tookOver = false;
     let reconnecting = false;
-    const js = new JoinSession({ config, name: name(), token: readToken(config.app), onEvent: (e) => void onEvent(e) });
+    const js = new JoinSession({ configFor: boot.configFor, name: name(), token: readToken(), onEvent: (e) => void onEvent(e) });
     const client = new SimClient({ port: js.port, gate: js.gate });
     const ticker = setInterval(() => js.tick(), 1000);
 
@@ -201,7 +203,7 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
         case 'state':
           if (js.state === 'waiting') status.textContent = 'Waiting for the host to let you in…';
           if (js.state === 'admitted') {
-            writeToken(config.app, js.token);
+            writeToken(js.token);
             document.querySelector('.crew-banner')?.remove();
           }
           if (js.state === 'lost') lost();
@@ -216,7 +218,7 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
         case 'ended':
           clearInterval(ticker);
           // After a hand-over the token keeps this person's place with the new host.
-          writeToken(config.app, e.token);
+          writeToken(e.token);
           if (e.room) {
             // Handed over: follow the plant to its new host's room.
             banner(`${e.reason}. Joining their session…`, 'warn');
@@ -252,8 +254,8 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
           return;
         }
         try {
-          const p = loadCrewPrefs(config.app);
-          js.attach(await joinRoom(config.app, room, relayList(p.relays), { iceServers: iceServers(p) }, 20_000));
+          const p = loadCrewPrefs();
+          js.attach(await joinRoom(SESSION_APP, room, relayList(p.relays), { iceServers: iceServers(p) }, 20_000));
           reconnecting = false;
         } catch {
           setTimeout(() => void attempt(), 3000);
@@ -270,7 +272,10 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
       tookOver = true;
       clearInterval(ticker);
       try {
-        const local = new SimClient({ session: boot.newSession() });
+        const plantId = boot.plantFor(m.snapshot.modelId);
+        const config = boot.configFor(m.snapshot.modelId);
+        if (!plantId || !config) throw new Error('This copy of the simulator does not have that plant');
+        const local = new SimClient({ plant: plantId, session: boot.newSession(plantId) });
         const meta = await local.ready;
         await local.load(m.snapshot);
         const next = new Crew(local, meta, config);
@@ -279,10 +284,10 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
         const opened = await next.openRoom();
         js.send({ t: 'handover-ready', room: opened?.room });
         setTimeout(() => js.leave(), 1500);
-        history.replaceState(null, '', location.pathname);
+        history.replaceState(null, '', `${location.pathname}?plant=${plantId}`);
         if (!local.lastFrame) await new Promise<void>((resolve) => local.onFrame(() => resolve()));
         document.querySelector('.crew-banner')?.remove();
-        boot.mount(local, meta, next);
+        await boot.mount(local, meta, next);
         next.notice(
           opened
             ? `You now hold the plant; the crew is following you to room ${formatRoom(opened.room)}.`
@@ -299,8 +304,14 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
     void client.ready.then(async (meta) => {
       if (!client.lastFrame) await new Promise<void>((resolve) => client.onFrame(() => resolve()));
       if (tookOver) return;
+      const config = boot.configFor(meta.modelId);
+      if (!config) {
+        status.textContent = 'The host is running a plant this copy of the simulator does not have. Reload the page to update it.';
+        js.leave();
+        return;
+      }
       crew = new Crew(client, meta, config, { session: js });
-      boot.mount(client, meta, crew);
+      await boot.mount(client, meta, crew);
       crew.notice(`Joined ${js.host}'s session as ${crew.accessText(js.access)}`);
     });
   }

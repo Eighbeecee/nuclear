@@ -5,7 +5,6 @@
 import type { SessionConfig } from '../../engine/session/policy';
 
 export const SESSION_CONFIG: SessionConfig = {
-  app: 'unit1-pwr',
   areas: [
     { id: 'reactor', label: 'Reactor and protection', groups: ['Reactor', 'Protection'] },
     { id: 'primary', label: 'Primary and chemistry', groups: ['Primary'] },

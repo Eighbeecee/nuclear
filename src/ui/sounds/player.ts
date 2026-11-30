@@ -4,10 +4,12 @@
  * main window, off in windows opened with "New window". Browsers only start
  * audio after a click or key press, so the first gesture unlocks it.
  */
+import { plantKey } from '../plant';
 import type { Cue } from './cues';
 
-const ENABLED_KEY = 'unit2.sound';
-const VOLUME_KEY = 'unit2.sound.volume';
+// Per plant, as before the two apps were combined.
+const ENABLED_KEY = () => plantKey('sound');
+const VOLUME_KEY = () => plantKey('sound.volume');
 
 function read(storage: () => Storage, key: string): string | null {
   try {
@@ -32,21 +34,21 @@ export class SoundPlayer {
   private master: GainNode | undefined;
 
   constructor(opts: { secondaryWindow: boolean }) {
-    const saved = read(() => sessionStorage, ENABLED_KEY);
+    const saved = read(() => sessionStorage, ENABLED_KEY());
     this.enabled = saved === null ? !opts.secondaryWindow : saved === '1';
-    const v = Number(read(() => localStorage, VOLUME_KEY));
-    this.volume = read(() => localStorage, VOLUME_KEY) !== null && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.6;
+    const v = Number(read(() => localStorage, VOLUME_KEY()));
+    this.volume = read(() => localStorage, VOLUME_KEY()) !== null && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.6;
   }
 
   setEnabled(on: boolean): void {
     this.enabled = on;
-    write(() => sessionStorage, ENABLED_KEY, on ? '1' : '0');
+    write(() => sessionStorage, ENABLED_KEY(), on ? '1' : '0');
     if (on) this.unlock();
   }
 
   setVolume(v: number): void {
     this.volume = Math.min(1, Math.max(0, v));
-    write(() => localStorage, VOLUME_KEY, String(this.volume));
+    write(() => localStorage, VOLUME_KEY(), String(this.volume));
     if (this.master) this.master.gain.value = this.volume;
   }
 

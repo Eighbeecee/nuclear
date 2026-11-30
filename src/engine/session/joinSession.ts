@@ -10,6 +10,7 @@ import type { InputDef } from '../types';
 import { refusal, type SessionConfig } from './policy';
 import {
   DEFAULT_RULES,
+  SESSION_APP,
   SESSION_PROTOCOL,
   WireDecoder,
   sendWire,
@@ -30,7 +31,11 @@ export type JoinEvent =
   | { kind: 'handover'; msg: Extract<SessionMsg, { t: 'handover' }> };
 
 export interface JoinSessionOptions {
-  config: SessionConfig;
+  /** The plant's control areas, if known; otherwise found with `configFor` once the host's plant is known. */
+  config?: SessionConfig;
+  configFor?: (modelId: string) => SessionConfig | undefined;
+  /** Simulator id to greet the host with (default SESSION_APP). */
+  app?: string;
   name: string;
   /** Token from an earlier connection (reconnect, or carried over on a hand-over). */
   token?: string;
@@ -51,6 +56,8 @@ export class JoinSession {
   /** For the SimClient: messages go to the host's plant. */
   readonly port: ClientPort;
   private readonly opts: JoinSessionOptions;
+  /** The host plant's control areas (known once its metadata arrives). */
+  private config: SessionConfig | undefined;
   private readonly now: () => number;
   private link: Link | undefined;
   private decoder = new WireDecoder();
@@ -61,6 +68,7 @@ export class JoinSession {
 
   constructor(opts: JoinSessionOptions) {
     this.opts = opts;
+    this.config = opts.config;
     this.token = opts.token;
     this.now = opts.now ?? (() => performance.now());
     this.port = {
@@ -96,7 +104,7 @@ export class JoinSession {
     link.onClose = () => {
       if (this.link === link) this.dropped();
     };
-    sendWire(link, { c: 'ses', m: { t: 'hello', v: SESSION_PROTOCOL, app: this.opts.config.app, name: this.opts.name, token: this.token } });
+    sendWire(link, { c: 'ses', m: { t: 'hello', v: SESSION_PROTOCOL, app: this.opts.app ?? SESSION_APP, name: this.opts.name, token: this.token } });
   }
 
   /** Session messages for the host (hand-over replies). */
@@ -108,14 +116,16 @@ export class JoinSession {
   gate = (msg: ToSim): string | null => {
     if (msg.type === 'bye') return null;
     if (this.state !== 'admitted') return this.state === 'waiting' ? 'Waiting for the host to let you in' : 'Not connected to the host';
-    return refusal(this.opts.config, this.access, this.rules, this.inputs, msg);
+    if (!this.config) return 'Still connecting to the host’s plant';
+    return refusal(this.config, this.access, this.rules, this.inputs, msg);
   };
 
   /** May this person operate this input now? (for greying out controls) */
   canOperate(id: string): boolean {
     const def = this.inputs.get(id);
     if (!def || this.state !== 'admitted') return false;
-    return refusal(this.opts.config, this.access, this.rules, this.inputs, { type: 'setInput', id, value: def.kind === 'analog' ? 0 : true }) === null;
+    if (!this.config) return false;
+    return refusal(this.config, this.access, this.rules, this.inputs, { type: 'setInput', id, value: def.kind === 'analog' ? 0 : true }) === null;
   }
 
   /** Call regularly: keeps the connection alive and notices a silent host. */
@@ -143,7 +153,11 @@ export class JoinSession {
   }
 
   private fromSim(msg: FromSim): void {
-    if (msg.type === 'ready') this.inputs = new Map(msg.meta.inputs.map((d) => [d.id, d]));
+    if (msg.type === 'ready') {
+      this.inputs = new Map(msg.meta.inputs.map((d) => [d.id, d]));
+      this.config ??= this.opts.configFor?.(msg.meta.modelId);
+      this.opts.onEvent?.({ kind: 'roster' });
+    }
     this.simListener?.(msg);
   }
 

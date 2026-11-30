@@ -45,6 +45,8 @@ export interface ModelMeta {
   tags: TagDef[];
   inputs: InputDef[];
   historyChannels: string[];
+  /** Starting states the plant offers, in menu order. */
+  initialConditions: InitialCondition[];
   /** Model-specific catalogue (e.g. scenarios and faults). */
   extras?: unknown;
 }

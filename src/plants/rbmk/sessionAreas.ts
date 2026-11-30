@@ -5,7 +5,6 @@
 import type { SessionConfig } from '../../engine/session/policy';
 
 export const SESSION_CONFIG: SessionConfig = {
-  app: 'unit2-rbmk',
   areas: [
     // Rod selection on the panel goes with the reactor.
     { id: 'reactor', label: 'Reactor and protection', groups: ['Reactor', 'Protection'], commands: ['rods.'] },

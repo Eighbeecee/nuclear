@@ -30,7 +30,6 @@ async function copy(text: string, btn: HTMLButtonElement): Promise<void> {
 }
 
 export function createLobby(crew: Crew): Lobby {
-  const app = crew.config.app;
   const body = h('div', { className: 'crew-body' });
   const close = h('button', { type: 'button', className: 'hdr-btn crew-close', ariaLabel: 'Close' }, '✕');
   const dialog = h(
@@ -54,7 +53,7 @@ export function createLobby(crew: Crew): Lobby {
   const save = () => {
     const err = checkIce(iceInput.value);
     iceError.textContent = err ?? '';
-    saveCrewPrefs(app, { name: nameInput.value.trim(), relays: relaysInput.value.trim(), ice: err ? crew.prefs.ice : iceInput.value.trim() });
+    saveCrewPrefs({ name: nameInput.value.trim(), relays: relaysInput.value.trim(), ice: err ? crew.prefs.ice : iceInput.value.trim() });
   };
   nameInput.onchange = save;
   iceInput.onchange = save;

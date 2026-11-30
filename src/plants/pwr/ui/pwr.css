@@ -1,0 +1,23 @@
+/* Unit 1's own widgets: styles the shared sheets do not carry. Loaded with the plant. */
+.w-axial { display: flex; flex-direction: column; gap: 4px; }
+
+/* Reactor trip breaker lamps and permissive status lights. */
+.rw-trips { display: flex; flex-direction: column; gap: 8px; }
+.rw-breaker { display: flex; justify-content: center; gap: 28px; padding: 8px; background: #2b2f2d; border-radius: 4px; box-shadow: inset 0 0 0 2px #121513; }
+.rw-breaker .rw-lamp-text { color: #e9e6da; font: 800 10px var(--mono); letter-spacing: 0.08em; }
+.rw-trip-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: center; }
+.rw-perms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 6px; background: #1a201d; border-radius: 3px; }
+.rw-perm {
+  display: flex; flex-direction: column; justify-content: center; min-height: 46px; padding: 4px 6px; text-align: center;
+  background: #cfd6dc; color: #6a737a; border: 1px solid #0b0d0c; box-shadow: inset 0 0 0 2px #b4bec6;
+}
+.rw-perm-name { font: 800 12px var(--mono); letter-spacing: 0.06em; }
+.rw-perm-desc { font: 700 8.5px system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.2; }
+.rw-perm.on { background: radial-gradient(circle at 50% 40%, #ffffff, #e4f0ff 60%, #b9d4f5); color: #0d2440; box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.9), 0 0 10px rgba(185, 212, 245, 0.7); }
+
+/* The 1/M plot as a paper recorder. */
+.theme-retro .rw-recorder .invm-canvas { background: repeating-linear-gradient(90deg, transparent 0 39px, rgba(179, 38, 30, 0.12) 39px 40px), var(--paper); }
+.theme-retro .rw-recorder, .theme-retro .rw-recorder .w-note { --muted: #d6dcd6; }
+
+/* The axial meter bank's footer: offset and ΔI windows side by side (the RBMK's differs). */
+.plant-pwr .rw-axial-foot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; justify-content: initial; }

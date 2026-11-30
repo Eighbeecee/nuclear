@@ -1,7 +1,7 @@
 import { SimEngine } from './engine';
 import { History } from './history';
 import type { Frame, FromSim, ModelMeta, ToSim } from './protocol';
-import type { InitialCondition, PlantModel, SimEvent, TagValues } from './types';
+import { INITIAL_CONDITIONS, type InitialCondition, type PlantModel, type SimEvent, type TagValues } from './types';
 
 export interface HostOptions {
   /** Wall-clock interval between frames sent to the UI, ms. */
@@ -48,6 +48,7 @@ export class SimHost<S> {
       tags: [...m.tags],
       inputs: [...m.inputs],
       historyChannels: [...this.history.channelIds],
+      initialConditions: [...(m.initialConditions ?? INITIAL_CONDITIONS)],
       extras: m.extras?.(),
     };
   }

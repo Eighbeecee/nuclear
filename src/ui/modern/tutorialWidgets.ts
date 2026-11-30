@@ -2,6 +2,7 @@
 import { INITIAL_CONDITION_LABELS, type InitialCondition } from '../../engine/types';
 import type { UiContext } from '../context';
 import { h } from '../dom';
+import { plantKey } from '../plant';
 import type { Rendered } from './widgets';
 
 interface TutorialInfo {
@@ -35,8 +36,8 @@ export interface TutorialState {
   warnings: string[];
 }
 
-const DONE_KEY = 'unit2.tutorials.done';
-const PAUSE_KEY = 'unit2.tutorials.pause';
+const DONE_KEY = () => plantKey('tutorials.done');
+const PAUSE_KEY = () => plantKey('tutorials.pause');
 
 export function tutorialState(ctx: UiContext): TutorialState | null {
   const raw = ctx.value('TUT.STATE');
@@ -50,7 +51,7 @@ export function tutorialState(ctx: UiContext): TutorialState | null {
 
 function doneSet(): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]') as string[]);
+    return new Set(JSON.parse(localStorage.getItem(DONE_KEY()) ?? '[]') as string[]);
   } catch {
     return new Set();
   }
@@ -59,14 +60,14 @@ function markDone(id: string): void {
   try {
     const s = doneSet();
     s.add(id);
-    localStorage.setItem(DONE_KEY, JSON.stringify([...s]));
+    localStorage.setItem(DONE_KEY(), JSON.stringify([...s]));
   } catch {
     /* storage unavailable */
   }
 }
 function pauseAtSteps(): boolean {
   try {
-    return localStorage.getItem(PAUSE_KEY) !== 'false';
+    return localStorage.getItem(PAUSE_KEY()) !== 'false';
   } catch {
     return true;
   }
@@ -133,7 +134,7 @@ export function createTutorialPanel(ctx: UiContext, hooks: TutorialPanelHooks): 
   const pause = h('input', { type: 'checkbox', checked: pauseAtSteps() });
   pause.onchange = () => {
     try {
-      localStorage.setItem(PAUSE_KEY, String(pause.checked));
+      localStorage.setItem(PAUSE_KEY(), String(pause.checked));
     } catch {
       /* storage unavailable */
     }

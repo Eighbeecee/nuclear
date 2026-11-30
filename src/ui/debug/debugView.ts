@@ -7,7 +7,6 @@ import type { SimClient } from '../../engine/client';
 import { TIME_SCALES } from '../../engine/engine';
 import type { Frame, ModelMeta } from '../../engine/protocol';
 import {
-  INITIAL_CONDITIONS,
   INITIAL_CONDITION_LABELS,
   type InitialCondition,
   type InputDef,
@@ -17,7 +16,8 @@ import {
 import { formatSimTime, formatValue } from '../format';
 import { drawTrend, formatSpan, TREND_COLORS } from './trendPlot';
 
-const QUICKSAVE_KEY = 'unit2.quicksave';
+import { plantKey } from '../plant';
+const QUICKSAVE_KEY = () => plantKey('quicksave');
 const TREND_SPANS = [300, 1800, 3600 * 4, 3600 * 48];
 const MAX_TRENDS = TREND_COLORS.length;
 
@@ -59,7 +59,7 @@ export function mountDebugView(
   stepBtn.onclick = () => client.step();
 
   const icSelect = el('select', { title: 'Initial condition' });
-  for (const ic of INITIAL_CONDITIONS) icSelect.append(el('option', { value: ic }, INITIAL_CONDITION_LABELS[ic]));
+  for (const ic of meta.initialConditions) icSelect.append(el('option', { value: ic }, INITIAL_CONDITION_LABELS[ic]));
   const resetBtn = el('button', {
     onclick: () => {
       if (confirm(`Reset plant to "${INITIAL_CONDITION_LABELS[icSelect.value as InitialCondition]}"?`)) {
@@ -231,7 +231,7 @@ export function mountDebugView(
 
   async function quickSave(): Promise<void> {
     try {
-      localStorage.setItem(QUICKSAVE_KEY, JSON.stringify(await client.save()));
+      localStorage.setItem(QUICKSAVE_KEY(), JSON.stringify(await client.save()));
       log('message', 'Quick saved');
     } catch (err) {
       log('error', `Quick save failed: ${errMsg(err)}`);
@@ -241,7 +241,7 @@ export function mountDebugView(
   async function quickLoad(): Promise<void> {
     let raw: string | null = null;
     try {
-      raw = localStorage.getItem(QUICKSAVE_KEY);
+      raw = localStorage.getItem(QUICKSAVE_KEY());
     } catch {
       /* storage blocked */
     }

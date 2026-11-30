@@ -7,7 +7,7 @@
  * The system is stiff (β/Λ ≈ 325 /s), so each sub-step uses implicit Euler,
  * which can be solved in closed form for constant ρ over the sub-step.
  */
-import { BETA_EFF, BETA_I, DELAYED_LAMBDA, LAMBDA_PROMPT } from '../../plants/pwr/sim/params';
+import { BETA_EFF, BETA_I, DELAYED_LAMBDA, LAMBDA_PROMPT } from '../params';
 
 export interface KineticsState {
   /** Neutron population, 1 = 100 % rated fission power. */

@@ -13,6 +13,12 @@ import type { Snapshot } from '../types';
 /** Bumped when the session messages change incompatibly. */
 export const SESSION_PROTOCOL = 1;
 
+/**
+ * Identifies this simulator in session greetings and room codes. Both plants
+ * share it: a joiner learns which plant the host runs once connected.
+ */
+export const SESSION_APP = 'unit-sim';
+
 export type Role = 'operator' | 'observer';
 
 /** What one person may do. The host is the supervisor and may do everything. */

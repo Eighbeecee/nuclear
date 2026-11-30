@@ -20,7 +20,7 @@ import {
   SM_BURNOUT_100,
   XE_BURNOUT_100,
   XENON_EQ100_PCM,
-} from '../../plants/pwr/sim/params';
+} from '../params';
 
 export interface PoisonState {
   iodine: number;

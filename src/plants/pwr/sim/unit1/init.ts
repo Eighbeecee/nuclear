@@ -3,7 +3,7 @@ import { initAnnunciator } from '../../../../control/annunciator';
 import { levelProgram, MODE_AUTO, MODE_MAN, outputForProp } from '../../control/pzrControl';
 import type { InitialCondition, InputValues } from '../../../../engine/types';
 import { initCore } from '../core/core';
-import { decayHeatAfterShutdown, equilibriumDecayHeat, totalDecayHeat } from '../../../../sim/shared/decayHeat';
+import { decayHeatAfterShutdown, equilibriumDecayHeat, totalDecayHeat } from '../core/decayHeat';
 import { IC_SPECS } from '../initialConditions';
 import {
   DECAY_HEAT_FRACTION,
@@ -41,6 +41,7 @@ export function plantInit(ic: InitialCondition): PlantInit {
 
 function buildInit(ic: InitialCondition): PlantInit {
   const spec = IC_SPECS[ic];
+  if (!spec) throw new Error(`Unit 1 has no starting state ${ic}`);
   // Heat to coolant: fission (at power) plus decay heat.
   const decay =
     spec.core.history.kind === 'equilibrium'

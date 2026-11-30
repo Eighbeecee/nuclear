@@ -2,7 +2,7 @@
 import type { Hint } from '../../sim/game/advisor';
 import type { UiContext } from '../context';
 import { h } from '../dom';
-import { SCREENS } from '../../plants/rbmk/ui/screens';
+import { plant } from '../plant';
 
 export function advisorHints(ctx: UiContext): Hint[] {
   const raw = ctx.value('ADVISOR.HINTS');
@@ -33,7 +33,7 @@ export function createAdvisorPanel(ctx: UiContext, opts: { enabled(): boolean; a
       el.hidden = !visible.length;
       list.replaceChildren(
         ...visible.map((x) => {
-          const screen = SCREENS.find((s) => s.id === x.screen);
+          const screen = plant().screens.find((s) => s.id === x.screen);
           const go = h('button', { type: 'button', className: 'adv-go', title: `Open the ${screen?.title ?? x.screen} screen` }, `${screen?.title ?? x.screen} ›`);
           go.onclick = () => ctx.show(x.screen);
           go.hidden = opts.active() === x.screen;

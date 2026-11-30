@@ -378,6 +378,27 @@ export function stepGrid(s: Unit1State, inputs: Readonly<InputValues>, dt: numbe
   }
 }
 
+/** The cost lines of the score breakdown, in the shared grid widgets' format. */
+export const GRID_COST_LINES: { key: keyof GridBreakdown; label: string; sign: 1 | -1 }[] = [
+  { key: 'revenue', label: 'Revenue', sign: 1 },
+  { key: 'imbalance', label: `Imbalance (outside ±${SCORE.tolerance} MWe)`, sign: -1 },
+  { key: 'trips', label: 'Reactor trips', sign: -1 },
+  { key: 'si', label: 'Safety injections', sign: -1 },
+  { key: 'violations', label: 'Time outside safety limits', sign: -1 },
+  { key: 'boron', label: 'Boron processing', sign: -1 },
+];
+
+/** Starting options for a session, and how the score works, for the UI (model extras). */
+export const GRID_STARTS = [
+  { ic: 'power-100', label: 'At 100 % power' },
+  { ic: 'hot-zero-power', label: 'At hot zero power (3 h to get on line)' },
+];
+export const GRID_SCORING = {
+  text: `Score = profit × difficulty multiplier. Base 1.0; +${SCORE.rodsManual} with rods in manual, +${SCORE.pressureManual} with pressure in manual (time-weighted), +${SCORE.randomFaults} with random faults, ${SCORE.autoDispatch} with auto-dispatch.`,
+  costs: GRID_COST_LINES.map(({ key, label }) => ({ key, label })),
+  emergencyLabel: 'Safety injection',
+};
+
 /** Session summary and forecast for the UI (serialised into GRID.STATE). */
 export function gridSummary(s: Unit1State): string {
   const run = s.grid;
@@ -400,11 +421,13 @@ export function gridSummary(s: Unit1State): string {
     elapsed: run.elapsed,
     duration: p.duration,
     money: run.money,
+    costs: GRID_COST_LINES.map((c) => ({ ...c, value: run.money[c.key] })),
     profit: profit(run),
     multiplier: averageMultiplier(run),
     score: score(run),
     trips: run.tripCount,
     si: run.siCount,
+    emergencies: run.siCount,
     violationSeconds: run.violationSeconds,
     energy: run.energy,
     requested: run.requested,

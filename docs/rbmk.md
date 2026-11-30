@@ -1,8 +1,10 @@
-# RBMK Simulator
+# Unit 2 — RBMK-1000
 
-"Unit 2": a browser-based simulator of an RBMK-1000 graphite-moderated channel reactor that one person can run. It is built on the framework of the [Unit 1 PWR simulator](https://github.com/Eighbeecee/nuclear-pwr): the same engine, multi-window support, modern and retro themes, scenarios, grid mode, tutorials, advisor and alarm sounds, with a new plant model.
+*Part of the [control room simulators](../README.md). This page covers Unit 2 in detail; the shared interface, crew sessions and development notes are in the main README.*
 
-**Status:** R0 to R12 are complete. See [PLAN.md](PLAN.md) for the design and milestones.
+"Unit 2": a browser-based simulator of an RBMK-1000 graphite-moderated channel reactor that one person can run. It is built on the framework of the [Unit 1 PWR simulator](pwr.md): the same engine, multi-window support, modern and retro themes, scenarios, grid mode, tutorials, advisor and alarm sounds, with a new plant model.
+
+**Status:** R0 to R12 are complete. See [the Unit 2 plan](rbmk-plan.md) for the design and milestones.
 
 - **R0:** the PWR code is copied in with its plant removed; the game layer (scenarios, faults, tutorials, advisor, grid mode) is plant-agnostic in `src/sim/game/`.
 - **R1:** the RBMK core. Point kinetics for the power amplitude with a coarse nodal shape (12 radial zones × 16 axial nodes); all 211 rods modelled individually along their height (absorber, graphite displacer, water columns; USP from below); per-node Doppler, void, graphite and coolant temperature feedback and xenon/samarium; both the 1986 and the upgraded core. The 1986 core shows the positive scram effect and a positive power coefficient at low power; the upgraded one does not. Rods are driven by group with hold-to-move buttons. AZ-5 trips on excess power and short period.
@@ -14,10 +16,10 @@
 - **R7:** scenarios and faults. Ten scenarios: startup to minimum controllable power, power ascension on one turbine, load following through the xenon pit, a restart in a xenon pit, an axial xenon oscillation, a pump trip, a turbine trip, a drum level channel failure, BRU-K failing at low power, and **26 April 1986**: the 1986 core at 200 MW in a deep xenon pit with a margin of about 7 rods, eight pumps running with four of them on turbine 2's rundown, and trips blocked. Following the test procedure, AZ-5 destroys the core within seconds through the positive scram effect and the void feedback; inserting the manual groups one at a time shuts it down safely. A debrief explains what happened. Eleven faults (pump trip, loss of offsite power, feed pumps, emergency feed, stuck feed valve, a lying level channel, BRU-K and BRU-A failures, regulator drive failure, spurious turbine trip and AZ-5) can be injected in the sandbox. Saves export, import and quick-save as before.
 
 - **R8:** tutorials, advisor and grid mode. Five tutorials (heat-up and circulation, the approach to criticality, raising power with a turbine on line, shutting down, the reactivity margin and xenon), each with a playthrough test. Fourteen advisor rules for the RBMK: the margin, the 1986 core's positive power coefficient, pump cavitation, drum levels, axial offset, radial tilt by zone, regulator limits, AZ rod cocking, blocked trips and more. Grid mode on a 50 Hz grid: four profiles, three starts, a higher multiplier for running the rods or drum levels by hand, penalties for the margin, axial offset and fuel temperature limits, random faults, and auto-dispatch through the reactor setpoint. Drum blowdown, so a heat-up can hold drum level.
-- **R9:** balance and polish. A balance test pins the plan's key numbers for both cores; the [operator guide](docs/operator-guide.md) covers the plant, protection, procedures and transients. A plant step takes about 0.2 ms, so 100× uses well under half a core (0.3 ms after R10).
+- **R9:** balance and polish. A balance test pins the plan's key numbers for both cores; the [operator guide](rbmk-operator-guide.md) covers the plant, protection, procedures and transients. A plant step takes about 0.2 ms, so 100× uses well under half a core (0.3 ms after R10).
 - **R10:** a finer core: 24 axial levels × 24 radial cells (each control zone split into an inner and an outer half, on a general polar mesh), with the shape re-solved every step during fast transients and the feedback sub-cycled while the plant is quiet.
 - **R11:** graded damage: dryout, cladding temperature and failure, fuel enthalpy and fragmentation, pressure-tube rupture, and reactor-space overpressure (the only end of the run); AZ-5 on reactor-space pressure; damage tags, alarms and a Fuel and channel integrity panel.
-- **R12:** shared sessions: several people on different computers and networks run the plant as a crew. See [Shared sessions](#shared-sessions).
+- **R12:** shared sessions: several people on different computers and networks run the plant as a crew. See [Shared sessions](../README.md#shared-sessions).
 
 ## Shared sessions
 
@@ -49,15 +51,6 @@ How it works: the host's browser runs the one and only simulation, and each pers
 
 The sandbox uses the upgraded core; scenarios choose (the 1986 test uses the 1986 core).
 
-## Development
-
-```bash
-npm ci
-npm run dev        # http://localhost:5173
-npm run check      # lint + typecheck + tests
-npm run build
-```
-
 ## Layout
 
 | Path | Contents |
@@ -65,20 +58,14 @@ npm run build
 | `src/engine/` | Model-agnostic runtime: fixed-step engine, history, Web Worker hosts, multi-window hub, client |
 | `src/engine/session/`, `src/ui/session/` | Shared sessions: roles and areas, host and joiner sides, WebRTC and invitation codes; the crew panel and join screen |
 | `src/sim/game/` | Plant-agnostic game layer: scenarios, faults, tutorials, advisor, grid mode (`game.ts` wires them into a model) |
-| `src/sim/core/` | Reusable core physics: point kinetics, decay heat, poisons, fuel |
+| `src/plants/rbmk/sim/core/` | Point kinetics, decay heat and poisons with Unit 2's constants |
 | `src/sim/water/` | IAPWS-97 water and steam tables |
 | `docs/` | The operator guide |
-| `src/sim/rbmk/` | The Unit 2 plant model: lattice (`lattice.ts`), rods along their height (`rods.ts`), nodal shape solver (`nodal.ts`), core (`core.ts`), fuel channels (`channels.ts`), circulation loops and drums (`circulation.ts`), steam header and pressure regulator (`steam.ts`), turbines (`turbine.ts`), feedwater (`feed.ts`), faults (`faults.ts`), damage (`damage.ts`), scenarios (`scenarios.ts`), tutorials (`tutorials.ts`), advisor rules (`advisor.ts`), grid mode (`grid.ts`) and starting states with a power history (`history.ts`), rod selection and regulator (`control.ts`), AZ-5, stepbacks and ECCS (`protection.ts`), starting states (`init.ts`) |
+| `src/plants/rbmk/sim/` | The Unit 2 plant model: lattice (`lattice.ts`), rods along their height (`rods.ts`), nodal shape solver (`nodal.ts`), core (`core.ts`), fuel channels (`channels.ts`), circulation loops and drums (`circulation.ts`), steam header and pressure regulator (`steam.ts`), turbines (`turbine.ts`), feedwater (`feed.ts`), faults (`faults.ts`), damage (`damage.ts`), scenarios (`scenarios.ts`), tutorials (`tutorials.ts`), advisor rules (`advisor.ts`), grid mode (`grid.ts`) and starting states with a power history (`history.ts`), rod selection and regulator (`control.ts`), AZ-5, stepbacks and ECCS (`protection.ts`), starting states (`init.ts`) |
 | `src/control/` | Controllers and protection logic (annunciator) |
 | `src/ui/layout/` | Screens as data (`screens.ts`) and the plant-specific shell settings (`plant.ts`: header readings, trip status, keys) |
 | `src/ui/modern/`, `src/ui/retro/` | The two renderers |
 | `src/ui/sounds/` | Alarm sounds |
 | `tests/` | Vitest |
 
-## Deployment
-
-Pushes to `main` deploy to GitHub Pages through `.github/workflows/pages.yml` once Pages is enabled (**Settings → Pages → Source: GitHub Actions**).
-
-**TURN (optional).** Shared sessions need no server of your own. If people cannot connect directly, a hosted TURN service with a free tier can be pasted into **Crew → Connection settings** as JSON (`[{"urls": "turn:…", "username": "…", "credential": "…"}]`).
-
-**Checking sessions end to end:** `npm run e2e:session` builds the site and runs a host and joiners in separate Chromium profiles over real WebRTC: room codes through two local Nostr relays (one of them dropping every other message), invitation codes, areas, named log entries, rejoining after a reload, hand-over and ending a session. It needs Playwright.
+Development, deployment and the shared code are described in the [main README](../README.md).

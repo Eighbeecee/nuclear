@@ -6,7 +6,7 @@ import type { TagValues } from '../../../../engine/types';
 import { decayHeatPower, fissionPower, fuelCentreline, keff, thermalPower } from '../core/core';
 import { dopplerCoefficient, moderatorCoefficient } from '../core/feedback';
 import { intermediateRangeAmps, periodFromSur, powerRangePct, sourceRangeCps } from '../core/instruments';
-import { equilibriumXenon } from '../../../../sim/shared/poisons';
+import { equilibriumXenon } from '../core/poisons';
 import { overlapCounter } from '../core/rods';
 import { BANKS, GAMMA_I, LAMBDA_I, LOOP_FLOW_RATED, N_LOOPS, RATED_THERMAL_MW } from '../params';
 import { makeupLabel } from '../primary/cvcs';

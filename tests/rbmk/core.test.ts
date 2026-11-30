@@ -1,6 +1,6 @@
+import { UNIT2_INITIAL_CONDITIONS } from '../../src/plants/rbmk/sim/index';
 import { describe, expect, it } from 'vitest';
 import { SimEngine } from '../../src/engine/engine';
-import { INITIAL_CONDITIONS } from '../../src/engine/types';
 import { AXIAL_NODES, CELLS, CHANNEL_PRESSURE, ROD_COUNT, ZONES, type CoreDesign } from '../../src/plants/rbmk/sim/params';
 import { createUnit2Model, type Unit2State } from '../../src/plants/rbmk/sim';
 
@@ -100,7 +100,7 @@ describe('nodal shape', () => {
 
 describe('core physics', () => {
   it.each(['upgrade', '1986'] as const)('%s: every starting state holds steady', (design: CoreDesign) => {
-    for (const ic of INITIAL_CONDITIONS) {
+    for (const ic of UNIT2_INITIAL_CONDITIONS) {
       const c = coreAt(ic, design);
       const n0 = c.kinetics.n;
       const rho0 = c.rho;

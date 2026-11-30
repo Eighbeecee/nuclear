@@ -4,8 +4,8 @@
  * `sequential`, objectives must be met in order.
  */
 import type { InitialCondition, InputValues, TagValues } from '../../../../engine/types';
-import { decayHeatAfterShutdown } from '../../../../sim/shared/decayHeat';
-import { equilibriumPoisons, stepPoisons } from '../../../../sim/shared/poisons';
+import { decayHeatAfterShutdown } from '../core/decayHeat';
+import { equilibriumPoisons, stepPoisons } from '../core/poisons';
 import type { FaultId } from './faults';
 import type { Unit1State } from './state';
 

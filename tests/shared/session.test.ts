@@ -9,7 +9,6 @@ import { WireDecoder, encodeWire, linkPair, type Wire } from '../../src/engine/s
 import { createDemoModel } from '../fixtures/demoModel';
 
 const CONFIG: SessionConfig = {
-  app: 'demo',
   areas: [{ id: 'loop', label: 'Loop', groups: ['Demo'], commands: ['loop.'] }],
   openInputs: ['DEMO.TRIP'],
 };
@@ -239,7 +238,7 @@ describe('shared session', () => {
     const s = setup();
     const [a, b] = linkPair();
     const events: JoinEvent[] = [];
-    const js = new JoinSession({ config: { ...CONFIG, app: 'other' }, name: 'Eve', onEvent: (e) => events.push(e) });
+    const js = new JoinSession({ config: CONFIG, app: 'other', name: 'Eve', onEvent: (e) => events.push(e) });
     s.host.addLink(a);
     js.attach(b);
     await flush();

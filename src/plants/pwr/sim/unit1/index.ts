@@ -2,10 +2,10 @@
  * Unit 1 plant model: reactor core, reactor coolant system, pressurizer, CVCS,
  * RHR, secondary plant, automatic controls, reactor protection, ESF and alarms.
  */
-import type { CommandResult, InputValues, PlantModel, StepContext } from '../../../../engine/types';
+import type { CommandResult, InputValues, PlantModel, StepContext, InitialCondition } from '../../../../engine/types';
 import { tripTurbine } from '../secondary/turbine';
 import { FAULTS, type FaultId } from './faults';
-import { GRID_PROFILES, newGridRun, SCORE } from './grid';
+import { GRID_PROFILES, GRID_SCORING, GRID_STARTS, newGridRun } from './grid';
 import { newScenarioRun } from './scenarioRunner';
 import { newTutorialRun, tutorialNavigate } from './tutorialRunner';
 import { tutorialById, TUTORIALS } from './tutorials';
@@ -21,10 +21,14 @@ import { TAGS } from './tags';
 
 export type { Unit1State } from './state';
 
+/** Starting states this plant offers, in menu order. */
+export const UNIT1_INITIAL_CONDITIONS = ['cold-shutdown', 'hot-standby', 'hot-zero-power', 'power-50', 'power-100'] as const satisfies readonly InitialCondition[];
+
 export function createUnit1Model(): PlantModel<Unit1State> {
   return {
     id: 'unit1-pwr',
     name: 'Unit 1 PWR',
+    initialConditions: UNIT1_INITIAL_CONDITIONS,
     dt: 0.05,
     tags: TAGS,
     inputs: INPUTS,
@@ -36,7 +40,8 @@ export function createUnit1Model(): PlantModel<Unit1State> {
     extras: () => ({
       faults: FAULTS.map(({ id, label, group, description }) => ({ id, label, group, description })),
       gridProfiles: GRID_PROFILES.map(({ id, title, summary, duration }) => ({ id, title, summary, duration })),
-      gridScoring: SCORE,
+      gridStarts: GRID_STARTS,
+      gridScoring: GRID_SCORING,
       tutorials: TUTORIALS.map((t) => ({ id: t.id, title: t.title, summary: t.summary, ic: t.ic, minutes: t.minutes, steps: t.steps.length })),
       scenarios: SCENARIOS.map((d) => ({
         id: d.id,

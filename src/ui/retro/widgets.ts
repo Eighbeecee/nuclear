@@ -10,7 +10,7 @@ import { h, svg } from '../dom';
 import { formatValue } from '../format';
 import type { Widget } from '../layout/types';
 import type { Rendered } from '../modern/widgets';
-import { axialMeters, rodDialPanel, rodLightPanel, selectedRodsPanel, zonePowerPanel } from '../../plants/rbmk/ui/rbmkDesk';
+import { plant } from '../plant';
 
 const NOOP = () => {};
 
@@ -23,7 +23,7 @@ function inputDef(ctx: UiContext, id: string): InputDef {
   return d;
 }
 /** Engraved black label plate. */
-const plate = (text: string) => h('div', { className: 'rw-plate' }, text);
+export const plate = (text: string) => h('div', { className: 'rw-plate' }, text);
 
 export function retroWidget(w: Widget, ctx: UiContext): Rendered | undefined {
   switch (w.kind) {
@@ -44,18 +44,9 @@ export function retroWidget(w: Widget, ctx: UiContext): Rendered | undefined {
       return pushbutton(w, ctx);
     case 'slider':
       return setpoint(w, ctx);
-    case 'rodMap':
-      return rodLightPanel(ctx);
-    case 'rodDials':
-      return rodDialPanel(ctx);
-    case 'zoneMap':
-      return zonePowerPanel(ctx);
-    case 'selectedRods':
-      return selectedRodsPanel(ctx);
-    case 'axialShape':
-      return axialMeters(ctx);
     default:
-      return undefined;
+      // The plant's own panel hardware, if it has any for this widget.
+      return plant().retroWidget(w, ctx);
   }
 }
 

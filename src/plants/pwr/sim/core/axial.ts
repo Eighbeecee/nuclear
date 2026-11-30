@@ -16,7 +16,7 @@
  */
 import { AXIAL_EXTRAPOLATION, AXIAL_MIGRATION_AREA, AXIAL_NODES, BANKS, CORE_HEIGHT, ROD_STEPS, XENON_EQ100_PCM } from '../params';
 import { dopplerCoefficient, moderatorCoefficient } from './feedback';
-import { equilibriumPoisons, equilibriumXenon, shutdownPoisons, stepPoisons, type PoisonState } from '../../../../sim/shared/poisons';
+import { equilibriumPoisons, equilibriumXenon, shutdownPoisons, stepPoisons, type PoisonState } from './poisons';
 
 const N = AXIAL_NODES;
 const DZ = CORE_HEIGHT / N;

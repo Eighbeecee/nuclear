@@ -5,6 +5,8 @@ import type { InitialCondition, InputValue, Snapshot } from './types';
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void };
 
 export interface ClientOptions {
+  /** Which plant to run in a local worker ('pwr' or 'rbmk'). Not used with `port`. */
+  plant?: string;
   /**
    * Session id. When set and the browser supports SharedWorker, every window
    * with the same session shares one simulation (multi-monitor use).
@@ -59,7 +61,7 @@ export class SimClient {
       if (e.data.type === 'ready') {
         this.meta = e.data.meta;
         resolveReady(e.data.meta);
-      }
+      } else if (e.data.type === 'error' && !this.meta) rejectReady(new Error(e.data.message));
       this.dispatch(e.data);
     };
 
@@ -73,7 +75,7 @@ export class SimClient {
     } else if (options.session && typeof SharedWorker !== 'undefined') {
       const sw = new SharedWorker(new URL('./sharedWorker.ts', import.meta.url), {
         type: 'module',
-        name: `unit1-${options.session}`,
+        name: `${options.plant ?? ''}:${options.session}`,
       });
       sw.onerror = () => rejectReady(new Error('Simulation worker failed to start'));
       sw.port.onmessage = onMessage;
@@ -83,7 +85,7 @@ export class SimClient {
       this.shared = true;
       addEventListener('pagehide', () => sw.port.postMessage({ type: 'bye' } satisfies ToSim));
     } else {
-      const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: options.plant ?? '' });
       w.onerror = (e) => rejectReady(new Error(e.message || 'Simulation worker failed to start'));
       w.onmessage = onMessage;
       this.port = w;

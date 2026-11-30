@@ -5,13 +5,13 @@
  * (through two local Nostr relays, one of which drops every other message)
  * and by invitation and reply codes.
  *
- *   npm run build && node scripts/e2e-session.mjs [--shots DIR]
+ *   npm run build && node scripts/e2e-session.mjs --plant pwr|rbmk [--shots DIR]
  *
  * Needs Playwright with Chromium. Starts `vite preview` and the relays itself.
  */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { createNostrRelay } from './nostr-relay.mjs';
 
 const require = createRequire(import.meta.url);
@@ -19,9 +19,8 @@ const { chromium } = require('playwright');
 
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : undefined;
 if (shots) mkdirSync(shots, { recursive: true });
-const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const RBMK = pkg.name.includes('rbmk');
-const APP = RBMK ? 'unit2-rbmk' : 'unit1-pwr';
+const PLANT = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : 'pwr';
+const RBMK = PLANT === 'rbmk';
 /** The joiner's area, and what the manual trip is called in the event log. */
 const AREA = 'Reactor and protection';
 const TRIP = RBMK ? 'AZ-5 (emergency shutdown)' : 'Reactor trip';
@@ -49,7 +48,7 @@ const check = (ok, what) => {
 
 async function person(name) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
-  await ctx.addInitScript(([app, n, r]) => localStorage.setItem(`${app}.crew`, JSON.stringify({ name: n, relays: r, ice: '' })), [APP, name, RELAYS]);
+  await ctx.addInitScript(([n, r]) => localStorage.setItem('unit.crew', JSON.stringify({ name: n, relays: r, ice: '' })), [name, RELAYS]);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => failures.push(`${name}: page error ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && console.log(`  [${name} console] ${m.text()}`));
@@ -97,7 +96,7 @@ async function invite(host, joiner) {
 }
 
 async function startHosting(page) {
-  await page.goto(BASE);
+  await page.goto(`${BASE}?plant=${PLANT}`);
   await page.locator('.crew-btn').waitFor({ timeout: 30_000 });
   await page.locator('.crew-btn').click();
   await page.getByRole('button', { name: 'Start a session' }).click();

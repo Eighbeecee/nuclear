@@ -3,7 +3,7 @@
  * nodal shape, 211 rods, feedback, poisons) over a fixed-flow coolant boundary,
  * AZ-5 on power and period, alarms and the game layer.
  */
-import type { CommandResult, InputValues, PlantModel, StepContext } from '../../../engine/types';
+import type { CommandResult, InputValues, PlantModel, StepContext, InitialCondition } from '../../../engine/types';
 import { gameCommand, gameExtras } from '../../../sim/game/game';
 import { GAME } from './game';
 import { plantInit } from './init';
@@ -17,10 +17,14 @@ import { plantCommand } from './commands';
 
 export type { Unit2State } from './state';
 
+/** Starting states this plant offers, in menu order. */
+export const UNIT2_INITIAL_CONDITIONS = ['cold-shutdown', 'hot-standby', 'low-power', 'power-50', 'power-100'] as const satisfies readonly InitialCondition[];
+
 export function createUnit2Model(): PlantModel<Unit2State> {
   return {
     id: 'unit2-rbmk',
     name: 'Unit 2 RBMK',
+    initialConditions: UNIT2_INITIAL_CONDITIONS,
     dt: 0.05,
     tags: TAGS,
     inputs: INPUTS,

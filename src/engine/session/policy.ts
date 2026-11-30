@@ -23,8 +23,6 @@ export interface AreaDef {
 
 /** A plant's session layout. */
 export interface SessionConfig {
-  /** Identifies the simulator, so a joiner cannot connect to the other plant's host. */
-  app: string;
   areas: AreaDef[];
   /** Controls any operator may use whatever they hold (alarm acknowledge, the manual trip). */
   openInputs: string[];

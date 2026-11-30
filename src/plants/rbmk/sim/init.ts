@@ -1,7 +1,7 @@
 /** Starting states for Unit 2: the core, both circulation loops, the steam side and feedwater, all steady. */
 import { initAnnunciator } from '../../../control/annunciator';
 import type { InitialCondition, InputValues } from '../../../engine/types';
-import { decayHeatAfterShutdown, totalDecayHeat } from '../../../sim/shared/decayHeat';
+import { decayHeatAfterShutdown, totalDecayHeat } from './core/decayHeat';
 import { newGameState } from '../../../sim/game/game';
 import {
   CHANNEL_PRESSURE,
@@ -58,7 +58,8 @@ export interface PlantSpec {
   reg?: number;
 }
 
-const SPECS: Record<InitialCondition, PlantSpec> = {
+/** Unit 2's starting states (its low-power state is 'low-power', about 5 %). */
+const STATES: Partial<Record<InitialCondition, PlantSpec>> = {
   'power-100': { power: 1, poisons: 'equilibrium', pumps: 3, pressure: CHANNEL_PRESSURE, cooldown: false, turbines: true, rho: 0 },
   'power-50': { power: 0.5, poisons: 'equilibrium', pumps: 3, pressure: CHANNEL_PRESSURE, cooldown: false, turbines: true, rho: 0 },
   'low-power': { power: 0.05, poisons: 'equilibrium', pumps: 3, pressure: CHANNEL_PRESSURE, cooldown: false, turbines: false, rho: 0 },
@@ -152,12 +153,18 @@ function built(sp: PlantSpec, design: CoreDesign, key: string): Built {
 }
 
 /** The core alone at a starting condition (for tests and scenario setups). */
-export const coreAt = (ic: InitialCondition, design: CoreDesign = DEFAULT_DESIGN): CoreState => built(SPECS[ic], design, ic).core;
+function spec(ic: InitialCondition): PlantSpec {
+  const s = STATES[ic];
+  if (!s) throw new Error(`Unit 2 has no starting state ${ic}`);
+  return s;
+}
 
-export const plantInit = (ic: InitialCondition, design: CoreDesign = DEFAULT_DESIGN) => plantFromSpec(SPECS[ic], design, ic);
+export const coreAt = (ic: InitialCondition, design: CoreDesign = DEFAULT_DESIGN): CoreState => built(spec(ic), design, ic).core;
+
+export const plantInit = (ic: InitialCondition, design: CoreDesign = DEFAULT_DESIGN) => plantFromSpec(spec(ic), design, ic);
 
 /** The spec of a standard starting condition (for scenarios that vary one). */
-export const specOf = (ic: InitialCondition): PlantSpec => ({ ...SPECS[ic] });
+export const specOf = (ic: InitialCondition): PlantSpec => ({ ...spec(ic) });
 
 /**
  * A plant built from a spec. `key` names the spec for the cache (building

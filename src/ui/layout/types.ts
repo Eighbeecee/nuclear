@@ -26,14 +26,26 @@ export type Widget =
   /** Push button. Momentary inputs are held while pressed. */
   | { kind: 'button'; input: string; label?: string; style?: 'danger' | 'primary' | 'normal' }
   | { kind: 'trend'; title: string; pens: Pen[]; unit?: string; min?: number; max?: number; log?: boolean; height?: number }
-  /** Composite widgets with bespoke rendering. */
+  /**
+   * Plant widgets with bespoke rendering, drawn by the plant (PlantDef). Both
+   * plants have a `mimic` and an `axialShape`, each its own.
+   */
+  | { kind: 'mimic' }
+  | { kind: 'axialShape' }
+  // Unit 1 (PWR)
+  | { kind: 'rods' }
+  | { kind: 'reactivity' }
+  | { kind: 'permissives' }
+  | { kind: 'trips' }
+  /** Inverse count-rate (1/M) plot for the approach to criticality. */
+  | { kind: 'invm' }
+  // Unit 2 (RBMK)
   | { kind: 'rodMap' }
   | { kind: 'selectedRods' }
-  | { kind: 'axialShape' }
   | { kind: 'zoneMap' }
   /** Every rod's position on a small dial, in its lattice place. */
   | { kind: 'rodDials' }
-  | { kind: 'mimic' }
+  // Shared game widgets
   | { kind: 'scenario' }
   | { kind: 'scenarioList' }
   | { kind: 'faults' }

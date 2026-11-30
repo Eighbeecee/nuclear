@@ -1,9 +1,9 @@
 {
-  "name": "unit1-pwr-simulator",
+  "name": "control-room-simulators",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "PWR nuclear plant simulator (Unit 1), single operator or a shared crew",
+  "description": "Browser control-room simulators: Unit 1 (PWR) and Unit 2 (RBMK), alone or as a crew",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "check": "npm run lint && npm run typecheck && npm test",
-    "e2e:session": "vite build && node scripts/e2e-session.mjs"
+    "e2e:session": "vite build && node scripts/e2e-session.mjs --plant pwr && node scripts/e2e-session.mjs --plant rbmk"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

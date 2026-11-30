@@ -1,0 +1,13 @@
+/** Plant models for the simulation worker, each loaded only when asked for. */
+import type { PlantModel } from '../engine/types';
+
+export async function loadPlantModel(id: string): Promise<PlantModel<unknown>> {
+  switch (id) {
+    case 'pwr':
+      return (await import('./pwr/sim/unit1/index')).createUnit1Model() as PlantModel<unknown>;
+    case 'rbmk':
+      return (await import('./rbmk/sim/index')).createUnit2Model() as PlantModel<unknown>;
+    default:
+      throw new Error(`Unknown plant: ${id}`);
+  }
+}

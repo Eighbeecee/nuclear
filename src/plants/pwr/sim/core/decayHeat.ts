@@ -4,7 +4,7 @@
  * At equilibrium Σ Dₖ = Σ aₖ · P_fission (about 6 %). After shutdown it decays along
  * the Way–Wigner fit.
  */
-import { DECAY_HEAT_AMPLITUDE, DECAY_HEAT_LAMBDA } from '../../plants/pwr/sim/params';
+import { DECAY_HEAT_AMPLITUDE, DECAY_HEAT_LAMBDA } from '../params';
 
 export type DecayHeatState = number[];
 

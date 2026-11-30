@@ -1,6 +1,7 @@
+import { UNIT1_INITIAL_CONDITIONS } from '../../src/plants/pwr/sim/unit1/index';
 import { describe, expect, it } from 'vitest';
 import { SimEngine } from '../../src/engine/engine';
-import { INITIAL_CONDITIONS, type InitialCondition, type SimEvent } from '../../src/engine/types';
+import { type InitialCondition, type SimEvent } from '../../src/engine/types';
 import { computeReactivity } from '../../src/plants/pwr/sim/core/core';
 import { makeRods } from '../../src/plants/pwr/sim/core/rods';
 import { ECP_COUNTER } from '../../src/plants/pwr/sim/initialConditions';
@@ -27,7 +28,7 @@ function plant(ic: InitialCondition) {
 }
 
 describe('initial conditions', () => {
-  it.each(INITIAL_CONDITIONS)('%s is steady for 10 minutes', (ic) => {
+  it.each(UNIT1_INITIAL_CONDITIONS)('%s is steady for 10 minutes', (ic) => {
     const p = plant(ic);
     const a = p.e.readTags();
     p.run(600);

@@ -33,15 +33,19 @@ export interface InputDef extends TagDef {
   default: InputValue;
   /** Slider step for analog inputs. */
   step?: number;
-  /** Choices for `select` inputs; the input value is the option's numeric value. */
-  options?: { value: number; label: string }[];
+  /**
+   * Choices for `select` inputs; the input value is the option's numeric value.
+   * `short` is an engraved legend for panel keys (e.g. "3" for "Manual group 3").
+   */
+  options?: { value: number; label: string; short?: string }[];
 }
 
-/** Plant starting states available from the sandbox. */
+/** Plant starting states; each model lists the ones it offers (`PlantModel.initialConditions`). */
 export const INITIAL_CONDITIONS = [
   'cold-shutdown',
   'hot-standby',
   'hot-zero-power',
+  'low-power',
   'power-50',
   'power-100',
 ] as const;
@@ -51,6 +55,7 @@ export const INITIAL_CONDITION_LABELS: Record<InitialCondition, string> = {
   'cold-shutdown': 'Cold shutdown',
   'hot-standby': 'Hot standby',
   'hot-zero-power': 'Hot zero power',
+  'low-power': 'Low power (about 5 %)',
   'power-50': '50% power',
   'power-100': '100% power',
 };
@@ -81,6 +86,8 @@ export interface PlantModel<S> {
   readonly dt: number;
   readonly tags: readonly TagDef[];
   readonly inputs: readonly InputDef[];
+  /** Starting states this plant offers, in menu order (default: all). */
+  readonly initialConditions?: readonly InitialCondition[];
   init(ic: InitialCondition): S;
   /** Optional: input values appropriate to an initial condition (e.g. pumps running at power). */
   initInputs?(ic: InitialCondition): Partial<InputValues>;

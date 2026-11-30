@@ -35,7 +35,8 @@ export interface PlantIcSpec {
 
 const SHUTDOWN_DAYS = 14;
 
-export const IC_SPECS: Record<InitialCondition, PlantIcSpec> = {
+/** Unit 1's starting states (it has no 'low-power'; its low-power state is hot zero power). */
+export const IC_SPECS: Partial<Record<InitialCondition, PlantIcSpec>> = {
   'cold-shutdown': {
     label: 'Cold shutdown',
     power: 0,

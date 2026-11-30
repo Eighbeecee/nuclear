@@ -19,11 +19,11 @@ import {
   stepDecayHeat,
   totalDecayHeat,
   type DecayHeatState,
-} from '../../../../sim/shared/decayHeat';
+} from './decayHeat';
 import { boronReactivity, dopplerReactivity, moderatorReactivity } from './feedback';
 import { steadyFuel, stepFuel, type FuelState } from './fuel';
 import { initNis, stepNis, type NisState } from './instruments';
-import { kineticsEquilibrium, stepKinetics, type KineticsState } from '../../../../sim/shared/kinetics';
+import { kineticsEquilibrium, stepKinetics, type KineticsState } from './kinetics';
 import {
   equilibriumPoisons,
   samariumReactivity,
@@ -31,7 +31,7 @@ import {
   stepPoisons,
   xenonReactivity,
   type PoisonState,
-} from '../../../../sim/shared/poisons';
+} from './poisons';
 import { makeRods, stepRods, totalRodReactivity, type RodCommand, type RodState } from './rods';
 
 export interface CoreState {

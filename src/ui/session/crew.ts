@@ -15,7 +15,7 @@ import type { JoinSession } from '../../engine/session/joinSession';
 import type { SessionConfig } from '../../engine/session/policy';
 import { hostRoom, relayList, type HostedRoom } from '../../engine/session/nostr';
 import { DEFAULT_ICE, createInvite, type PendingInvite } from '../../engine/session/rtc';
-import { DEFAULT_RULES, type Access, type HandoverPerson, type SessionRules } from '../../engine/session/wire';
+import { DEFAULT_RULES, SESSION_APP, type Access, type HandoverPerson, type SessionRules } from '../../engine/session/wire';
 
 export interface CrewPrefs {
   name: string;
@@ -25,44 +25,48 @@ export interface CrewPrefs {
   ice: string;
 }
 
-const prefsKey = (app: string) => `${app}.crew`;
-const tokenKey = (app: string) => `${app}.crew.token`;
+/** Crew settings are shared by both plants. */
+const PREFS_KEY = 'unit.crew';
+/** Where each plant kept them before the two apps were combined (read once if nothing newer). */
+const OLD_PREFS_KEYS = ['unit1-pwr.crew', 'unit2-rbmk.crew'];
+const TOKEN_KEY = 'unit.crew.token';
 
 /**
  * This tab's place in a crew: sent when joining, so a host who knows it (after
  * a dropped connection, a reload or a hand-over) lets the person straight back
  * in with the same areas.
  */
-export function readToken(app: string): string | undefined {
+export function readToken(): string | undefined {
   try {
-    return sessionStorage.getItem(tokenKey(app)) ?? undefined;
+    return sessionStorage.getItem(TOKEN_KEY) ?? undefined;
   } catch {
     return undefined;
   }
 }
 
-export function writeToken(app: string, token: string | undefined): void {
+export function writeToken(token: string | undefined): void {
   if (!token) return;
   try {
-    sessionStorage.setItem(tokenKey(app), token);
+    sessionStorage.setItem(TOKEN_KEY, token);
   } catch {
     /* storage unavailable: the host will be asked again */
   }
 }
 
-export function loadCrewPrefs(app: string): CrewPrefs {
+export function loadCrewPrefs(): CrewPrefs {
   let saved: Partial<CrewPrefs> = {};
   try {
-    saved = JSON.parse(localStorage.getItem(prefsKey(app)) ?? '{}') as Partial<CrewPrefs>;
+    const raw = localStorage.getItem(PREFS_KEY) ?? OLD_PREFS_KEYS.map((k) => localStorage.getItem(k)).find(Boolean) ?? '{}';
+    saved = JSON.parse(raw) as Partial<CrewPrefs>;
   } catch {
     /* storage unavailable */
   }
   return { name: saved.name ?? '', relays: saved.relays ?? '', ice: saved.ice ?? '' };
 }
 
-export function saveCrewPrefs(app: string, prefs: CrewPrefs): void {
+export function saveCrewPrefs(prefs: CrewPrefs): void {
   try {
-    localStorage.setItem(prefsKey(app), JSON.stringify(prefs));
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   } catch {
     /* storage unavailable */
   }
@@ -140,7 +144,7 @@ export class Crew {
   }
 
   get prefs(): CrewPrefs {
-    return loadCrewPrefs(this.config.app);
+    return loadCrewPrefs();
   }
 
   onChange(fn: () => void): () => void {
@@ -231,7 +235,7 @@ export class Crew {
     const host = this.host;
     this.roomError = '';
     this.opening = hostRoom(
-      this.config.app,
+      SESSION_APP,
       relayList(this.prefs.relays),
       { iceServers: iceServers(this.prefs) },
       (link) => host.addLink(link),
@@ -319,7 +323,7 @@ export class Crew {
   private handoverDone(next: { token: string; to: string; room?: string }): void {
     this.stopHosting();
     // Keep a place in the new host's crew: they let this tab straight in with the token.
-    writeToken(this.config.app, next.token);
+    writeToken(next.token);
     if (next.room) {
       this.notice(`The plant is now with ${next.to}; joining their session…`);
       setTimeout(() => location.assign(joinUrl(next.room!)), 800);

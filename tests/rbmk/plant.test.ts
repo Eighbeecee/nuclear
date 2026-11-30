@@ -1,6 +1,7 @@
+import { UNIT2_INITIAL_CONDITIONS } from '../../src/plants/rbmk/sim/index';
 import { describe, expect, it } from 'vitest';
 import { SimEngine } from '../../src/engine/engine';
-import { INITIAL_CONDITIONS, type InitialCondition } from '../../src/engine/types';
+import { type InitialCondition } from '../../src/engine/types';
 import { CHANNEL_PRESSURE, HALF_RATED_FLOW, SAFETY_VALVE_SETPOINT } from '../../src/plants/rbmk/sim/params';
 import { createUnit2Model, type Unit2State } from '../../src/plants/rbmk/sim';
 import { PRESS_BRUK } from '../../src/plants/rbmk/sim/steam';
@@ -25,7 +26,7 @@ function plant(ic: InitialCondition) {
 }
 
 describe('circulation, steam and feed', () => {
-  it.each(INITIAL_CONDITIONS)('%s: the whole plant holds steady for two minutes', (ic) => {
+  it.each(UNIT2_INITIAL_CONDITIONS)('%s: the whole plant holds steady for two minutes', (ic) => {
     const p = plant(ic);
     const before = { n: p.s().core.kinetics.n, p: p.tag('DRUM.1.PRESS'), level: p.tag('DRUM.1.LEVEL'), flow: p.tag('LOOP.1.FLOW'), mwe: p.tag('GEN.MWE') };
     p.run(120);

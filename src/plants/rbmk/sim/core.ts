@@ -9,9 +9,9 @@
  * void and poisons follow the node powers. The shape is re-solved every
  * SHAPE_INTERVAL of simulated time, or sooner when reactivity has moved.
  */
-import { decayHeatAfterShutdown, equilibriumDecayHeat, stepDecayHeat, totalDecayHeat, type DecayHeatState } from '../../../sim/shared/decayHeat';
-import { kineticsEquilibrium, stepKinetics, type KineticsState } from '../../../sim/shared/kinetics';
-import { equilibriumPoisons, equilibriumXenon, shutdownPoisons, stepPoisons, type PoisonState } from '../../../sim/shared/poisons';
+import { decayHeatAfterShutdown, equilibriumDecayHeat, stepDecayHeat, totalDecayHeat, type DecayHeatState } from './core/decayHeat';
+import { kineticsEquilibrium, stepKinetics, type KineticsState } from './core/kinetics';
+import { equilibriumPoisons, equilibriumXenon, shutdownPoisons, stepPoisons, type PoisonState } from './core/poisons';
 import {
   AXIAL_NODES,
   CELLS,

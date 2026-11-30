@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decayHeatAfterShutdown, totalDecayHeat } from '../../src/sim/shared/decayHeat';
+import { decayHeatAfterShutdown, totalDecayHeat } from '../../src/plants/pwr/sim/core/decayHeat';
 import {
   boronReactivity,
   dopplerCoefficient,
@@ -7,7 +7,7 @@ import {
   moderatorCoefficient,
   moderatorReactivity,
 } from '../../src/plants/pwr/sim/core/feedback';
-import { equilibriumPoisons, stepPoisons, xenonReactivity } from '../../src/sim/shared/poisons';
+import { equilibriumPoisons, stepPoisons, xenonReactivity } from '../../src/plants/pwr/sim/core/poisons';
 import { DECAY_HEAT_FRACTION, MTC_BASE, T_REF_MOD, XENON_EQ100_PCM } from '../../src/plants/pwr/sim/params';
 
 describe('temperature and boron feedback', () => {

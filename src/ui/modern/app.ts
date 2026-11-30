@@ -2,13 +2,14 @@
 import type { SimClient } from '../../engine/client';
 import { TIME_SCALES } from '../../engine/engine';
 import type { Frame, ModelMeta } from '../../engine/protocol';
-import { INITIAL_CONDITIONS, INITIAL_CONDITION_LABELS, type InitialCondition, type Snapshot } from '../../engine/types';
+import { INITIAL_CONDITION_LABELS, type InitialCondition, type Snapshot } from '../../engine/types';
 import { createContext, type UiContext } from '../context';
 import { mountDebugView } from '../debug/debugView';
 import { h } from '../dom';
 import { formatSimTime, formatValue } from '../format';
-import { PLANT_UI } from '../../plants/rbmk/ui/plant';
-import { SCREENS } from '../../plants/rbmk/ui/screens';
+import { plant, plantKey } from '../plant';
+import { plantForModel } from '../../plants';
+import { stashLoad, takePendingLoad } from '../pendingLoad';
 import type { Screen } from '../layout/types';
 import { createAdvisorPanel } from './advisor';
 import { createAnnunciator } from './annunciator';
@@ -23,8 +24,8 @@ import { renderWidget, type Rendered } from './widgets';
 import type { Crew } from '../session/crew';
 import { createLobby } from '../session/lobby';
 
-const QUICKSAVE_KEY = 'unit2.quicksave';
-const PREFS_KEY = 'unit2.prefs';
+const QUICKSAVE_KEY = () => plantKey('quicksave');
+const PREFS_KEY = () => plantKey('prefs');
 
 interface Prefs {
   span?: number;
@@ -34,28 +35,28 @@ interface Prefs {
 /** The screen shown in this window (per window, so each monitor keeps its own). */
 function windowScreen(): string | undefined {
   try {
-    return new URLSearchParams(location.search).get('screen') ?? sessionStorage.getItem('unit2.screen') ?? undefined;
+    return new URLSearchParams(location.search).get('screen') ?? sessionStorage.getItem(plantKey('screen')) ?? undefined;
   } catch {
     return undefined;
   }
 }
 function saveWindowScreen(id: string): void {
   try {
-    sessionStorage.setItem('unit2.screen', id);
+    sessionStorage.setItem(plantKey('screen'), id);
   } catch {
     /* storage unavailable */
   }
 }
 function loadPrefs(): Prefs {
   try {
-    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Prefs;
+    return JSON.parse(localStorage.getItem(PREFS_KEY()) ?? '{}') as Prefs;
   } catch {
     return {};
   }
 }
 function savePrefs(p: Prefs): void {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+    localStorage.setItem(PREFS_KEY(), JSON.stringify(p));
   } catch {
     /* storage unavailable */
   }
@@ -70,12 +71,12 @@ interface MountedScreen {
 }
 
 export type Theme = 'modern' | 'retro';
-const THEME_KEY = 'unit2.theme';
+const THEME_KEY = () => plantKey('theme');
 
 /** Theme for this window: its own choice, else the last one chosen anywhere, else modern. */
 export function windowTheme(): Theme {
   try {
-    const t = sessionStorage.getItem(THEME_KEY) ?? localStorage.getItem(THEME_KEY);
+    const t = sessionStorage.getItem(THEME_KEY()) ?? localStorage.getItem(THEME_KEY());
     return t === 'retro' ? 'retro' : 'modern';
   } catch {
     return 'modern';
@@ -83,8 +84,8 @@ export function windowTheme(): Theme {
 }
 function saveTheme(t: Theme): void {
   try {
-    sessionStorage.setItem(THEME_KEY, t);
-    localStorage.setItem(THEME_KEY, t);
+    sessionStorage.setItem(THEME_KEY(), t);
+    localStorage.setItem(THEME_KEY(), t);
   } catch {
     /* storage unavailable */
   }
@@ -97,6 +98,7 @@ let current: (() => void) | undefined;
 export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, opts: { session?: string; crew?: Crew } = {}): () => void {
   current?.();
   const crew = opts.crew;
+  const { ui, screens } = plant();
   const prefs = loadPrefs();
   const theme = windowTheme();
   const cleanups: (() => void)[] = [];
@@ -128,7 +130,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       },
     };
   };
-  const chips = PLANT_UI.chips.filter((c) => ctx.tags.has(c.tag)).map((c) => chip(c.label, c.tag, c.precision));
+  const chips = ui.chips.filter((c) => ctx.tags.has(c.tag)).map((c) => chip(c.label, c.tag, c.precision));
   const tripChip = h('span', { className: 'chip trip' });
   const scnChip = h('button', { type: 'button', className: 'chip scn', title: 'Open the Scenarios screen' });
   scnChip.onclick = () => show('scenarios');
@@ -136,7 +138,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   gridChip.onclick = () => show('grid');
 
   const icSelect = h('select', { title: 'Starting state', className: 'hdr-select' });
-  for (const ic of INITIAL_CONDITIONS) icSelect.append(h('option', { value: ic }, INITIAL_CONDITION_LABELS[ic]));
+  for (const ic of meta.initialConditions) icSelect.append(h('option', { value: ic }, INITIAL_CONDITION_LABELS[ic]));
   const resetBtn = h('button', { type: 'button', className: 'hdr-btn' }, 'Restart');
   resetBtn.onclick = () => {
     const ic = icSelect.value as InitialCondition;
@@ -152,7 +154,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     fileInput.value = '';
     if (!f) return;
     try {
-      await load(JSON.parse(await f.text()) as Snapshot, `Loaded ${f.name}`);
+      await load(JSON.parse(await f.text()) as Snapshot, `Loaded ${f.name}`, f.name);
     } catch (err) {
       log(`Load failed: ${msg(err)}`, 'error');
     }
@@ -161,13 +163,14 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const newWindow = h('button', { type: 'button', className: 'hdr-btn', title: 'Open another window on this plant (for a second monitor)' }, '⧉ New window');
   newWindow.onclick = () => {
     menu.open = false;
-    const order = SCREENS.map((s) => s.id);
-    const next = order[(order.indexOf(active) + 1) % order.length] ?? SCREENS[0]!.id;
+    const order = screens.map((s) => s.id);
+    const next = order[(order.indexOf(active) + 1) % order.length] ?? screens[0]!.id;
     const url = new URL(location.href);
     url.search = '';
+    url.searchParams.set('plant', plant().id);
     url.searchParams.set('session', opts.session ?? '');
     url.searchParams.set('screen', next);
-    window.open(url.toString(), `unit2-${Date.now()}`, 'popup,width=1400,height=900');
+    window.open(url.toString(), `${plant().storage}-${Date.now()}`, 'popup,width=1400,height=900');
   };
   if (!client.shared) newWindow.hidden = true;
 
@@ -187,6 +190,15 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     saveTheme(theme === 'retro' ? 'modern' : 'retro');
     dispose();
     mountApp(root, client, meta, opts);
+  };
+
+  // Back to the opening screen to choose the other plant.
+  const switchPlant = h('button', { type: 'button', className: 'hdr-btn', title: 'Return to the opening screen' }, '⌂ Switch plant…');
+  switchPlant.onclick = () => {
+    const note = crew?.mode === 'host' ? ' This ends the shared session.' : crew?.mode === 'join' ? ' You leave the shared session.' : '';
+    if (!confirm(`Go back to the opening screen? This window's plant stops (save first if you need it).${note}`)) return;
+    crew?.dispose();
+    location.assign(plantUrl());
   };
 
   // Options: advisor hints (all windows) and alarm sounds (this window).
@@ -220,7 +232,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   };
   /** Feed the cue logic from a frame's tags; plays only once audio is unlocked by a gesture. */
   const updateSound = (tags: Frame['tags']) => {
-    const inp: SoundInputs = { alerts: 0, ringbacks: 0, tripped: Boolean(tags[PLANT_UI.trip.tag]), si: Boolean(PLANT_UI.emergency && tags[PLANT_UI.emergency.tag]), warnings: [] };
+    const inp: SoundInputs = { alerts: 0, ringbacks: 0, tripped: Boolean(tags[ui.trip.tag]), si: Boolean(ui.emergency && tags[ui.emergency.tag]), warnings: [] };
     for (const id of alarmTags) {
       const st = Number(tags[id]);
       if (st === 1) inp.alerts++;
@@ -259,6 +271,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       h('hr'),
       newWindow,
       themeBtn,
+      switchPlant,
       h('hr'),
       advisorToggle,
       hornToggle,
@@ -269,7 +282,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const header = h(
     'header',
     { className: 'hdr' },
-    h('div', { className: 'hdr-brand' }, PLANT_UI.brand, h('small', {}, PLANT_UI.subtitle)),
+    h('div', { className: 'hdr-brand' }, ui.brand, h('small', {}, ui.subtitle)),
     h('div', { className: 'hdr-time' }, clock, h('div', { className: 'hdr-speed' }, pauseBtn, ...speedBtns), rate),
     h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip, gridChip),
     crewBtn,
@@ -300,7 +313,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       if (height > 0) el.style.gridRowEnd = `span ${Math.ceil((height + 12) / 4)}`;
     }
   });
-  for (const sc of SCREENS) {
+  for (const sc of screens) {
     const trends = new TrendRegistry();
     const widgets: Rendered[] = [];
     const el = h('section', { className: 'screen', role: 'tabpanel', hidden: true });
@@ -339,7 +352,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   }
 
   function show(id: string): void {
-    if (!mounted.has(id)) id = SCREENS[0]!.id;
+    if (!mounted.has(id)) id = screens[0]!.id;
     active = id;
     for (const [sid, m] of mounted) {
       const on = sid === id;
@@ -366,7 +379,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const events = h('ol', { className: 'log-list' });
   const sidebar = h('div', { className: 'sidebar' }, tutorial.el, advisor.el, ann.el, h('section', { className: 'log' }, h('h2', {}, 'Event log'), events));
 
-  const appEl = h('div', { className: `app theme-${theme}` }, header, tabs, h('div', { className: 'body' }, main, sidebar), help.el);
+  const appEl = h('div', { className: `app theme-${theme} plant-${plant().id}` }, header, tabs, h('div', { className: 'body' }, main, sidebar), help.el);
   if (lobby) appEl.append(lobby.el);
   root.replaceChildren(appEl);
 
@@ -390,10 +403,10 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     for (const c of chips) c.update();
     // Another window may have restarted the plant.
     if (!menu.open && icSelect.value !== frame.initialCondition) icSelect.value = frame.initialCondition;
-    const tripped = Boolean(ctx.value(PLANT_UI.trip.tag));
-    const emergency = Boolean(PLANT_UI.emergency && ctx.value(PLANT_UI.emergency.tag));
-    const cause = PLANT_UI.trip.causeTag ? ` · ${String(ctx.value(PLANT_UI.trip.causeTag) ?? '')}` : '';
-    tripChip.textContent = tripped ? `${PLANT_UI.trip.label}${cause}` : emergency ? `${PLANT_UI.emergency!.label} ACTIVE` : 'Reactor normal';
+    const tripped = Boolean(ctx.value(ui.trip.tag));
+    const emergency = Boolean(ui.emergency && ctx.value(ui.emergency.tag));
+    const cause = ui.trip.causeTag ? ` · ${String(ctx.value(ui.trip.causeTag) ?? '')}` : '';
+    tripChip.textContent = tripped ? `${ui.trip.label}${cause}` : emergency ? `${ui.emergency!.label} ACTIVE` : 'Reactor normal';
     tripChip.classList.toggle('on', tripped || emergency);
     const gs = gridState(ctx);
     gridChip.hidden = !gs;
@@ -424,7 +437,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   function highlight(ids: string[], screen: string): void {
     const sel = ids.map((id) => `[data-ref~="${CSS.escape(id)}"]`).join(',');
     if (!sel) return;
-    const order = [screen, active, ...SCREENS.map((s) => s.id)].filter(Boolean);
+    const order = [screen, active, ...screens.map((s) => s.id)].filter(Boolean);
     const target = order.map((id) => mounted.get(id)).find((m) => m && m.el.querySelector(sel));
     if (!target) return;
     show(target.screen.id);
@@ -448,7 +461,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
 
   async function quickSave(): Promise<void> {
     try {
-      localStorage.setItem(QUICKSAVE_KEY, JSON.stringify(await client.save()));
+      localStorage.setItem(QUICKSAVE_KEY(), JSON.stringify(await client.save()));
       log('Quick saved');
     } catch (err) {
       log(`Quick save failed: ${msg(err)}`, 'error');
@@ -457,7 +470,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   async function quickLoad(): Promise<void> {
     let raw: string | null = null;
     try {
-      raw = localStorage.getItem(QUICKSAVE_KEY);
+      raw = localStorage.getItem(QUICKSAVE_KEY());
     } catch {
       /* storage unavailable */
     }
@@ -472,12 +485,20 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     const snap = await client.save();
     const a = h('a', {
       href: URL.createObjectURL(new Blob([JSON.stringify(snap)], { type: 'application/json' })),
-      download: `unit2-${formatSimTime(frame.simTime).replace(/[^0-9a-z]+/gi, '-')}.json`,
+      download: `${plant().storage}-${formatSimTime(frame.simTime).replace(/[^0-9a-z]+/gi, '-')}.json`,
     });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  async function load(snap: Snapshot, message: string): Promise<void> {
+  async function load(snap: Snapshot, message: string, name = 'the save'): Promise<void> {
+    const other = snap.modelId !== meta.modelId ? plantForModel(snap.modelId) : undefined;
+    if (other) {
+      // A save from the other plant: offer to switch to it.
+      if (!confirm(`${name} is a save of ${other.unit} (${other.name}). Switch to ${other.unit} and load it? The plant here stops; save it first if you need it.`)) return;
+      if (!stashLoad(snap, name)) throw new Error(`The save is too large to carry over. Switch to ${other.unit} from the Plant menu and import it there.`);
+      location.assign(plantUrl(other.id));
+      return;
+    }
     await client.load(snap);
     icSelect.value = snap.initialCondition;
     log(message, 'info', snap.stepCount * meta.dt);
@@ -489,7 +510,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     // While auto-dispatch drives the turbine, keep the manual load setpoint on the target so
     // switching auto-dispatch off is bumpless.
     const target = f.tags['GRID.TARGET'];
-    const load = PLANT_UI.loadInput;
+    const load = ui.loadInput;
     if (load && f.inputs['GRID.AUTO_DISPATCH'] && typeof target === 'number' && Number.isFinite(target) && (crew?.canOperate(load) ?? true)) {
       if (Math.abs(Number(f.inputs[load]) - target) > 0.5) client.setInput(load, target);
     }
@@ -525,7 +546,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     client.setInput(id, Math.min(def?.max ?? Infinity, Math.max(def?.min ?? -Infinity, v)));
   };
   /** Held keys drive momentary inputs (rods) until released. */
-  const HOLD_KEYS: Record<string, string> = Object.fromEntries(Object.entries(PLANT_UI.holdKeys).filter(([, id]) => ctx.inputs.has(id)));
+  const HOLD_KEYS: Record<string, string> = Object.fromEntries(Object.entries(ui.holdKeys).filter(([, id]) => ctx.inputs.has(id)));
   const held = new Set<string>();
   const scaleReq = { scale: 1, at: -Infinity };
   const releaseAll = () => {
@@ -550,8 +571,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       }
       return;
     }
-    const plantKey = (PLANT_UI.keys ?? []).find((k) => k.key === key && (!k.tap || ctx.inputs.has(k.tap)) && (!k.cycle || ctx.inputs.has(k.cycle)));
-    const nudgeKey = PLANT_UI.nudges.find((n) => (n.down.includes(key) || n.up.includes(key)) && ctx.inputs.has(n.input));
+    const plantKey = (ui.keys ?? []).find((k) => k.key === key && (!k.tap || ctx.inputs.has(k.tap)) && (!k.cycle || ctx.inputs.has(k.cycle)));
+    const nudgeKey = ui.nudges.find((n) => (n.down.includes(key) || n.up.includes(key)) && ctx.inputs.has(n.input));
     if (e.repeat && !nudgeKey && !['[', ']'].includes(key)) return;
     if (e.key === ' ' && !(t instanceof HTMLButtonElement)) {
       e.preventDefault();
@@ -565,9 +586,9 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       scaleReq.at = performance.now();
       client.setTimeScale(next);
     } else if (key === 'a') tap('ALARM.ACK');
-    else if (e.key === 'X' && e.shiftKey && PLANT_UI.tripInput && ctx.inputs.has(PLANT_UI.tripInput)) {
-      tap(PLANT_UI.tripInput);
-      log(`${PLANT_UI.trip.label}: manual (keyboard)`, 'alarm');
+    else if (e.key === 'X' && e.shiftKey && ui.tripInput && ctx.inputs.has(ui.tripInput)) {
+      tap(ui.tripInput);
+      log(`${ui.trip.label}: manual (keyboard)`, 'alarm');
     } else if (nudgeKey) nudge(nudgeKey.input, (nudgeKey.down.includes(key) ? -1 : 1) * (e.shiftKey ? nudgeKey.big : nudgeKey.step));
     else if (key === 'm') setHorn(!sound.enabled);
     else if (key === 'h') setAdvisor(!advisorOn);
@@ -639,8 +660,11 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   }
 
   icSelect.value = frame.initialCondition;
-  show(windowScreen() ?? SCREENS[0]!.id);
+  show(windowScreen() ?? screens[0]!.id);
   current = dispose;
+  // A save carried over from the other plant.
+  const pending = takePendingLoad(meta.modelId);
+  if (pending) void load(pending.snap, `Loaded ${pending.name}`).catch((err: unknown) => log(`Load failed: ${msg(err)}`, 'error'));
   return dispose;
 }
 
@@ -652,4 +676,13 @@ function button(label: string, onclick: () => void): HTMLButtonElement {
 
 function msg(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/** The page for a plant, or the opening screen. */
+function plantUrl(id?: string): string {
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = '';
+  if (id) url.searchParams.set('plant', id);
+  return url.toString();
 }

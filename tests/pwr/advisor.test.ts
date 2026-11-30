@@ -1,6 +1,7 @@
+import { UNIT1_INITIAL_CONDITIONS } from '../../src/plants/pwr/sim/unit1/index';
 import { describe, expect, it } from 'vitest';
 import { SimEngine } from '../../src/engine/engine';
-import { INITIAL_CONDITIONS, type InitialCondition } from '../../src/engine/types';
+import { type InitialCondition } from '../../src/engine/types';
 import { createUnit1Model } from '../../src/plants/pwr/sim/unit1';
 import { ADVISOR_RULES, stepAdvisor, type Hint } from '../../src/plants/pwr/sim/unit1/advisor';
 import { SCREENS } from '../../src/plants/pwr/ui/screens';
@@ -22,7 +23,7 @@ describe('advisor', () => {
     expect(new Set(ADVISOR_RULES.map((r) => r.id)).size).toBe(ADVISOR_RULES.length);
   });
 
-  it.each(INITIAL_CONDITIONS)('is quiet at a steady %s', (ic) => {
+  it.each(UNIT1_INITIAL_CONDITIONS)('is quiet at a steady %s', (ic) => {
     const p = plant(ic);
     p.run(150);
     expect(p.hints()).toEqual([]);

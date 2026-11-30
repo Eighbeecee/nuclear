@@ -2,29 +2,37 @@ import './style.css';
 import './ui/modern/modern.css';
 import './ui/retro/retro.css';
 import './ui/session/session.css';
+import './ui/home/home.css';
 import { SimClient } from './engine/client';
-import { SESSION_CONFIG } from './plants/pwr/sessionAreas';
+import type { SessionConfig } from './engine/session/policy';
+import { PLANTS, plantForModel, plantInfo, type PlantInfo } from './plants';
+import { SESSION_CONFIG as PWR_AREAS } from './plants/pwr/sessionAreas';
+import { SESSION_CONFIG as RBMK_AREAS } from './plants/rbmk/sessionAreas';
 import { mountDebugView } from './ui/debug/debugView';
+import { mountHome, rememberPlant } from './ui/home/home';
 import { mountApp } from './ui/modern/app';
+import { setPlant } from './ui/plant';
 import { Crew } from './ui/session/crew';
 import { bootJoin } from './ui/session/joinScreen';
 
 const root = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
+const AREAS: Record<string, SessionConfig> = { pwr: PWR_AREAS, rbmk: RBMK_AREAS };
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 /**
  * Session id: windows opened with "New window" carry it in the URL and share
- * one simulation. A reload keeps it (sessionStorage), so a reload rejoins the
- * running plant if another window still holds it.
+ * one simulation. A reload keeps it (sessionStorage, per plant), so a reload
+ * rejoins the running plant if another window still holds it.
  */
-function sessionId(): string {
+function sessionId(info: PlantInfo): string {
+  const key = `${info.storage}.session`;
   let id = params.get('session') ?? '';
   try {
-    id ||= sessionStorage.getItem('unit1.session') ?? '';
+    id ||= sessionStorage.getItem(key) ?? '';
     id ||= newId();
-    sessionStorage.setItem('unit1.session', id);
+    sessionStorage.setItem(key, id);
   } catch {
     id ||= newId();
   }
@@ -35,32 +43,48 @@ const fail = (err: unknown) => {
   root.textContent = `Failed to start simulation: ${err instanceof Error ? err.message : String(err)}`;
 };
 
+/** Load a plant's interface and make it the page's plant. */
+async function usePlant(info: PlantInfo): Promise<void> {
+  const def = await info.load();
+  setPlant(def);
+  document.title = `${def.ui.brand} · ${def.ui.subtitle}`;
+}
+
+async function startPlant(info: PlantInfo): Promise<void> {
+  rememberPlant(info.id);
+  await usePlant(info);
+  const session = sessionId(info);
+  const client = new SimClient({ plant: info.id, session });
+  const meta = await client.ready;
+  // Wait for the first frame so every widget has data to show.
+  if (!client.lastFrame) await new Promise<void>((resolve) => client.onFrame(() => resolve()));
+  // `?debug` opens the bare developer panel.
+  if (params.has('debug')) mountDebugView(root, client, meta);
+  else mountApp(root, client, meta, { session, crew: new Crew(client, meta, AREAS[info.id]!) });
+}
+
+const chosen = plantInfo(params.get('plant') ?? '');
 if (params.has('join')) {
-  // A shared session on someone else's computer (M13).
+  // A shared session on someone else's computer: which plant it is becomes clear once connected.
   bootJoin(root, {
-    config: SESSION_CONFIG,
-    brand: 'UNIT 1 · PWR simulator',
-    mount: (client, meta, crew) => mountApp(root, client, meta, { crew }),
-    newSession: () => {
+    configFor: (modelId) => AREAS[plantForModel(modelId)?.id ?? ''],
+    plantFor: (modelId) => plantForModel(modelId)?.id,
+    brand: PLANTS.map((p) => p.unit).join(' and '),
+    mount: async (client, meta, crew) => {
+      const info = plantForModel(meta.modelId);
+      if (!info) throw new Error(`Unknown plant ${meta.modelId}`);
+      await usePlant(info);
+      mountApp(root, client, meta, { crew });
+    },
+    newSession: (plant) => {
       const id = newId();
       try {
-        sessionStorage.setItem('unit1.session', id);
+        sessionStorage.setItem(`${plantInfo(plant)?.storage ?? plant}.session`, id);
       } catch {
         /* storage unavailable */
       }
       return id;
     },
   });
-} else {
-  const session = sessionId();
-  const client = new SimClient({ session });
-  client.ready
-    .then(async (meta) => {
-      // Wait for the first frame so every widget has data to show.
-      if (!client.lastFrame) await new Promise<void>((resolve) => client.onFrame(() => resolve()));
-      // `?debug` opens the bare developer panel.
-      if (params.has('debug')) mountDebugView(root, client, meta);
-      else mountApp(root, client, meta, { session, crew: new Crew(client, meta, SESSION_CONFIG) });
-    })
-    .catch(fail);
-}
+} else if (chosen) startPlant(chosen).catch(fail);
+else mountHome(root);

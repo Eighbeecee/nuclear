@@ -30,6 +30,7 @@ const IC_DEMAND: Record<InitialCondition, number> = {
   'cold-shutdown': 0,
   'hot-standby': 5,
   'hot-zero-power': 10,
+  'low-power': 10,
   'power-50': 50,
   'power-100': 100,
 };

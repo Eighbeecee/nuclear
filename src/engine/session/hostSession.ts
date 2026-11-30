@@ -14,6 +14,7 @@ import type { InputDef, SimEvent, Snapshot } from '../types';
 import { assignAreas, refusal, type SessionConfig } from './policy';
 import {
   DEFAULT_RULES,
+  SESSION_APP,
   SESSION_PROTOCOL,
   WireDecoder,
   sendWire,
@@ -35,6 +36,8 @@ export interface SimPort {
 
 export interface HostSessionOptions {
   config: SessionConfig;
+  /** Simulator id joiners must greet with (default SESSION_APP). */
+  app?: string;
   inputs: readonly InputDef[];
   hostName: string;
   /** Open a new port on the host's simulation for one person. */
@@ -282,8 +285,9 @@ export class HostSession {
 
   private hello(p: Peer, m: Extract<SessionMsg, { t: 'hello' }>): void {
     if (p.status !== 'connecting') return;
-    if (m.v !== SESSION_PROTOCOL || m.app !== this.opts.config.app) {
-      return this.drop(p, m.app !== this.opts.config.app ? 'That invitation is for a different simulator' : 'Your copy of the simulator is a different version; reload the page');
+    const app = this.opts.app ?? SESSION_APP;
+    if (m.v !== SESSION_PROTOCOL || m.app !== app) {
+      return this.drop(p, m.app !== app ? 'That invitation is for a different simulator' : 'Your copy of the simulator is a different version; reload the page');
     }
     p.name = String(m.name || 'Guest').trim().slice(0, 40) || 'Guest';
     // Someone coming back: an earlier connection that dropped, or a person carried over on a hand-over.

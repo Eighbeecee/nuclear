@@ -1,13 +1,14 @@
 /** Keyboard shortcuts: the list shown in the help overlay (handled in app.ts). */
 import { h } from '../dom';
-import { PLANT_UI } from '../../plants/rbmk/ui/plant';
+import { plant } from '../plant';
 
-export const SHORTCUTS: { keys: string; action: string; group: string }[] = [
+/** Every shortcut, with the plant's own in the middle. */
+export const shortcuts = (): { keys: string; action: string; group: string }[] => [
   { group: 'Time', keys: 'Space', action: 'Pause / resume' },
   { group: 'Time', keys: '[  ]', action: 'Slower / faster' },
   { group: 'Screens', keys: '1 – 8, 0', action: 'Switch screen (0 = debug)' },
   { group: 'Screens', keys: 'T', action: 'Switch this window between modern and retro' },
-  ...PLANT_UI.shortcuts,
+  ...plant().ui.shortcuts,
   { group: 'Alarms', keys: 'A', action: 'Acknowledge alarms' },
   { group: 'Alarms', keys: 'M', action: 'Alarm sounds on / off (this window)' },
   { group: 'Help', keys: 'H', action: 'Show / hide advisor hints' },
@@ -18,7 +19,7 @@ export const SHORTCUTS: { keys: string; action: string; group: string }[] = [
 export function createShortcutHelp(): { el: HTMLElement; toggle(open?: boolean): void; isOpen(): boolean } {
   const rows: HTMLElement[] = [];
   let group = '';
-  for (const s of SHORTCUTS) {
+  for (const s of shortcuts()) {
     if (s.group !== group) {
       group = s.group;
       rows.push(h('tr', { className: 'kb-group' }, h('th', { colSpan: 2 }, group)));

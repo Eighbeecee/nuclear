@@ -4,7 +4,7 @@ import {
   kineticsEquilibrium,
   sourceEquilibriumReactivity,
   stepKinetics,
-} from '../../src/sim/shared/kinetics';
+} from '../../src/plants/rbmk/sim/core/kinetics';
 import { BETA_EFF, KINETICS_SUBSTEP, LAMBDA_PROMPT } from '../../src/plants/rbmk/sim/params';
 
 function run(rhoPcm: number, seconds: number, source = 0, n0 = 1) {
