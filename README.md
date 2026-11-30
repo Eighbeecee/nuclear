@@ -132,7 +132,7 @@ Always automatic: pressurizer level and letdown, SG feedwater valves, AFW valves
 | Learn & scenarios (`7`) | Tutorials, current scenario with live objectives, the scenario library, and fault injection for the sandbox |
 | Debug (`0`) | The developer panel: every tag and input. Also available alone at `?debug` |
 
-**Multiple monitors:** **⧉ New window** in the header opens another window on the same running plant. Drag it to a second monitor and pick any screen; every window controls the same simulation, and closing one leaves the others running. This uses a SharedWorker. In browsers without it, such as Chrome on Android, the button is hidden. A separate browser tab is still an independent plant.
+**Multiple monitors:** **Plant → ⧉ New window** opens another window on the same running plant. Drag it to a second monitor and pick any screen; every window controls the same simulation, and closing one leaves the others running. This uses a SharedWorker. In browsers without it, such as Chrome on Android, the option is hidden. A separate browser tab is still an independent plant.
 
 ### Shared sessions
 
@@ -162,7 +162,7 @@ The alarm panel (41 annunciator windows) and the event log are always on the rig
 
 Sound is set per window, so a second monitor does not double it: on in the main window, off in windows opened with **New window**. Toggle it with the 🔔/🔕 button by **Acknowledge** or `M`; the Plant menu also has a volume control. Browsers start audio only after a click or key press, so sounds begin after your first interaction.
 
-**Themes:** the header button (**▣ Modern** / **◉ Retro**) switches the window between the modern HMI and a retro analog control board. The retro board draws readings as needle dials and edgewise meters with coloured warning and alarm arcs, switches as bat-handle toggles, selectors as rotary switches (click a position, or the knob to step), commands as pushbuttons (red mushroom heads for trips and safety injection) and setpoints as stations with −/+ buttons (Shift for ×10) and a typed value. Annunciators become backlit tiles and trends become paper strip charts. The choice is per window, so one monitor can show the board and another the HMI; new windows start with the last theme chosen.
+**Themes:** **Plant → Switch to retro panel / Switch to modern HMI** (or `T`) switches the window between the modern HMI and a retro analog control board. The retro board draws readings as needle dials and edgewise meters with coloured warning and alarm arcs, switches as bat-handle toggles, selectors as rotary switches (click a position, or the knob to step), commands as pushbuttons (red mushroom heads for trips and safety injection) and setpoints as stations with −/+ buttons (Shift for ×10) and a typed value. Annunciators become backlit tiles and trends become paper strip charts. The choice is per window, so one monitor can show the board and another the HMI; new windows start with the last theme chosen.
 
 Screens are described as data in `src/ui/layout/screens.ts` and drawn by either renderer (`src/ui/modern/` or `src/ui/retro/`), so both themes always show the same indications and controls.
 

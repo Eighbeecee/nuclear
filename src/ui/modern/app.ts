@@ -164,6 +164,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   // Multi-monitor: open another window on the same running plant.
   const newWindow = h('button', { type: 'button', className: 'hdr-btn', title: 'Open another window on this plant (for a second monitor)' }, '⧉ New window');
   newWindow.onclick = () => {
+    menu.open = false;
     const order = SCREENS.map((s) => s.id);
     const next = order[(order.indexOf(active) + 1) % order.length] ?? 'overview';
     const url = new URL(location.href);
@@ -184,7 +185,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const themeBtn = h(
     'button',
     { type: 'button', className: 'hdr-btn', title: 'Switch between the modern HMI and the retro control panel (this window)' },
-    theme === 'retro' ? '▣ Modern' : '◉ Retro',
+    theme === 'retro' ? '▣ Switch to modern HMI (T)' : '◉ Switch to retro panel (T)',
   );
   themeBtn.onclick = () => {
     saveTheme(theme === 'retro' ? 'modern' : 'retro');
@@ -260,6 +261,9 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       button('Import save…', () => fileInput.click()),
       fileInput,
       h('hr'),
+      newWindow,
+      themeBtn,
+      h('hr'),
       advisorToggle,
       hornToggle,
       button('Keyboard shortcuts (?)', () => help.toggle(true)),
@@ -272,9 +276,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     h('div', { className: 'hdr-brand' }, 'UNIT 1', h('small', {}, 'PWR simulator')),
     h('div', { className: 'hdr-time' }, clock, h('div', { className: 'hdr-speed' }, pauseBtn, ...speedBtns), rate),
     h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip, gridChip),
-    newWindow,
     crewBtn,
-    themeBtn,
     menu,
   );
   // Time, restarts and loading belong to the supervisor (the host) in a shared session.
