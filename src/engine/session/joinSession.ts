@@ -26,7 +26,7 @@ export type JoinEvent =
   | { kind: 'state' }
   | { kind: 'roster' }
   | { kind: 'denied'; reason: string }
-  | { kind: 'ended'; reason: string; token?: string }
+  | { kind: 'ended'; reason: string; token?: string; room?: string }
   | { kind: 'handover'; msg: Extract<SessionMsg, { t: 'handover' }> };
 
 export interface JoinSessionOptions {
@@ -179,7 +179,7 @@ export class JoinSession {
         this.link = undefined;
         link?.close();
         this.setState('ended');
-        this.opts.onEvent?.({ kind: 'ended', reason: m.reason, token: m.token });
+        this.opts.onEvent?.({ kind: 'ended', reason: m.reason, token: m.token, room: m.room });
         return;
       }
       case 'waiting':

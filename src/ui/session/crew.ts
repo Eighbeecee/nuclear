@@ -2,8 +2,9 @@
  * Shared sessions in the browser: the crew controller one window holds.
  *
  * - Solo: the plant runs here and nobody else is connected.
- * - Host: the plant runs here and others join with invitation codes (one
- *   code each way, sent by chat). The host is the shift supervisor.
+ * - Host: the plant runs here and others join with a room code (connection
+ *   set-up through public Nostr relays) or an invitation code (one code each
+ *   way, sent by chat). The host is the shift supervisor.
  * - Join: the plant runs on someone else's computer; this window shows it and
  *   operates whatever areas the host has given this person.
  */
@@ -12,11 +13,14 @@ import type { ModelMeta } from '../../engine/protocol';
 import { HostSession, type SimPort } from '../../engine/session/hostSession';
 import type { JoinSession } from '../../engine/session/joinSession';
 import type { SessionConfig } from '../../engine/session/policy';
+import { hostRoom, relayList, type HostedRoom } from '../../engine/session/nostr';
 import { DEFAULT_ICE, createInvite, type PendingInvite } from '../../engine/session/rtc';
 import { DEFAULT_RULES, type Access, type HandoverPerson, type SessionRules } from '../../engine/session/wire';
 
 export interface CrewPrefs {
   name: string;
+  /** Nostr relays for room codes, one per line; empty for the defaults. */
+  relays: string;
   /** Extra ICE servers (TURN), as JSON. Empty for the default public STUN server. */
   ice: string;
 }
@@ -53,7 +57,7 @@ export function loadCrewPrefs(app: string): CrewPrefs {
   } catch {
     /* storage unavailable */
   }
-  return { name: saved.name ?? '', ice: saved.ice ?? '' };
+  return { name: saved.name ?? '', relays: saved.relays ?? '', ice: saved.ice ?? '' };
 }
 
 export function saveCrewPrefs(app: string, prefs: CrewPrefs): void {
@@ -73,6 +77,15 @@ export function iceServers(prefs: CrewPrefs): RTCIceServer[] {
   } catch {
     return DEFAULT_ICE;
   }
+}
+
+/** A link that opens the join screen for a room. */
+export function joinUrl(room: string): string {
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('join', room);
+  return url.toString();
 }
 
 /** Check the ICE setting; returns an error message or null. */
@@ -107,6 +120,10 @@ export class Crew {
   mode: 'solo' | 'host' | 'join';
   host: HostSession | undefined;
   invite: PendingInvite | undefined;
+  room: HostedRoom | undefined;
+  /** Opening a room failed (no relay reachable). */
+  roomError = '';
+  private opening: Promise<HostedRoom | undefined> | undefined;
   readonly join: JoinSession | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
   private readonly listeners = new Set<() => void>();
@@ -206,6 +223,50 @@ export class Crew {
     this.changed();
   }
 
+  /** Open a room code (through the Nostr relays) so people can join with it. */
+  openRoom(): Promise<HostedRoom | undefined> {
+    if (!this.host) return Promise.resolve(undefined);
+    if (this.room) return Promise.resolve(this.room);
+    if (this.opening) return this.opening;
+    const host = this.host;
+    this.roomError = '';
+    this.opening = hostRoom(
+      this.config.app,
+      relayList(this.prefs.relays),
+      { iceServers: iceServers(this.prefs) },
+      (link) => host.addLink(link),
+      (m) => this.notice(m, 'error'),
+      () => this.changed(),
+    )
+      .then((room) => {
+        if (this.host !== host) {
+          room.close();
+          return undefined;
+        }
+        this.room = room;
+        return room;
+      })
+      .catch((err: unknown) => {
+        this.roomError = err instanceof Error ? err.message : String(err);
+        return undefined;
+      })
+      .finally(() => {
+        this.opening = undefined;
+        this.changed();
+      });
+    this.changed();
+    return this.opening;
+  }
+
+  get openingRoom(): boolean {
+    return Boolean(this.opening);
+  }
+
+  /** The link people can open to join this room. */
+  joinLink(): string | undefined {
+    return this.room ? joinUrl(this.room.room) : undefined;
+  }
+
   /** A fresh invitation code to send someone by hand. */
   async newInvite(): Promise<void> {
     this.invite?.cancel();
@@ -243,6 +304,9 @@ export class Crew {
   }
 
   private stopHosting(): void {
+    this.room?.close();
+    this.room = undefined;
+    this.roomError = '';
     this.invite?.cancel();
     this.invite = undefined;
     clearInterval(this.timer);
@@ -252,11 +316,15 @@ export class Crew {
     this.changed();
   }
 
-  private handoverDone(next: { token: string; to: string }): void {
+  private handoverDone(next: { token: string; to: string; room?: string }): void {
     this.stopHosting();
     // Keep a place in the new host's crew: they let this tab straight in with the token.
     writeToken(this.config.app, next.token);
-    this.notice(`The plant is now with ${next.to}. Ask them for an invitation code to rejoin (you keep your place); this window keeps a copy of the plant.`, 'warn');
+    if (next.room) {
+      this.notice(`The plant is now with ${next.to}; joining their session…`);
+      setTimeout(() => location.assign(joinUrl(next.room!)), 800);
+    } else
+      this.notice(`The plant is now with ${next.to}. Ask them for an invitation code to rejoin (you keep your place); this window keeps a copy of the plant.`, 'warn');
   }
 
   dispose(): void {
