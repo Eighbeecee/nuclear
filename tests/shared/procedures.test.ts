@@ -100,3 +100,30 @@ describe('library validation', () => {
     expect(p).toMatch(/step 3 cannot be reached/);
   });
 });
+
+describe('marks against the plant', () => {
+  it('records the live condition at each mark, and flags a mark the plant contradicted', () => {
+    const s = newProcState();
+    let x = 0;
+    const tags = () => ({ X: x, Y: true });
+    procedureCommand(s, LIB, 'proc.enter', { id: 'A' }, 0, () => undefined, tags);
+    procedureCommand(s, LIB, 'proc.mark', {}, 1, () => undefined, tags);
+    // Step 2 checks X > 1, but X is 0: marking it "as expected" is against the plant.
+    procedureCommand(s, LIB, 'proc.mark', { result: 'yes' }, 2, () => undefined, tags);
+    expect(s.active?.path.at(-1)).toMatchObject({ step: '2', live: false, disagreed: true });
+    x = 5;
+    procedureCommand(s, LIB, 'proc.mark', { result: 'yes' }, 3, () => undefined, tags);
+    expect(s.active?.path.at(-1)).toMatchObject({ step: '3', live: true, disagreed: false });
+    expect(s.record.filter((r) => r.disagreed).map((r) => r.step)).toEqual(['2']);
+  });
+
+  it('tells scenarios whether a procedure was entered', async () => {
+    const { procedureEntered } = await import('../../src/sim/procedures/runtime');
+    const s = newProcState();
+    procedureCommand(s, LIB, 'proc.enter', { id: 'B' }, 0, () => undefined);
+    procedureCommand(s, LIB, 'proc.exit', {}, 1, () => undefined);
+    const tags = { 'PROC.STATE': procSummary(s) };
+    expect(procedureEntered(tags, ['B'])).toBe(true);
+    expect(procedureEntered(tags, ['A'])).toBe(false);
+  });
+});

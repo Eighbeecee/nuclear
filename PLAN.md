@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0 and C1 are complete; C2 is under way (what each has done is under its milestone below).
+**Progress:** C0, C1 and C2 are complete; C3 is under way (what each has done is under its milestone below).
 
 ## Milestones: one combined simulator, then crew features (C0–C4)
 
@@ -161,7 +161,7 @@ A trip raises dozens of alarms at once. The first one tells you why; the rest ar
   - Scenarios can ask for the right procedure to be entered.
   - The debrief shows the steps marked against the plant's history.
 
-**C2 so far.**
+**What C2 built.**
 - `sim/procedures/`:
   - procedures as data, with six kinds of step and continuous actions;
   - conditions on tags (and/or/not), evaluated in the interface;
@@ -175,15 +175,15 @@ A trip raises dozens of alarms at once. The first one tells you why; the rest ar
 - Advisor hints link to their procedure.
 - In a crew session any operator may mark steps (`openCommands`), and the hub names who did.
 
-**Still to do in C2:**
-- **More library:**
-  - Unit 1 normal procedures: heat-up, power ascension, shutdown.
-  - Unit 1 abnormal procedures: SG level, loss of feed, SG tube leak.
-  - Unit 2: power ascension and shutdown.
-- **Scenario ties:**
-  - scenarios that ask for the right procedure to be entered;
-  - a debrief that sets the marked steps against the plant's history;
-  - for 1986, the programme against what was done.
+**C2, completed:**
+- More library:
+  - Unit 1 (now 16 procedures): NOP-1 heat-up, NOP-3 power ascension, NOP-4 shutdown, AOP-FW loss of main feed, AOP-SGL steam generator level, AOP-SGTR tube leak.
+  - Unit 2 (now 8): NOP-2 power ascension and NOP-3 shutdown.
+- Each mark records the step's live condition at that moment; a mark the plant contradicted ("as expected" while the condition was false, or the reverse) is flagged in the checklist and the record.
+- Scenarios with a procedure for the fault now ask for it to be entered:
+  - Unit 1: RCP trip, loss of feed, tube rupture, small LOCA, loss of offsite power.
+  - Unit 2: circulation pump trip, drum level channel.
+- A scenario's result lists the procedures entered and any marks against the plant. For 1986, the TEST-1986 programme's live checks are the comparison: marking its conditions "as expected" that night is flagged.
 
 ### C3: instructor mode
 

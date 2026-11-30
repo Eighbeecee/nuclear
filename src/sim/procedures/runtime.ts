@@ -9,7 +9,8 @@
  * - `proc.back`               undo the last mark
  * - `proc.exit`               leave the procedure
  */
-import type { SimEvent } from '../../engine/types';
+import type { SimEvent, TagValues } from '../../engine/types';
+import { evalCond } from './evaluate';
 import type { ProcStep, Procedure } from './types';
 
 export type MarkResult = 'done' | 'yes' | 'no';
@@ -19,7 +20,7 @@ export interface ProcRun {
   current: string;
   enteredAt: number;
   /** Steps marked, in order. */
-  path: { step: string; result: MarkResult; t: number }[];
+  path: { step: string; result: MarkResult; t: number; live?: boolean; disagreed?: boolean }[];
 }
 
 export interface ProcRecordEntry {
@@ -28,6 +29,9 @@ export interface ProcRecordEntry {
   step?: string;
   what: 'enter' | 'mark' | 'goto' | 'back' | 'exit' | 'complete';
   result?: MarkResult;
+  /** The step's live condition when it was marked, and whether the mark contradicted it. */
+  live?: boolean;
+  disagreed?: boolean;
 }
 
 export interface ProcState {
@@ -74,6 +78,8 @@ export function procedureCommand(
   args: unknown,
   t: number,
   emit: (e: SimEvent) => void,
+  /** The plant's tags now, to record what each marked step's condition showed. */
+  tags?: () => TagValues,
 ): boolean {
   if (!name.startsWith('proc.')) return false;
   const a = (args ?? {}) as { id?: string; step?: string; result?: MarkResult };
@@ -89,8 +95,10 @@ export function procedureCommand(
     case 'proc.mark': {
       const step = p.steps.find((x) => x.id === run.current)!;
       const result: MarkResult = a.result ?? 'done';
-      run.path.push({ step: step.id, result, t });
-      log(s, { t, procedure: p.id, step: step.id, what: 'mark', result });
+      const live = step.cond && tags ? evalCond(step.cond, tags()) : undefined;
+      const disagreed = live === undefined ? undefined : disagrees(result, live);
+      run.path.push({ step: step.id, result, t, live, disagreed });
+      log(s, { t, procedure: p.id, step: step.id, what: 'mark', result, live, disagreed });
       if (step.kind === 'transition' && step.to) {
         log(s, { t, procedure: p.id, what: 'exit' });
         enter(s, lib, step.to.procedure, step.to.step, t, say);
@@ -132,3 +140,16 @@ export function procedureCommand(
 export const procSummary = (s: ProcState | undefined): string => JSON.stringify({ active: s?.active ?? null, record: (s?.record ?? []).slice(-60) });
 
 export const PROC_TAG = { id: 'PROC.STATE', label: 'Procedure placekeeping (JSON)', group: 'Procedures' };
+
+/** A mark the plant contradicted at the time: "as expected" or "yes" while the condition was false, or the reverse. */
+export const disagrees = (result: MarkResult, live: boolean) => (result === 'no' ? live : !live);
+
+/** Whether any of these procedures has been entered (for scenario objectives); reads the PROC.STATE tag. */
+export function procedureEntered(tags: TagValues, ids: readonly string[]): boolean {
+  try {
+    const st = JSON.parse(String(tags['PROC.STATE'] || '{}')) as { active?: { id: string } | null; record?: { procedure: string; what: string }[] };
+    return Boolean((st.active && ids.includes(st.active.id)) || st.record?.some((r) => r.what === 'enter' && ids.includes(r.procedure)));
+  } catch {
+    return false;
+  }
+}

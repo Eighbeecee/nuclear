@@ -580,3 +580,4 @@
 @media (prefers-reduced-motion: reduce) {
   .pr-cont.lit, .csf-tile.red { animation: none; }
 }
+.pr-mark.against, .pr-rec.against { color: var(--warn); font-weight: 700; }

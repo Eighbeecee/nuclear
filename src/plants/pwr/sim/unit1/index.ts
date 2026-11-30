@@ -7,7 +7,7 @@ import { PROCEDURES } from '../../procedures';
 import { CSF } from './csf';
 import { alarmCommand, alarmExtras } from '../../../../control/annunciator';
 import { ALARM_CONFIG, ALARMS } from './alarms';
-import type { CommandResult, InputValues, PlantModel, StepContext, InitialCondition } from '../../../../engine/types';
+import type { CommandResult, InputValues, PlantModel, StepContext, InitialCondition, TagValues } from '../../../../engine/types';
 import { tripTurbine } from '../secondary/turbine';
 import { FAULTS, type FaultId } from './faults';
 import { GRID_PROFILES, GRID_SCORING, GRID_STARTS, newGridRun } from './grid';
@@ -89,7 +89,7 @@ function unit1Command(
 ): CommandResult<Unit1State> | void {
   const a = (args ?? {}) as { id?: string; active?: boolean };
   if (alarmCommand(s.ann, ALARMS, name, args, ctx.simTime, ctx.emit)) return;
-  if (procedureCommand((s.procs ??= newProcState()), PROCEDURES, name, args, ctx.simTime, ctx.emit)) return;
+  if (procedureCommand((s.procs ??= newProcState()), PROCEDURES, name, args, ctx.simTime, ctx.emit, () => readTagsOf(s))) return;
   switch (name) {
     case 'scenario.start': {
       const def = scenarioById(a.id ?? '');
@@ -163,4 +163,11 @@ function unit1Command(
 /** Reactivity breakdown for the current state. */
 export function unit1Reactivity(s: Unit1State) {
   return computeReactivity(s.core, { boronPpm: s.boron, modTemp: coreModTemp(s.rcs), flowFrac: coreFlowFrac(s.rcs) });
+}
+
+/** The plant's tags now (for recording what a procedure step's condition showed when marked). */
+function readTagsOf(s: Unit1State): TagValues {
+  const out: TagValues = {};
+  readPlant(s, out);
+  return out;
 }

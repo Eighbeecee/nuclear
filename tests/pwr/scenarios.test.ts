@@ -147,9 +147,12 @@ describe('scenarios', () => {
     expect(p.tag('RX.RHO.TOTAL') as number).toBeLessThan(-1000);
   });
 
-  it('RCP trip: the automatic response alone reaches a stable shutdown and passes', () => {
+  it('RCP trip: the automatic response, with the procedure entered, reaches a stable shutdown and passes', () => {
     const p = sim();
     p.cmd('scenario.start', { id: 'rcp-trip' });
+    // The operator recognises the pump trip and enters its procedure.
+    p.run(70);
+    p.cmd('proc.enter', { id: 'AOP-RCP' });
     expect(p.run(2400, () => p.scn()?.status !== 'running')).toBe(true);
     expect(p.scn()?.status).toBe('passed');
     expect(p.messages()).toContain('SCENARIO COMPLETE: Reactor coolant pump trip');

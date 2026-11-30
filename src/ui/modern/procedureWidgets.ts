@@ -129,7 +129,7 @@ export function proceduresWidget(ctx: UiContext): Rendered {
         )
       : null;
 
-    const marks = new Map<string, { result: string; t: number }>();
+    const marks = new Map<string, { result: string; t: number; disagreed?: boolean }>();
     if (isActive) for (const m of active!.path) marks.set(m.step, m);
     detail.replaceChildren(head, ...(cont ? [cont] : []), mode === 'list' ? checklist(p, isActive ? active! : null, marks) : flowchart(p, isActive ? active! : null, marks), record(st.record));
   }
@@ -154,7 +154,7 @@ export function proceduresWidget(ctx: UiContext): Rendered {
     return box;
   }
 
-  function checklist(p: Procedure, run: ProcRun | null, marks: Map<string, { result: string; t: number }>): HTMLElement {
+  function checklist(p: Procedure, run: ProcRun | null, marks: Map<string, { result: string; t: number; disagreed?: boolean }>): HTMLElement {
     const rows = p.steps.map((s) => {
       const m = marks.get(s.id);
       const current = run?.current === s.id;
@@ -176,7 +176,11 @@ export function proceduresWidget(ctx: UiContext): Rendered {
           current ? stepButtons(s) : null,
         ),
         h('div', { className: 'pr-col-b' }, s.rno ? h('div', { className: 'pr-rno' }, s.rno, s.no ? h('span', { className: 'pr-branch' }, ` → step ${s.no}`) : null) : null),
-        h('div', { className: 'pr-mark' }, m ? `${markText} · ${alarmTime(m.t)}` : ''),
+        h(
+          'div',
+          { className: `pr-mark${m?.disagreed ? ' against' : ''}`, title: m?.disagreed ? 'When this was marked, the plant showed the opposite' : '' },
+          m ? `${markText} · ${alarmTime(m.t)}${m.disagreed ? ' · ⚠ plant disagreed' : ''}` : '',
+        ),
       );
     });
     return h('div', { className: 'pr-checklist' }, h('div', { className: 'pr-step pr-hdr' }, h('span'), h('div', {}, 'Action / expected response'), h('div', {}, 'Response not obtained'), h('div', {}, '')), ...rows);
@@ -246,13 +250,13 @@ export function proceduresWidget(ctx: UiContext): Rendered {
   }
 
   function record(rec: ProcRecordEntry[]): HTMLElement {
-    const lines = rec.slice(-12).reverse();
+    const lines = rec.slice(-20).reverse();
     return h(
       'details',
       { className: 'pr-record' },
       h('summary', {}, 'Procedure record'),
       ...(lines.length
-        ? lines.map((r) => h('div', { className: 'pr-rec' }, h('time', {}, alarmTime(r.t)), ` ${r.procedure}${r.step ? ` step ${r.step}` : ''}: ${r.what}${r.result ? ` (${r.result})` : ''}`))
+        ? lines.map((r) => h('div', { className: `pr-rec${r.disagreed ? ' against' : ''}` }, h('time', {}, alarmTime(r.t)), ` ${r.procedure}${r.step ? ` step ${r.step}` : ''}: ${r.what}${r.result ? ` (${r.result})` : ''}${r.disagreed ? ' — the plant showed otherwise' : ''}`))
         : [h('p', { className: 'w-note' }, 'Nothing yet.')]),
     );
   }
@@ -295,4 +299,13 @@ export function csfWidget(ctx: UiContext): Rendered {
       note.textContent = monitored ? 'Work the worst colour first: red, then orange. Each button opens its recovery procedure.' : 'Monitored after a reactor trip or safety injection.';
     },
   };
+}
+
+/** One line for a scenario's result: procedures entered, and marks the plant contradicted. */
+export function procedureDebrief(ctx: UiContext): string {
+  const rec = procState(ctx).record;
+  const entered = [...new Set(rec.filter((r) => r.what === 'enter').map((r) => r.procedure))];
+  if (!entered.length) return 'Procedures: none entered.';
+  const against = rec.filter((r) => r.disagreed);
+  return `Procedures entered: ${entered.join(', ')}.${against.length ? ` ${against.length} step${against.length > 1 ? 's were' : ' was'} marked against what the plant showed (${against.map((r) => `${r.procedure} ${r.step}`).join(', ')}).` : ' Every step marked agreed with the plant.'}`;
 }

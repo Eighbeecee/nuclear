@@ -3,6 +3,7 @@
  * (and the state where a tag does not say enough). An objective counts when
  * its condition holds for `hold` seconds; with `sequential`, in order.
  */
+import { procedureEntered } from '../../../sim/procedures/runtime';
 import type { InputValues, TagValues } from '../../../engine/types';
 import type { FailureDef, ObjectiveDef, ScenarioDef } from '../../../sim/game/scenario';
 import { AXIAL_NODES, CELLS } from './params';
@@ -165,6 +166,7 @@ export const SCENARIOS: ScenarioDef<Unit2State>[] = [
       'Losing a pump above 60 % power starts a power reduction to 60 %. Start the standby pump on that loop (open its valve to match the others) and stabilise the plant.',
     ],
     objectives: [
+      { label: 'Enter the procedure for it (AOP-MCP or EOP-AZ5)', check: (t) => procedureEntered(t, ['AOP-MCP', 'EOP-AZ5']) },
       { label: 'Three pumps running on each loop', check: (t) => pumpsRunning(t, 1) >= 3 && pumpsRunning(t, 2) >= 3 },
       stablePower(50, 70, 300),
     ],
@@ -197,7 +199,8 @@ export const SCENARIOS: ScenarioDef<Unit2State>[] = [
       'The unit is at full power. Something will go wrong with the feedwater control.',
       'Feed control works from steam flow, feed flow and drum level. If a channel lies, the controller acts on the lie. Drum level under 20 % trips the reactor.',
     ],
-    objectives: [{ label: 'Both drum levels 40–60 % with power above 90 %, for 10 minutes, after the first 15 minutes', check: (t, s) => s.time > 900 && levelsOk(t) && n(t, 'NI.POWER.PCT') > 90, hold: 600 }],
+    objectives: [
+      { label: 'Enter the procedure for it (AOP-DRUM or EOP-AZ5)', check: (t) => procedureEntered(t, ['AOP-DRUM', 'EOP-AZ5']) },{ label: 'Both drum levels 40–60 % with power above 90 %, for 10 minutes, after the first 15 minutes', check: (t, s) => s.time > 900 && levelsOk(t) && n(t, 'NI.POWER.PCT') > 90, hold: 600 }],
     failures: [tripped, destroyed, fuelDamage],
     timeLimit: 3600,
   },

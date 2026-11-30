@@ -3,6 +3,7 @@
  * An objective counts when its condition holds for `hold` seconds; with
  * `sequential`, objectives must be met in order.
  */
+import { procedureEntered } from '../../../../sim/procedures/runtime';
 import type { InitialCondition, InputValues, TagValues } from '../../../../engine/types';
 import { decayHeatAfterShutdown } from '../core/decayHeat';
 import { equilibriumPoisons, stepPoisons } from '../core/poisons';
@@ -204,7 +205,7 @@ export const SCENARIOS: ScenarioDef[] = [
       'Respond to what happens and bring the plant to a safe, stable shutdown.',
     ],
     events: [{ at: 60, fault: 'RCP1_TRIP' }],
-    objectives: [stableObjective()],
+    objectives: [{ label: 'Enter the procedure for it (AOP-RCP or E-0)', check: (t) => procedureEntered(t, ['AOP-RCP', 'E-0']) }, stableObjective()],
     failures: [saturated],
   },
   {
@@ -220,7 +221,7 @@ export const SCENARIOS: ScenarioDef[] = [
       'Cold AFW overcools the plant if you let it run flat out for too long; watch Tavg and pressurizer level.',
     ],
     events: [{ at: 60, fault: 'MFW_LOSS' }],
-    objectives: [stableObjective()],
+    objectives: [{ label: 'Enter the procedure for it (AOP-FW or E-0)', check: (t) => procedureEntered(t, ['AOP-FW', 'E-0']) }, stableObjective()],
     failures: [saturated, { label: 'Pressurizer safety valve lifted', check: (t) => b(t, 'PZR.SAFETY.OPEN') }],
   },
   {
@@ -260,7 +261,7 @@ export const SCENARIOS: ScenarioDef[] = [
       'Do not let SG 1 lift its safety valves or overfill.',
     ],
     events: [{ at: 60, fault: 'SGTR' }],
-    objectives: [
+    objectives: [{ label: 'Enter the procedure for it (AOP-SGTR or E-0)', check: (t) => procedureEntered(t, ['AOP-SGTR', 'E-0']) }, 
       { label: 'Stop the leak: SG 1 tube leak below 2 kg/s for 5 minutes', check: (t) => n(t, 'SG.1.TUBE_LEAK') < 2, hold: 300 },
       { label: 'Reactor shut down and core exit subcooling above 15 K', check: (t) => n(t, 'NI.PR.PCT') < 1 && n(t, 'CORE.SUBCOOLING') > 15, hold: 120 },
     ],
@@ -283,7 +284,7 @@ export const SCENARIOS: ScenarioDef[] = [
       'Keep SI running while it is needed and maximise charging. Pressure settles where injection matches the leak.',
     ],
     events: [{ at: 60, fault: 'SBLOCA' }],
-    objectives: [
+    objectives: [{ label: 'Enter the procedure for it (E-0)', check: (t) => procedureEntered(t, ['E-0']) }, 
       {
         label: 'Reactor shut down, pressurizer level above 20 % and subcooling above 15 K for 10 minutes',
         check: (t) => n(t, 'NI.PR.PCT') < 1 && n(t, 'PZR.LEVEL') > 20 && n(t, 'CORE.SUBCOOLING') > 15,
@@ -305,7 +306,7 @@ export const SCENARIOS: ScenarioDef[] = [
       'With no condenser, steam goes to atmosphere through the SG relief valves. Natural circulation should establish within minutes.',
     ],
     events: [{ at: 60, fault: 'LOOP' }],
-    objectives: [
+    objectives: [{ label: 'Enter the procedure for it (E-0 or ES-0.1)', check: (t) => procedureEntered(t, ['E-0', 'ES-0.1']) }, 
       {
         label: 'Natural circulation: power below 1 %, loop ΔT below 25 K and subcooling above 15 K for 10 minutes',
         check: (t) => n(t, 'NI.PR.PCT') < 1 && n(t, 'RCS.L1.DT') < 25 && n(t, 'CORE.SUBCOOLING') > 15,

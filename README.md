@@ -53,14 +53,16 @@ A trip lights dozens of windows at once. The alarm panel helps find the one that
 - **Unit 1:**
   - Emergency: E-0 (reactor trip or safety injection) and ES-0.1 (trip response).
   - Recoveries: FR-S.1, FR-C.1, FR-H.1, FR-P.1 and FR-I.1.
-  - Abnormal: coolant pump trip and dropped rod.
-  - Normal: the approach to criticality.
+  - Abnormal: coolant pump trip, dropped rod, loss of main feed, SG level, SG tube leak.
+  - Normal: heat-up, approach to criticality, power ascension and shutdown.
   - A *critical safety function* board: subcriticality, core cooling, heat sink, integrity, containment and inventory, each green to red after a trip, with a button to its recovery procedure.
 - **Unit 2:**
   - Emergency: the response to AZ-5.
   - Abnormal: circulation pump trip, low reactivity margin, and drum level.
-  - Normal: start-up.
+  - Normal: start-up, power ascension and shutdown.
   - Test: the April 1986 turbine rundown test programme. Its live checks show which of the programme's conditions held that night: most did not.
+
+- **Scenarios and debrief:** fault scenarios ask for the right procedure to be entered. Each mark records what the plant showed at that moment, and a mark the plant contradicted (marked "as expected" while the check was failing) is flagged in the checklist and in the scenario's result.
 
 The procedures are written for these simulators, in the style of real ones; none is copied from a real plant.
 

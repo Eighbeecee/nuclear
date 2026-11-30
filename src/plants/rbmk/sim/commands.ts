@@ -7,7 +7,8 @@
  */
 import { newProcState, procedureCommand } from '../../../sim/procedures/runtime';
 import { PROCEDURES } from '../procedures';
-import type { StepContext } from '../../../engine/types';
+import type { StepContext, TagValues } from '../../../engine/types';
+import { readPlant } from './read';
 import { alarmCommand } from '../../../control/annunciator';
 import { ALARMS } from './alarms';
 import { regulatorRods, toggleSelection } from './control';
@@ -19,7 +20,14 @@ export function plantCommand(s: Unit2State, name: string, args: unknown, ctx: St
   const say = (text: string) => ctx.emit({ kind: 'message', text });
   const ctl = s.ctl;
   if (alarmCommand(s.ann, ALARMS, name, args, s.time, ctx.emit)) return true;
-  if (procedureCommand((s.procs ??= newProcState()), PROCEDURES, name, args, s.time, ctx.emit)) return true;
+  if (
+    procedureCommand((s.procs ??= newProcState()), PROCEDURES, name, args, s.time, ctx.emit, () => {
+      const out: TagValues = {};
+      readPlant(s, out);
+      return out;
+    })
+  )
+    return true;
   switch (name) {
     case 'rods.toggle': {
       const msg = toggleSelection(ctl, Number(a.i));
