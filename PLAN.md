@@ -314,7 +314,7 @@ About 150 tests run in CI on every push (per-test timeout 60 s, since plant test
 
 ## 7. Milestones
 
-**Progress:** M0–M12 are complete; M13 (shared sessions) is planned.
+**Progress:** M0–M13 are complete.
 
 **Design direction (from M4 on):** the plant should be playable by one person. Physics stays detailed, but the operator surface stays small: routine plumbing is automatic, and controls exist only where the decision is interesting (rods, boron, load, pumps, turbine, safety systems). New features should follow this rule.
 
@@ -400,3 +400,10 @@ The RCS nodes take water properties at a fixed 15.5 MPa. M12 uses the IAPWS-97 c
 2. A signalling relay with room codes, a lobby panel (host, join, people, roles), names on inputs and in the log.
 3. Roles and control areas; host hand-over; optional TURN configuration.
 4. Optional: a Node session server for persistent sessions.
+
+**What M13 built** (steps 1–3; step 4, a Node session server, is left for later):
+- `engine/hub.ts`: buttons held per port (pressed while anyone holds them, released when a holder disconnects); `identify` names a port, and its actions go to the event log with the name (analog changes once they settle); `attach` adds a MessagePort from the window as one more port.
+- `engine/session/`: `wire.ts` (the two message channels, chunking for long messages, the `Link` interface), `policy.ts` (supervisor, operators by area, observers, open controls), `hostSession.ts` (admission, checking every message, frames at 10 a second with events merged, reconnects by token, hand-over), `joinSession.ts` (the joiner's client port and local gate), `rtc.ts` (data channels; invitation and reply codes, compressed), `relay.ts` (room codes through the relay).
+- `server/relay.mjs`: the signalling relay, plain Node.
+- UI: the **👥 Crew** panel (`ui/session/lobby.ts`), the join screen (`ui/session/joinScreen.ts`), locked controls and supervisor-only header items for joiners.
+- Areas for this plant: `sim/sessionAreas.ts`. Tests: `tests/session.test.ts`, `tests/relay.test.ts`, and the two-browser check `scripts/e2e-session.mjs`.

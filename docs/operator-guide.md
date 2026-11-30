@@ -117,3 +117,13 @@ The ex-core detectors measure power in the top and bottom halves of the core. Th
 - **Plan around the forecast.** Ramp the turbine ahead of dispatch changes; the imbalance band is ±20 MWe.
 - **Xenon:** after the overnight dip, expect to dilute before the evening peak.
 - **Avoid trips and safety injection.** Each costs as much as hours of revenue.
+
+## Working as a crew
+
+In a shared session (**👥 Crew** in the header) the host is the shift supervisor and the others operate the areas the host gives them.
+
+- **Split the work the way a real crew does.** One operator on *Reactor and protection* (rods, boron, trips), one on *Primary and chemistry* (pumps, pressurizer, makeup), one on *Turbine and feed* (turbine, feedwater, steam dumps, grid). The supervisor watches the whole plant, sets the pace, and runs scenarios.
+- **Anyone may trip the reactor or acknowledge alarms**, whatever area they hold. Everything else outside your areas is greyed out.
+- **Announce before you act.** The event log names each action, but it only tells the others afterwards. Use your own voice or chat channel for "withdrawing bank D", "starting the second feed pump", and the like.
+- **Keep the plant at 1× while learning** (the supervisor's *Keep the plant at 1×* rule), so nobody is surprised by accelerated time.
+- **If the host must leave**, they can hand the plant to someone else; it carries on from the same moment on the new host's computer.
