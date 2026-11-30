@@ -331,8 +331,63 @@
 .theme-retro .mimic .mv.alarm { fill: #b3261e; }
 .theme-retro .mimic .ms.hot { fill: #8a1a14; }
 .theme-retro .mimic .ms.cold { fill: #163c78; }
+.theme-retro .rodmap, .theme-retro .zonemap { background: #2b3430; border-radius: 50%; }
+.theme-retro .rod-body { fill: #1c221f; }
+.theme-retro .axial-bar { fill: #1d4f9a; }
+.theme-retro .zonemap-val { fill: #f2efe4; }
+.theme-retro .rodmap-legend { color: var(--muted); }
 
-/* ================================================================ Guarded buttons and recorders */
+/* ---------------------------------------------------------------- RBMK desk (R6) */
+/* Rod light panel: a black mosaic of lamps with a selection key under each. */
+.rw-desk { display: flex; flex-direction: column; gap: 8px; }
+.rw-mosaic { width: 100%; max-width: 660px; margin: 0 auto; display: block; }
+.rw-mosaic-bg { fill: #141816; stroke: #3a4540; stroke-width: 2; }
+.rw-cell { cursor: pointer; }
+.rw-cell:focus { outline: none; }
+.rw-cell:focus .rw-cell-ring, .rw-cell:hover .rw-cell-ring { stroke: #f5c400; }
+.rw-cell-ring { fill: #232a26; stroke: #3c4842; stroke-width: 1.5; }
+.rw-cell.auto .rw-cell-ring { stroke: #3d8bff; stroke-width: 2.5; filter: drop-shadow(0 0 2px #3d8bff); }
+.rw-cell-key { fill: #8b958f; stroke: #222; stroke-width: 0.6; }
+.rw-cell-lens { stroke: #050605; stroke-width: 1; fill: #3a403c; }
+.rw-cell-lens.white { fill: #fbfaf2; filter: drop-shadow(0 0 3px #fffbe0); }
+.rw-cell-lens.green { fill: #2fd35d; filter: drop-shadow(0 0 2px #2be060); }
+.rw-cell-lens.red { fill: #ff4430; filter: drop-shadow(0 0 3px #ff4a36); }
+.rw-cell-lens.amber { fill: #ffb000; animation: rw-flash 0.6s steps(2, jump-none) infinite; }
+.rw-cell-lens.az { fill: #ffe14d; filter: drop-shadow(0 0 2px #ffe14d); }
+.rw-cell.kind-az .rw-cell-ring { stroke: #8a7a2a; }
+.rw-cell.kind-usp .rw-cell-key { fill: #c9b27a; }
+@keyframes rw-flash { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .rw-cell-lens.amber { animation: none; } }
+.rw-mosaic-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 11px; color: var(--muted); }
+.rw-mosaic-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.rw-swatch { width: 11px; height: 11px; border-radius: 2px; border: 1px solid #050605; display: inline-block; background: #3a403c; }
+.rw-swatch.white { background: #fbfaf2; } .rw-swatch.green { background: #2fd35d; } .rw-swatch.red { background: #ff4430; }
+.rw-swatch.amber { background: #ffb000; } .rw-swatch.az { background: #ffe14d; }
+.rw-swatch.auto { box-shadow: 0 0 0 2px #3d8bff; }
+
+/* 211-dial rod position panel. */
+.w-roddials { display: flex; flex-direction: column; gap: 6px; }
+.rw-dials { width: 100%; max-width: 760px; margin: 0 auto; display: block; }
+.theme-retro .w-roddials .rw-dials-bg { fill: #8ea394; stroke: #56695e; stroke-width: 2; }
+.theme-retro .w-roddials .rw-pdial-face { fill: #f3eedf; stroke: #1c221f; stroke-width: 1.2; }
+.theme-retro .w-roddials .rw-pdial.kind-ar .rw-pdial-face, .theme-retro .w-roddials .rw-pdial.kind-lar .rw-pdial-face { fill: #dfe8f3; }
+.theme-retro .w-roddials .rw-pdial.kind-usp .rw-pdial-face { fill: #efe2c3; }
+.theme-retro .w-roddials .rw-pdial.kind-az .rw-pdial-face { fill: #f3e8a6; }
+.theme-retro .w-roddials .rw-pdial-zero { stroke: #b3261e; stroke-width: 1.4; }
+.theme-retro .w-roddials .rw-pdial-needle { stroke: #10140f; stroke-width: 1.6; stroke-linecap: round; }
+.theme-retro .w-roddials .rw-pdial-hub { fill: #10140f; }
+
+/* Zone power panel: twelve vertical edgewise meters on a 4 × 4 grid. */
+.w-zonepanel { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.rw-zpanel { display: grid; grid-template-columns: repeat(4, minmax(0, 70px)); grid-template-rows: repeat(4, auto); gap: 6px; padding: 8px; background: #2b3430; border-radius: 4px; }
+.rw-zmeter { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.rw-zmeter-plate { background: var(--plate); color: var(--plate-text); font: 700 10px var(--mono); padding: 1px 6px; border-radius: 2px; letter-spacing: 0.08em; }
+.rw-zmeter-svg { width: 44px; height: 112px; display: block; }
+.rw-zmeter-svg .rw-tick-label { font-size: 8px; }
+.rw-zone.alarm-band { fill: rgba(179, 38, 30, 0.55); }
+.rw-window.small { font-size: 11px; padding: 1px 4px; min-width: 44px; text-align: center; }
+.rw-zpanel-foot { display: flex; gap: 8px; align-items: center; }
+
 /* Guarded emergency buttons: a hinged clear cover that must be lifted first. */
 .rw-guard { position: relative; display: inline-grid; place-items: center; padding: 6px; border-radius: 8px; background: #2b2f2d; box-shadow: inset 0 0 0 2px #121513; align-self: center; }
 .rw-guard-cover {
@@ -350,12 +405,53 @@
 .theme-retro .rw-recorder .trend-title { color: #e9e6da; font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
 .theme-retro .rw-recorder .trend-canvas { background: repeating-linear-gradient(90deg, transparent 0 39px, rgba(179, 38, 30, 0.12) 39px 40px), var(--paper); }
 .theme-retro .rw-recorder .trend-legend { color: #d6dcd6; }
+.theme-retro .w-roddials .rw-pdial-stop, .w-roddials .rw-pdial-stop { stroke: #10140f; stroke-width: 1.4; }
+.theme-retro .rw-recorder .trend-val, .theme-retro .rw-recorder .trend-title .w-unit { color: #f2efe4; }
 
 /* ================================================================ Panel hardware everywhere
    The retro theme is a top-down view of a real desk: every control is a
    physical part (keys, knobs, toggles, registers), every caption is an
    engraved plate or a printed placard. Generic controls the modern renderer
    draws (buttons, dropdowns, text fields, cards) are restyled as hardware. */
+
+/* Selector key bank: interlocked square keys with engraved legends; the pressed one lights. */
+.rw-keybank { display: flex; flex-direction: column; gap: 6px; }
+.rw-keybank-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 8px; background: #2b2f2d; border-radius: 4px; box-shadow: inset 0 0 0 2px #121513, inset 0 2px 6px rgba(0, 0, 0, 0.6); }
+.rw-key {
+  width: 38px; height: 38px; padding: 3px; border-radius: 4px; cursor: pointer;
+  background: linear-gradient(#5b625e, #2c312e); border: 1px solid #000;
+  box-shadow: 0 3px 0 #0b0d0c, 0 4px 4px rgba(0, 0, 0, 0.4);
+}
+.rw-key.wide { width: 50px; }
+.rw-key-cap {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 2px;
+  background: linear-gradient(#efeadb, #cfc8b4); color: #1c1c18; font: 800 13px var(--mono); letter-spacing: 0.04em;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.rw-key.on { transform: translateY(2px); box-shadow: 0 1px 0 #0b0d0c, 0 1px 2px rgba(0, 0, 0, 0.4); }
+.rw-key.on .rw-key-cap { background: radial-gradient(circle at 50% 40%, #fff6cf, #ffc93c 70%, #d99a00); box-shadow: 0 0 10px rgba(255, 196, 0, 0.75), inset 0 0 0 1px rgba(0, 0, 0, 0.3); }
+.rw-key:focus-visible { outline: 2px solid #f5c400; outline-offset: 2px; }
+.rw-keybank-caption { align-self: center; font: 700 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* Selected-rod registers. */
+.rw-selrods { display: flex; flex-direction: column; gap: 8px; }
+.rw-sel-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px; background: #2b2f2d; border-radius: 4px; box-shadow: inset 0 0 0 2px #121513; }
+.rw-sel-slot { display: grid; grid-template-columns: 18px 16px minmax(0, 1fr) 52px; gap: 6px; align-items: center; }
+.rw-sel-num { font: 800 11px var(--mono); color: #d6dcd6; text-align: center; background: #16191a; border-radius: 2px; box-shadow: inset 0 0 0 1px #000; }
+.rw-sel-name { text-align: left; color: var(--led-amber); text-shadow: 0 0 6px rgba(255, 176, 0, 0.55); }
+.rw-sel-pos { text-align: right; }
+.rw-selrods.empty .rw-window { color: #2f5a3a; text-shadow: none; }
+.rw-selrods.empty .rw-sel-name { color: #5a4a20; }
+.rw-sel-clear { align-self: center; }
+
+/* Axial power meter bank. */
+.rw-axial { display: flex; flex-direction: column; gap: 6px; }
+.rw-axial-svg { width: 100%; max-width: 360px; align-self: center; display: block; }
+.rw-axial-track { stroke: #b9b2a0; stroke-width: 1; }
+.rw-axial-avg { stroke: #1d4f9a; stroke-width: 1; stroke-dasharray: 3 2; }
+.rw-axial-end { font: 800 8px var(--mono); fill: #55534a; letter-spacing: 0.08em; }
+.rw-zone.alarm-band.faint { fill: rgba(179, 38, 30, 0.12); stroke: none; }
+.rw-axial-foot { display: flex; gap: 8px; justify-content: center; align-items: center; }
 
 /* Notes become printed instruction placards screwed to the panel. */
 .theme-retro .w-note {
@@ -434,31 +530,3 @@
 .theme-retro .scn-badge { font-family: var(--mono); border: 2px solid currentColor; border-radius: 2px; transform: rotate(-3deg); text-transform: uppercase; background: transparent; }
 .theme-retro .log h2 { color: #e9e6da; }
 .rw-sel-slot { grid-template-columns: 18px 16px minmax(0, 1fr) 64px; }
-
-/* Reactor trip breaker lamps and permissive status lights. */
-.rw-trips { display: flex; flex-direction: column; gap: 8px; }
-.rw-breaker { display: flex; justify-content: center; gap: 28px; padding: 8px; background: #2b2f2d; border-radius: 4px; box-shadow: inset 0 0 0 2px #121513; }
-.rw-breaker .rw-lamp-text { color: #e9e6da; font: 800 10px var(--mono); letter-spacing: 0.08em; }
-.rw-trip-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: center; }
-.rw-perms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 6px; background: #1a201d; border-radius: 3px; }
-.rw-perm {
-  display: flex; flex-direction: column; justify-content: center; min-height: 46px; padding: 4px 6px; text-align: center;
-  background: #cfd6dc; color: #6a737a; border: 1px solid #0b0d0c; box-shadow: inset 0 0 0 2px #b4bec6;
-}
-.rw-perm-name { font: 800 12px var(--mono); letter-spacing: 0.06em; }
-.rw-perm-desc { font: 700 8.5px system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.2; }
-.rw-perm.on { background: radial-gradient(circle at 50% 40%, #ffffff, #e4f0ff 60%, #b9d4f5); color: #0d2440; box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.9), 0 0 10px rgba(185, 212, 245, 0.7); }
-.theme-retro .rw-recorder .invm-canvas { background: repeating-linear-gradient(90deg, transparent 0 39px, rgba(179, 38, 30, 0.12) 39px 40px), var(--paper); }
-.theme-retro .rw-recorder, .theme-retro .rw-recorder .w-note { --muted: #d6dcd6; }
-.theme-retro .rw-recorder .trend-val, .theme-retro .rw-recorder .trend-title .w-unit { color: #f2efe4; }
-.theme-retro .log h2 { color: #e9e6da; }
-
-/* ---------------------------------------------------------------- Axial power meter bank (M11) */
-.rw-axial { display: flex; flex-direction: column; gap: 6px; }
-.rw-axial-svg { width: 100%; max-width: 360px; align-self: center; display: block; }
-.rw-axial-track { stroke: #b9b2a0; stroke-width: 1; }
-.rw-axial-avg { stroke: #1d4f9a; stroke-width: 1; stroke-dasharray: 3 2; }
-.rw-axial-end { font: 800 8px var(--mono); fill: #55534a; letter-spacing: 0.08em; }
-.rw-zone.alarm-band.faint { fill: rgba(179, 38, 30, 0.12); stroke: none; }
-.rw-axial-foot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; }
-.theme-retro .axial-bar { fill: #1d4f9a; }

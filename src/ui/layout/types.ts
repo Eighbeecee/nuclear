@@ -27,12 +27,12 @@ export type Widget =
   | { kind: 'button'; input: string; label?: string; style?: 'danger' | 'primary' | 'normal' }
   | { kind: 'trend'; title: string; pens: Pen[]; unit?: string; min?: number; max?: number; log?: boolean; height?: number }
   /** Composite widgets with bespoke rendering. */
-  | { kind: 'rods' }
-  | { kind: 'reactivity' }
-  /** Axial power shape, axial offset and ΔI. */
+  | { kind: 'rodMap' }
+  | { kind: 'selectedRods' }
   | { kind: 'axialShape' }
-  | { kind: 'permissives' }
-  | { kind: 'trips' }
+  | { kind: 'zoneMap' }
+  /** Every rod's position on a small dial, in its lattice place. */
+  | { kind: 'rodDials' }
   | { kind: 'mimic' }
   | { kind: 'scenario' }
   | { kind: 'scenarioList' }
@@ -40,7 +40,6 @@ export type Widget =
   | { kind: 'gridSession' }
   | { kind: 'gridForecast' }
   | { kind: 'gridScore' }
-  | { kind: 'invm' }
   | { kind: 'tutorials' }
   | { kind: 'note'; text: string };
 

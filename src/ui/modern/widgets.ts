@@ -5,10 +5,10 @@ import { h } from '../dom';
 import { formatValue } from '../format';
 import type { Widget } from '../layout/types';
 import { gridForecastWidget, gridScoreWidget, gridSessionWidget } from './gridWidgets';
-import { createMimic } from './mimic';
+import { rodDialPanel } from '../../plants/rbmk/ui/rbmkDesk';
 import { retroWidget } from '../retro/widgets';
-import { invmWidget, tutorialsWidget } from './tutorialWidgets';
-import { axialShapeWidget } from './axialWidget';
+import { tutorialsWidget } from './tutorialWidgets';
+import { axialShapeWidget, rbmkMimic, rodMapWidget, selectedRodsWidget, zoneMapWidget } from '../../plants/rbmk/ui/rbmkWidgets';
 import { faultsWidget, scenarioListWidget, scenarioWidget } from './scenarioWidgets';
 import { TrendChart, type TrendRegistry } from './trend';
 
@@ -54,12 +54,16 @@ export function widgetRefs(w: Widget): string[] {
       return [w.input, ...(w.readback ? [w.readback] : [])];
     case 'trend':
       return w.pens.map((p) => p.tag);
-    case 'rods':
-      return ['ROD.OVERLAP.COUNTER', 'ROD.INSERTION_LIMIT', 'ROD.CD.POS'];
-    case 'reactivity':
-      return ['RX.RHO.TOTAL'];
+    case 'rodMap':
+      return ['rodMap', 'ROD.POS', 'ROD.SELECTED'];
+    case 'selectedRods':
+      return ['ROD.SELECTED'];
     case 'axialShape':
-      return ['CORE.AXIAL', 'NI.AO', 'NI.AFD'];
+      return ['CORE.AXIAL', 'CORE.AO'];
+    case 'rodDials':
+      return ['rodDials', 'ROD.POS'];
+    case 'zoneMap':
+      return ['zoneMap', ...Array.from({ length: 12 }, (_, z) => `CORE.ZONE.${z + 1}`), 'CORE.TILT'];
     default:
       return [w.kind];
   }
@@ -73,8 +77,8 @@ export function renderWidget(w: Widget, ctx: UiContext, trends: TrendRegistry, t
       // No analog equivalent: the modern widget, restyled by the retro theme, spans the panel.
       r = renderWidgetInner(w, ctx, trends);
       (r.el as HTMLElement | SVGElement).classList.add('rw-wide');
-      // Trends and the 1/M plot become paper recorders.
-      if (w.kind === 'trend' || w.kind === 'invm') r.el.classList.add('rw-recorder');
+      // Trends become strip-chart recorders.
+      if (w.kind === 'trend') r.el.classList.add('rw-recorder');
     }
   } else r = renderWidgetInner(w, ctx, trends);
   (r.el as HTMLElement | SVGElement).dataset.ref = widgetRefs(w).join(' ');
@@ -99,18 +103,18 @@ function renderWidgetInner(w: Widget, ctx: UiContext, trends: TrendRegistry): Re
       return buttonWidget(w, ctx);
     case 'trend':
       return trendWidget(w, ctx, trends);
-    case 'rods':
-      return rodsWidget(ctx);
-    case 'reactivity':
-      return reactivityWidget(ctx);
+    case 'rodMap':
+      return rodMapWidget(ctx);
+    case 'selectedRods':
+      return selectedRodsWidget(ctx);
     case 'axialShape':
       return axialShapeWidget(ctx);
-    case 'permissives':
-      return permissivesWidget(ctx);
-    case 'trips':
-      return tripsWidget(ctx);
+    case 'zoneMap':
+      return zoneMapWidget(ctx);
+    case 'rodDials':
+      return rodDialPanel(ctx);
     case 'mimic':
-      return createMimic(ctx);
+      return rbmkMimic(ctx);
     case 'scenario':
       return scenarioWidget(ctx);
     case 'scenarioList':
@@ -123,8 +127,6 @@ function renderWidgetInner(w: Widget, ctx: UiContext, trends: TrendRegistry): Re
       return gridForecastWidget(ctx);
     case 'gridScore':
       return gridScoreWidget(ctx);
-    case 'invm':
-      return invmWidget(ctx);
     case 'tutorials':
       return tutorialsWidget(ctx);
     case 'note':
@@ -230,6 +232,19 @@ function switchWidget(w: Extract<Widget, { kind: 'switch' }>, ctx: UiContext): R
 
 function selectWidget(w: Extract<Widget, { kind: 'select' }>, ctx: UiContext): Rendered {
   const def = inputDef(ctx, w.input);
+  // Long lists read better as a dropdown than as a row of segments.
+  if ((def.options ?? []).length > 6) {
+    const sel = h('select', { className: 'hdr-select w-dropdown' }, ...(def.options ?? []).map((o) => h('option', { value: String(o.value) }, o.label)));
+    sel.onchange = () => ctx.set(w.input, Number(sel.value));
+    const el = h('label', { className: 'w-control stacked', title: w.input }, h('span', { className: 'w-label' }, w.label ?? def.label), sel);
+    return {
+      el,
+      update() {
+        const v = String(ctx.input(w.input));
+        if (document.activeElement !== sel && sel.value !== v) sel.value = v;
+      },
+    };
+  }
   const group = h('div', { className: 'w-seg', role: 'radiogroup' });
   const buttons = (def.options ?? []).map((o) => {
     const b = h('button', { type: 'button', role: 'radio' }, o.label);
@@ -309,119 +324,3 @@ function trendWidget(w: Extract<Widget, { kind: 'trend' }>, ctx: UiContext, tren
 
 // ---------------------------------------------------------------- Composite widgets
 
-const BANKS = [
-  ['SA', 'SA'],
-  ['SB', 'SB'],
-  ['CA', 'A'],
-  ['CB', 'B'],
-  ['CC', 'C'],
-  ['CD', 'D'],
-] as const;
-
-function rodsWidget(ctx: UiContext): Rendered {
-  const cols = BANKS.map(([id, label]) => {
-    const fill = h('div', { className: 'rod-fill' });
-    const pos = h('span', { className: 'rod-pos' });
-    const col = h('div', { className: 'rod-col' }, h('div', { className: 'rod-track' }, fill), h('span', { className: 'rod-name' }, label), pos);
-    return { id, fill, pos, col };
-  });
-  const ril = h('div', { className: 'rod-ril' });
-  const el = h('div', { className: 'w-rods' }, h('div', { className: 'rod-grid' }, ...cols.map((c) => c.col)), ril);
-  return {
-    el,
-    update() {
-      for (const c of cols) {
-        const p = ctx.num(`ROD.${c.id}.POS`);
-        // Fill shows inserted length from the top (rods enter from above).
-        c.fill.style.height = `${(1 - p / 228) * 100}%`;
-        c.pos.textContent = String(Math.round(p));
-      }
-      const counter = ctx.num('ROD.OVERLAP.COUNTER');
-      const limit = ctx.num('ROD.INSERTION_LIMIT');
-      ril.textContent = `Overlap ${Math.round(counter)} · insertion limit ${Math.round(limit)}`;
-      ril.classList.toggle('warn', counter < limit && !ctx.value('RPS.TRIPPED'));
-    },
-  };
-}
-
-const RHO = [
-  ['RODS', 'Rods'],
-  ['BORON', 'Boron'],
-  ['DOPPLER', 'Doppler'],
-  ['MOD', 'Moderator'],
-  ['XENON', 'Xenon'],
-  ['SAMARIUM', 'Samarium'],
-] as const;
-
-function reactivityWidget(ctx: UiContext): Rendered {
-  // Bars on a square-root scale so small terms remain visible next to boron (~ −15 000 pcm).
-  const scale = (v: number) => Math.sign(v) * Math.min(1, Math.sqrt(Math.abs(v) / 16000));
-  const rows = RHO.map(([k, label]) => {
-    const bar = h('div', { className: 'rho-bar' });
-    const val = h('span', { className: 'rho-val' });
-    const row = h('div', { className: 'rho-row' }, h('span', { className: 'rho-label' }, label), h('div', { className: 'rho-track' }, h('div', { className: 'rho-zero' }), bar), val);
-    return { k, bar, val, row };
-  });
-  const total = h('span', { className: 'w-val' });
-  const el = h(
-    'div',
-    { className: 'w-rho' },
-    ...rows.map((r) => r.row),
-    h('div', { className: 'w-value big' }, h('span', { className: 'w-label' }, 'Total reactivity'), h('span', { className: 'w-readout' }, total, h('span', { className: 'w-unit' }, 'pcm'))),
-  );
-  return {
-    el,
-    update() {
-      for (const r of rows) {
-        const v = ctx.num(`RX.RHO.${r.k}`);
-        const s = scale(v);
-        r.bar.style.left = s < 0 ? `${50 + s * 50}%` : '50%';
-        r.bar.style.width = `${Math.abs(s) * 50}%`;
-        r.bar.classList.toggle('neg', v < 0);
-        r.val.textContent = `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}`;
-      }
-      const t = ctx.num('RX.RHO.TOTAL');
-      total.textContent = `${t >= 0 ? '+' : '−'}${Math.abs(t).toFixed(1)}`;
-    },
-  };
-}
-
-export const PERMISSIVES = [
-  ['RPS.P6', 'P-6', 'Source range trip blocked (IR > 1e-10 A)'],
-  ['RPS.P10', 'P-10', 'At-power trips armed (> 10 %)'],
-  ['RPS.LOW_SP_BLOCKED', 'Low SP', 'IR / PR 25 % trips blocked'],
-  ['RPS.P8', 'P-8', 'Single-loop low flow trip armed (> 35 %)'],
-  ['RPS.P9', 'P-9', 'Turbine trip → reactor trip (> 50 %)'],
-  ['RPS.P11', 'P-11', 'SI may be blocked (< 13.8 MPa)'],
-] as const;
-
-function permissivesWidget(ctx: UiContext): Rendered {
-  const items = PERMISSIVES.map(([tag, name, desc]) => {
-    const el = h('div', { className: 'perm' }, h('span', { className: 'perm-name' }, name), h('span', { className: 'perm-desc' }, desc));
-    return { tag, el };
-  });
-  return {
-    el: h('div', { className: 'w-perms' }, ...items.map((i) => i.el)),
-    update() {
-      for (const i of items) i.el.classList.toggle('on', Boolean(ctx.value(i.tag)));
-    },
-  };
-}
-
-function tripsWidget(ctx: UiContext): Rendered {
-  const status = h('div', { className: 'trip-status' });
-  const first = h('div', { className: 'trip-detail' });
-  const active = h('div', { className: 'trip-detail' });
-  return {
-    el: h('div', { className: 'w-trips' }, status, first, active),
-    update() {
-      const tripped = Boolean(ctx.value('RPS.TRIPPED'));
-      status.textContent = tripped ? 'REACTOR TRIPPED' : 'Reactor trip breakers closed';
-      status.classList.toggle('tripped', tripped);
-      first.textContent = tripped ? `First out: ${String(ctx.value('RPS.TRIP_CAUSE'))}` : '';
-      const a = String(ctx.value('RPS.ACTIVE') ?? '—');
-      active.textContent = a === '—' ? 'No trip signals present' : `Trip signals present: ${a}`;
-      active.classList.toggle('warn', a !== '—');
-    },
-  };
-}

@@ -1,16 +1,13 @@
 /** Keyboard shortcuts: the list shown in the help overlay (handled in app.ts). */
 import { h } from '../dom';
+import { PLANT_UI } from '../../plants/rbmk/ui/plant';
 
 export const SHORTCUTS: { keys: string; action: string; group: string }[] = [
   { group: 'Time', keys: 'Space', action: 'Pause / resume' },
   { group: 'Time', keys: '[  ]', action: 'Slower / faster' },
   { group: 'Screens', keys: '1 – 8, 0', action: 'Switch screen (0 = debug)' },
   { group: 'Screens', keys: 'T', action: 'Switch this window between modern and retro' },
-  { group: 'Reactor', keys: 'W (hold)', action: 'Withdraw rods (manual rod control)' },
-  { group: 'Reactor', keys: 'S (hold)', action: 'Insert rods (manual rod control)' },
-  { group: 'Reactor', keys: 'D  /  B', action: 'Dilute / borate: boron target −5 / +5 ppm (Shift: 1 ppm)' },
-  { group: 'Reactor', keys: 'Shift + X', action: 'Manual reactor trip' },
-  { group: 'Turbine', keys: '−  /  +', action: 'Load setpoint −10 / +10 MWe (Shift: 50 MWe)' },
+  ...PLANT_UI.shortcuts,
   { group: 'Alarms', keys: 'A', action: 'Acknowledge alarms' },
   { group: 'Alarms', keys: 'M', action: 'Alarm sounds on / off (this window)' },
   { group: 'Help', keys: 'H', action: 'Show / hide advisor hints' },

@@ -2,7 +2,7 @@
 /** Dedicated Web Worker entry (single window): runs the simulation off the UI thread. */
 import { SimHub, attachFromMessage } from './hub';
 import type { ToSim } from './protocol';
-import { createPlantModel } from '../sim/plant';
+import { createPlantModel } from '../plants/pwr/sim/plant';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const hub = new SimHub(createPlantModel(), 'hot-standby');

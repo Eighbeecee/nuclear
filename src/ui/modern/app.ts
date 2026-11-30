@@ -7,7 +7,8 @@ import { createContext, type UiContext } from '../context';
 import { mountDebugView } from '../debug/debugView';
 import { h } from '../dom';
 import { formatSimTime, formatValue } from '../format';
-import { SCREENS } from '../layout/screens';
+import { PLANT_UI } from '../../plants/rbmk/ui/plant';
+import { SCREENS } from '../../plants/rbmk/ui/screens';
 import type { Screen } from '../layout/types';
 import { createAdvisorPanel } from './advisor';
 import { createAnnunciator } from './annunciator';
@@ -22,8 +23,8 @@ import { renderWidget, type Rendered } from './widgets';
 import type { Crew } from '../session/crew';
 import { createLobby } from '../session/lobby';
 
-const QUICKSAVE_KEY = 'unit1.quicksave';
-const PREFS_KEY = 'unit1.prefs';
+const QUICKSAVE_KEY = 'unit2.quicksave';
+const PREFS_KEY = 'unit2.prefs';
 
 interface Prefs {
   span?: number;
@@ -33,14 +34,14 @@ interface Prefs {
 /** The screen shown in this window (per window, so each monitor keeps its own). */
 function windowScreen(): string | undefined {
   try {
-    return new URLSearchParams(location.search).get('screen') ?? sessionStorage.getItem('unit1.screen') ?? undefined;
+    return new URLSearchParams(location.search).get('screen') ?? sessionStorage.getItem('unit2.screen') ?? undefined;
   } catch {
     return undefined;
   }
 }
 function saveWindowScreen(id: string): void {
   try {
-    sessionStorage.setItem('unit1.screen', id);
+    sessionStorage.setItem('unit2.screen', id);
   } catch {
     /* storage unavailable */
   }
@@ -69,7 +70,7 @@ interface MountedScreen {
 }
 
 export type Theme = 'modern' | 'retro';
-const THEME_KEY = 'unit1.theme';
+const THEME_KEY = 'unit2.theme';
 
 /** Theme for this window: its own choice, else the last one chosen anywhere, else modern. */
 export function windowTheme(): Theme {
@@ -127,12 +128,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       },
     };
   };
-  const chips = [
-    chip('Power', 'NI.PR.PCT', 1),
-    chip('Output', 'GEN.MWE', 0),
-    chip('Tavg', 'RCS.TAVG', 1),
-    chip('PZR', 'PZR.PRESS', 2),
-  ];
+  const chips = PLANT_UI.chips.filter((c) => ctx.tags.has(c.tag)).map((c) => chip(c.label, c.tag, c.precision));
   const tripChip = h('span', { className: 'chip trip' });
   const scnChip = h('button', { type: 'button', className: 'chip scn', title: 'Open the Scenarios screen' });
   scnChip.onclick = () => show('scenarios');
@@ -166,16 +162,16 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   newWindow.onclick = () => {
     menu.open = false;
     const order = SCREENS.map((s) => s.id);
-    const next = order[(order.indexOf(active) + 1) % order.length] ?? 'overview';
+    const next = order[(order.indexOf(active) + 1) % order.length] ?? SCREENS[0]!.id;
     const url = new URL(location.href);
     url.search = '';
     url.searchParams.set('session', opts.session ?? '');
     url.searchParams.set('screen', next);
-    window.open(url.toString(), `unit1-${Date.now()}`, 'popup,width=1400,height=900');
+    window.open(url.toString(), `unit2-${Date.now()}`, 'popup,width=1400,height=900');
   };
   if (!client.shared) newWindow.hidden = true;
 
-  // Shared session (M13): the crew panel, and a chip saying who holds what.
+  // Shared session (R12): the crew panel, and a chip saying who holds what.
   const lobby = crew ? createLobby(crew) : undefined;
   const crewBtn = h('button', { type: 'button', className: 'hdr-btn crew-btn', title: 'Shared session: run this plant with people on other computers' });
   crewBtn.onclick = () => lobby?.toggle();
@@ -224,7 +220,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   };
   /** Feed the cue logic from a frame's tags; plays only once audio is unlocked by a gesture. */
   const updateSound = (tags: Frame['tags']) => {
-    const inp: SoundInputs = { alerts: 0, ringbacks: 0, tripped: Boolean(tags['RPS.TRIPPED']), si: Boolean(tags['ESF.SI.ACTIVE']), warnings: [] };
+    const inp: SoundInputs = { alerts: 0, ringbacks: 0, tripped: Boolean(tags[PLANT_UI.trip.tag]), si: Boolean(PLANT_UI.emergency && tags[PLANT_UI.emergency.tag]), warnings: [] };
     for (const id of alarmTags) {
       const st = Number(tags[id]);
       if (st === 1) inp.alerts++;
@@ -273,7 +269,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const header = h(
     'header',
     { className: 'hdr' },
-    h('div', { className: 'hdr-brand' }, 'UNIT 1', h('small', {}, 'PWR simulator')),
+    h('div', { className: 'hdr-brand' }, PLANT_UI.brand, h('small', {}, PLANT_UI.subtitle)),
     h('div', { className: 'hdr-time' }, clock, h('div', { className: 'hdr-speed' }, pauseBtn, ...speedBtns), rate),
     h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip, gridChip),
     crewBtn,
@@ -343,7 +339,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   }
 
   function show(id: string): void {
-    if (!mounted.has(id)) id = 'overview';
+    if (!mounted.has(id)) id = SCREENS[0]!.id;
     active = id;
     for (const [sid, m] of mounted) {
       const on = sid === id;
@@ -394,9 +390,11 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     for (const c of chips) c.update();
     // Another window may have restarted the plant.
     if (!menu.open && icSelect.value !== frame.initialCondition) icSelect.value = frame.initialCondition;
-    const tripped = Boolean(ctx.value('RPS.TRIPPED'));
-    tripChip.textContent = tripped ? `TRIPPED · ${String(ctx.value('RPS.TRIP_CAUSE'))}` : ctx.value('ESF.SI.ACTIVE') ? 'SI ACTIVE' : 'Reactor normal';
-    tripChip.classList.toggle('on', tripped || Boolean(ctx.value('ESF.SI.ACTIVE')));
+    const tripped = Boolean(ctx.value(PLANT_UI.trip.tag));
+    const emergency = Boolean(PLANT_UI.emergency && ctx.value(PLANT_UI.emergency.tag));
+    const cause = PLANT_UI.trip.causeTag ? ` · ${String(ctx.value(PLANT_UI.trip.causeTag) ?? '')}` : '';
+    tripChip.textContent = tripped ? `${PLANT_UI.trip.label}${cause}` : emergency ? `${PLANT_UI.emergency!.label} ACTIVE` : 'Reactor normal';
+    tripChip.classList.toggle('on', tripped || emergency);
     const gs = gridState(ctx);
     gridChip.hidden = !gs;
     if (gs) {
@@ -474,7 +472,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     const snap = await client.save();
     const a = h('a', {
       href: URL.createObjectURL(new Blob([JSON.stringify(snap)], { type: 'application/json' })),
-      download: `unit1-${formatSimTime(frame.simTime).replace(/[^0-9a-z]+/gi, '-')}.json`,
+      download: `unit2-${formatSimTime(frame.simTime).replace(/[^0-9a-z]+/gi, '-')}.json`,
     });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -491,8 +489,9 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     // While auto-dispatch drives the turbine, keep the manual load setpoint on the target so
     // switching auto-dispatch off is bumpless.
     const target = f.tags['GRID.TARGET'];
-    if (f.inputs['GRID.AUTO_DISPATCH'] && typeof target === 'number' && Number.isFinite(target) && (crew?.canOperate('TURB.LOAD.SP') ?? true)) {
-      if (Math.abs(Number(f.inputs['TURB.LOAD.SP']) - target) > 0.5) client.setInput('TURB.LOAD.SP', target);
+    const load = PLANT_UI.loadInput;
+    if (load && f.inputs['GRID.AUTO_DISPATCH'] && typeof target === 'number' && Number.isFinite(target) && (crew?.canOperate(load) ?? true)) {
+      if (Math.abs(Number(f.inputs[load]) - target) > 0.5) client.setInput(load, target);
     }
     for (const e of f.events) {
       if (e.kind === 'slowdown') log(`Slowed to 1× — ${e.reason}`, 'warn', f.simTime);
@@ -526,7 +525,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     client.setInput(id, Math.min(def?.max ?? Infinity, Math.max(def?.min ?? -Infinity, v)));
   };
   /** Held keys drive momentary inputs (rods) until released. */
-  const HOLD_KEYS: Record<string, string> = { w: 'ROD.OUT', s: 'ROD.IN' };
+  const HOLD_KEYS: Record<string, string> = Object.fromEntries(Object.entries(PLANT_UI.holdKeys).filter(([, id]) => ctx.inputs.has(id)));
   const held = new Set<string>();
   const scaleReq = { scale: 1, at: -Infinity };
   const releaseAll = () => {
@@ -551,7 +550,9 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       }
       return;
     }
-    if (e.repeat && !['-', '_', '=', '+', 'd', 'b', '[', ']'].includes(key)) return;
+    const plantKey = (PLANT_UI.keys ?? []).find((k) => k.key === key && (!k.tap || ctx.inputs.has(k.tap)) && (!k.cycle || ctx.inputs.has(k.cycle)));
+    const nudgeKey = PLANT_UI.nudges.find((n) => (n.down.includes(key) || n.up.includes(key)) && ctx.inputs.has(n.input));
+    if (e.repeat && !nudgeKey && !['[', ']'].includes(key)) return;
     if (e.key === ' ' && !(t instanceof HTMLButtonElement)) {
       e.preventDefault();
       client.setPaused(!frame.paused);
@@ -564,18 +565,23 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       scaleReq.at = performance.now();
       client.setTimeScale(next);
     } else if (key === 'a') tap('ALARM.ACK');
-    else if (e.key === 'X' && e.shiftKey) {
-      tap('RPS.MANUAL_TRIP');
-      log('Manual reactor trip (keyboard)', 'alarm');
-    } else if (key === 'd') nudge('CVCS.BORON.TARGET', e.shiftKey ? -1 : -5);
-    else if (key === 'b') nudge('CVCS.BORON.TARGET', e.shiftKey ? 1 : 5);
-    else if (key === '-' || key === '_') nudge('TURB.LOAD.SP', e.shiftKey ? -50 : -10);
-    else if (key === '=' || key === '+') nudge('TURB.LOAD.SP', e.shiftKey ? 50 : 10);
+    else if (e.key === 'X' && e.shiftKey && PLANT_UI.tripInput && ctx.inputs.has(PLANT_UI.tripInput)) {
+      tap(PLANT_UI.tripInput);
+      log(`${PLANT_UI.trip.label}: manual (keyboard)`, 'alarm');
+    } else if (nudgeKey) nudge(nudgeKey.input, (nudgeKey.down.includes(key) ? -1 : 1) * (e.shiftKey ? nudgeKey.big : nudgeKey.step));
     else if (key === 'm') setHorn(!sound.enabled);
     else if (key === 'h') setAdvisor(!advisorOn);
     else if (key === 't') themeBtn.click();
     else if (e.key === '?') help.toggle(true);
-    else {
+    else if (plantKey) {
+      if (plantKey.tap) tap(plantKey.tap);
+      if (plantKey.command) void client.command(plantKey.command);
+      if (plantKey.cycle) {
+        const opts = ctx.inputs.get(plantKey.cycle)?.options ?? [];
+        const i = opts.findIndex((o) => o.value === Number(frame.inputs[plantKey.cycle!]));
+        if (opts.length) client.setInput(plantKey.cycle, opts[(i + 1) % opts.length]!.value);
+      }
+    } else {
       const target = [...mounted.values()].find((m) => m.screen.key === e.key);
       if (target) show(target.screen.id);
     }
@@ -633,7 +639,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   }
 
   icSelect.value = frame.initialCondition;
-  show(windowScreen() ?? 'overview');
+  show(windowScreen() ?? SCREENS[0]!.id);
   current = dispose;
   return dispose;
 }

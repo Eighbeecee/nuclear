@@ -11,16 +11,10 @@ interface ProfileInfo {
   duration: number;
 }
 interface Scoring {
-  tolerance: number;
-  imbalanceFactor: number;
-  tripCost: number;
-  siCost: number;
-  violationCostPerSecond: number;
-  boronCostPerTonne: number;
-  rodsManual: number;
-  pressureManual: number;
-  randomFaults: number;
-  autoDispatch: number;
+  /** Plain-language description of the multiplier terms. */
+  text: string;
+  costs: { key: string; label: string }[];
+  emergencyLabel: string;
 }
 interface GridState {
   profile: string;
@@ -30,12 +24,12 @@ interface GridState {
   status: 'running' | 'complete';
   elapsed: number;
   duration: number;
-  money: { revenue: number; imbalance: number; trips: number; si: number; violations: number; boron: number };
+  costs: { key: string; label: string; sign: 1 | -1; value: number }[];
   profit: number;
   multiplier: number;
   score: number;
   trips: number;
-  si: number;
+  emergencies: number;
   violationSeconds: number;
   energy: number;
   requested: number;
@@ -53,7 +47,10 @@ export function gridState(ctx: UiContext): GridState | null {
   }
 }
 
-const extras = (ctx: UiContext) => (ctx.meta.extras ?? {}) as { gridProfiles?: ProfileInfo[]; gridScoring?: Scoring };
+const extras = (ctx: UiContext) =>
+  (ctx.meta.extras ?? {}) as { gridProfiles?: ProfileInfo[]; gridScoring?: Scoring; gridStarts?: { ic: string; label: string }[] };
+/** Tag holding the plant's electrical output (for the forecast chart). */
+export const GRID_OUTPUT_TAG = 'GEN.MWE';
 export const money = (v: number) => `${v < 0 ? '−' : ''}$${Math.round(Math.abs(v)).toLocaleString('en-US')}`;
 const duration = (s: number) => (s > 86400 ? `${Math.round(s / 86400)} days` : `${Math.round(s / 3600)} h`);
 
@@ -75,7 +72,7 @@ export function gridSessionWidget(ctx: UiContext): Rendered {
   });
   const paint = () => cards.forEach(({ p, b }) => b.classList.toggle('on', p.id === chosen));
   paint();
-  const startSel = h('select', { className: 'hdr-select' }, h('option', { value: 'power-100' }, 'At 100 % power'), h('option', { value: 'hot-zero-power' }, 'At hot zero power (3 h to get on line)'));
+  const startSel = h('select', { className: 'hdr-select' }, ...(extras(ctx).gridStarts ?? []).map((st) => h('option', { value: st.ic }, st.label)));
   const faults = h('input', { type: 'checkbox' });
   const startBtn = h('button', { type: 'button', className: 'w-btn primary' }, 'Start grid session');
   startBtn.onclick = () => {
@@ -83,9 +80,7 @@ export function gridSessionWidget(ctx: UiContext): Rendered {
     if (!p || !confirm(`Start "${p.title}"? The plant restarts and the current session is lost.`)) return;
     ctx.client.command('grid.start', { profile: chosen, start: startSel.value, randomFaults: faults.checked, seed: (Date.now() % 2147483647) | 0 });
   };
-  const multNote = sc
-    ? `Score = profit × difficulty multiplier. Base 1.0; +${sc.rodsManual} with rods in manual, +${sc.pressureManual} with pressure in manual (time-weighted), +${sc.randomFaults} with random faults, ${sc.autoDispatch} with auto-dispatch.`
-    : '';
+  const multNote = sc?.text ?? '';
   const setup = h(
     'div',
     { className: 'grid-setup' },
@@ -126,7 +121,7 @@ export function gridSessionWidget(ctx: UiContext): Rendered {
           h('div', { className: 'grid-final' }, 'Final score ', h('strong', {}, money(st.score))),
           h('div', {}, `Profit ${money(st.profit)} × multiplier ${st.multiplier.toFixed(2)}`),
           h('div', {}, `Delivered ${Math.round(st.energy).toLocaleString('en-US')} of ${Math.round(st.requested).toLocaleString('en-US')} MWh requested (${delivered.toFixed(1)} %)`),
-          h('div', {}, `Trips ${st.trips} · safety injections ${st.si} · time outside limits ${Math.round(st.violationSeconds / 60)} min`),
+          h('div', {}, `Trips ${st.trips} · ${(sc?.emergencyLabel ?? 'emergency').toLowerCase()} actuations ${st.emergencies} · time outside limits ${Math.round(st.violationSeconds / 60)} min`),
         );
       }
     },
@@ -248,8 +243,8 @@ export function gridForecastWidget(ctx: UiContext): Rendered {
       if (now - lastFetch > 2000 && gridState(ctx)) {
         lastFetch = now;
         // History time is simulation time; grid elapsed matches it (sessions start at t = 0).
-        void ctx.client.history(['GEN.MWE'], 2 * 3600).then((s) => {
-          actual = { t: s.time, v: s.values['GEN.MWE'] ?? [] };
+        void ctx.client.history([GRID_OUTPUT_TAG], 2 * 3600).then((s) => {
+          actual = { t: s.time, v: s.values[GRID_OUTPUT_TAG] ?? [] };
         });
       }
       draw();
@@ -266,14 +261,7 @@ function swatch(color: string): HTMLElement {
 // ---------------------------------------------------------------- Score
 
 export function gridScoreWidget(ctx: UiContext): Rendered {
-  const rows: [keyof GridState['money'], string, number][] = [
-    ['revenue', 'Revenue', 1],
-    ['imbalance', 'Imbalance (outside ±20 MWe)', -1],
-    ['trips', 'Reactor trips', -1],
-    ['si', 'Safety injections', -1],
-    ['violations', 'Time outside safety limits', -1],
-    ['boron', 'Boron processing', -1],
-  ];
+  const rows = (extras(ctx).gridScoring?.costs ?? []).map((c) => [c.key, c.label, c.key === 'revenue' ? 1 : -1] as const);
   const cells = rows.map(([k, label, sign]) => {
     const v = h('span', { className: 'w-val' });
     return { k, sign, v, row: h('div', { className: 'w-value' }, h('span', { className: 'w-label' }, label), h('span', { className: 'w-readout' }, v)) };
@@ -302,7 +290,7 @@ export function gridScoreWidget(ctx: UiContext): Rendered {
       body.hidden = !st;
       if (!st) return;
       for (const c of cells) {
-        const v = st.money[c.k];
+        const v = st.costs.find((x) => x.key === c.k)?.value ?? 0;
         c.v.textContent = c.sign > 0 ? money(v) : v > 0 ? money(-v) : '$0';
       }
       profitV.textContent = money(st.profit);

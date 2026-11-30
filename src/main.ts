@@ -3,7 +3,7 @@ import './ui/modern/modern.css';
 import './ui/retro/retro.css';
 import './ui/session/session.css';
 import { SimClient } from './engine/client';
-import { SESSION_CONFIG } from './sim/sessionAreas';
+import { SESSION_CONFIG } from './plants/pwr/sessionAreas';
 import { mountDebugView } from './ui/debug/debugView';
 import { mountApp } from './ui/modern/app';
 import { Crew } from './ui/session/crew';

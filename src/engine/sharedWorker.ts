@@ -5,7 +5,7 @@
  */
 import { SimHub, attachFromMessage } from './hub';
 import type { FromSim, ToSim } from './protocol';
-import { createPlantModel } from '../sim/plant';
+import { createPlantModel } from '../plants/pwr/sim/plant';
 
 interface ConnectEvent extends MessageEvent {
   ports: readonly MessagePort[];
