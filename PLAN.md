@@ -9,7 +9,7 @@ The aim is the same fidelity as the PWR: simplified where realism would only add
 - the operational reactivity margin (ORM);
 - the positive scram effect of the original rod design.
 
-**Progress:** R0 to R9 are complete (section 7 notes what they changed in this plan). The open questions are settled (section 9); a few smaller defaults are listed there too.
+**Progress:** R0 to R11 are complete; R12 (shared sessions) is planned (section 7 notes what they changed in this plan). The open questions are settled (section 9); a few smaller defaults are listed there too.
 
 **Controls are deliberately different from the PWR.** There is no boron: reactivity is controlled only by rods (and xenon). The operator selects and drives individual control rods from a rod selection panel that shows every rod as a lamp in its place in the core lattice, watches a radial power map as well as an axial one, and gets the operational reactivity margin from a plant computer with a delay. Section 3.1 has the details.
 
@@ -366,7 +366,7 @@ Vitest, as in the PWR, plus RBMK-specific tests:
 | R7 | Scenarios and faults | Scenario list (section 4) including the 1986 test, fault library, save/load |
 | R8 | Grid and tutorials | Grid profiles at 50 Hz, five tutorials, advisor rules |
 | R9 | Balance and polish | Tuning both design variants, performance, documentation and operator guide |
-| R10 | Finer core | 32 axial levels (0.22 m) × 24 radial cells (each of the 12 control zones split into an inner and an outer half): 768 nodes; rods in the cells they stand in; the shape re-solved every step while the period is short; the positive scram effect and local criticality re-checked against the geometry, with the R7 tuning factors reduced where the finer mesh makes them unnecessary |
+| R10 | Finer core | 24 axial levels (0.29 m) × 24 radial cells (each of the 12 control zones split into an inner and an outer half): 576 nodes; rods in the cells they stand in; the shape re-solved every step while the period is short; the positive scram effect and local criticality re-checked against the geometry, with the R7 tuning factors reduced where the finer mesh makes them unnecessary |
 | R11 | Damage model | Graded damage instead of one fuel-temperature threshold: dryout and cladding temperature per node, cladding failure, fuel enthalpy and fragmentation, pressure-tube rupture, reactor-space overpressure (the run ends only there); AZ-5 on reactor-space pressure; damage tags, alarms and scenario failures |
 | R12 | Shared sessions | Several people on different networks run one reactor together (section 10) |
 
@@ -417,6 +417,13 @@ Each milestone ends with something runnable, as with the PWR.
 - Tutorial checks and grid terms read control positions through PANEL.* tags, copied from the inputs each step.
 - The 1986 core runs hotter at full power than the upgraded one (peak node 2.6× average, hottest fuel about 2250 °C). Changing the reference rod pattern did not flatten it, and only the 1986 test uses that core, at low power, so it was left as is.
 
+**What R10 and R11 changed in this plan:**
+- The mesh is 24 axial levels × 24 radial cells (576 nodes). 32 levels made a step about 0.7 ms, too slow for 100×; 24 levels and two economies bring it to about 0.32 ms: while the period is longer than 60 s, the node feedback and thermal-hydraulics advance every other step (0.1 s) and the shape is re-solved every second; the operational margin (a second solve) is refreshed every 2 s. While the period is under 10 s, the shape is solved every step.
+- The finer mesh did not let the R7 tuning factors come down: it changes the positive scram effect's shape (smaller in the first half-metre, positive for longer) more than its size. The 1986 rod-channel water stays at three times its absorption; the pre-test xenon is weighted from a twentieth of the average at the bottom to nearly twice it at the top, scaled to a margin of about 7 rods.
+- The approach to criticality now changes from all manual rods to a few selected rods once power has risen about fourfold (not tenfold): near criticality one pull of all manual rods is worth about 400 pcm.
+- The 1986 excursion from the pre-test state peaks near seven times rated power, fragments the fuel in a few nodes and ruptures a few hundred channels. A weaker excursion (for example from a margin of 10 rods) fails cladding without destroying the core.
+- Every scenario except the 1986 test fails on failed cladding. Grid mode charges dryout as a violation.
+
 ---
 
 ## 8. Key numbers (initial targets, to be refined)
@@ -465,11 +472,11 @@ Each milestone ends with something runnable, as with the PWR.
 
 The R1 mesh (16 axial levels × 12 zones) is coarse enough that two effects had to be tuned rather than computed: the positive scram effect (the 1986 rod channels' water was given three times its absorption, and the 1986 pre-test xenon was weighted towards the upper core) and the worth of a rod group near criticality (a whole group was worth far too much per pull, because the zones are large and loosely coupled).
 
-- **Axial**: 32 levels of 0.22 m. The 1.25 m water columns and the displacer ends then span several nodes instead of a fraction of one or two.
+- **Axial**: 24 levels of 0.29 m (32 were tried; 24 keeps a step fast enough for 100×). The 1.25 m water columns and the displacer ends then span four nodes instead of about three.
 - **Radial**: each control zone split into an inner and an outer half of equal area (24 cells per level), built as a general polar mesh (rings × sectors) so the couplings come from the geometry. The 12 control zones stay as they are for the regulators (LAR), the displays and the tags: a zone's value is the sum of its cells.
 - **Rods** act on the cell they stand in (the centre rod on the four innermost cells).
 - **Shape updates**: every 0.5 s as now, and every step while the period is under 10 s, so a fast local excursion is followed by the shape and not only by the perturbation estimate.
-- **Cost**: 768 nodes with a half-bandwidth of 24 is about 15 times the R1 solve, still about a millisecond.
+- **Cost**: 576 nodes with a half-bandwidth of 24 is about 10 times the R1 solve (about 0.6 ms).
 - **Recalibration**: k∞ and the reference states recalibrate themselves; the 1986 pre-test state, the R7 tuning factors and the tutorials are re-checked by their tests, and the factors are reduced where the geometry now does the work.
 
 ### Damage model (R11)
