@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 /**
  * Two-browser check of shared sessions: a host and joiners in separate
- * browser profiles, connected over real WebRTC data channels with invitation
- * and reply codes.
+ * browser profiles, connected over real WebRTC data channels, by room code
+ * (through two local Nostr relays, one of which drops every other message)
+ * and by invitation and reply codes.
  *
  *   npm run build && node scripts/e2e-session.mjs [--shots DIR]
  *
- * Needs Playwright with Chromium. Starts `vite preview` itself.
+ * Needs Playwright with Chromium. Starts `vite preview` and the relays itself.
  */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
+import { createNostrRelay } from './nostr-relay.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -25,6 +27,10 @@ const AREA = 'Reactor and protection';
 const TRIP = RBMK ? 'AZ-5 (emergency shutdown)' : 'Reactor trip';
 const PORT = 4179;
 const BASE = `http://127.0.0.1:${PORT}/`;
+
+const relays = [createNostrRelay(0), createNostrRelay(0, { dropEvery: 2 })];
+await Promise.all(relays.map((r) => r.ready));
+const RELAYS = relays.map((r) => r.url()).join('\n');
 
 const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'pipe' });
 await new Promise((resolve, reject) => {
@@ -43,7 +49,7 @@ const check = (ok, what) => {
 
 async function person(name) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
-  await ctx.addInitScript(([app, n]) => localStorage.setItem(`${app}.crew`, JSON.stringify({ name: n, ice: '' })), [APP, name]);
+  await ctx.addInitScript(([app, n, r]) => localStorage.setItem(`${app}.crew`, JSON.stringify({ name: n, relays: r, ice: '' })), [APP, name, RELAYS]);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => failures.push(`${name}: page error ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && console.log(`  [${name} console] ${m.text()}`));
@@ -54,6 +60,13 @@ async function person(name) {
 const logText = (page) => page.locator('.log .log-list').innerText();
 const crewText = (page, text) => page.waitForFunction((t) => document.querySelector('.crew-btn')?.textContent?.includes(t), text, { timeout: 30_000 });
 
+/** The host's room code, once the room is open. */
+async function roomCode(host) {
+  await openPanel(host);
+  await host.locator('.crew-room b').waitFor({ timeout: 30_000 });
+  return (await host.locator('.crew-room b').innerText()).trim();
+}
+
 async function openPanel(host) {
   if (!(await host.locator('.crew-overlay').isVisible())) await host.locator('.crew-btn').click();
 }
@@ -62,6 +75,8 @@ async function openPanel(host) {
 async function invite(host, joiner) {
   await openPanel(host);
   const before = await host.evaluate(() => document.querySelector('.crew-dialog textarea[readonly]')?.value ?? '');
+  const byHand = host.locator('.crew-dialog details', { hasText: 'Or invite with a code by hand' });
+  if ((await byHand.count()) && !(await byHand.evaluate((d) => d.open))) await byHand.locator('summary').click();
   await host.getByRole('button', { name: /invitation code/ }).click();
   await host.waitForFunction(
     (old) => {
@@ -93,10 +108,13 @@ try {
   await startHosting(host);
   check((await host.locator('.crew-btn').innerText()).includes('Hosting'), 'host started a session');
 
+  const room = await roomCode(host);
+  check(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(room), `host opened room ${room} on the relays`);
+
+  // Anna opens the join link: she is connected through the relays and waits to be let in.
   const anna = await person('Anna');
-  await anna.goto(`${BASE}?join`);
-  const code = await invite(host, anna);
-  check(code.length < 2500, `invitation code is ${code.length} characters`);
+  await anna.goto(`${BASE}?join=${room}`);
+  await anna.getByText('Waiting for the host to let you in').waitFor({ timeout: 30_000 });
   await host.getByRole('button', { name: 'Let in as operator' }).click({ timeout: 30_000 });
   await anna.locator('.crew-btn').waitFor({ timeout: 15_000 });
   check((await anna.locator('.crew-btn').innerText()).includes("Sam's plant"), 'joiner connected over WebRTC and sees the host’s plant');
@@ -130,11 +148,10 @@ try {
     await anna.screenshot({ path: `${shots}/joiner.png` });
   }
 
-  // Anna reloads: a new invitation lets her straight back in with her area.
+  // Anna reloads: the join link takes her straight back in with her area.
   await anna.reload();
-  await invite(host, anna);
   await crewText(anna, 'Reactor');
-  check(true, 'joiner reloaded and was let back in with the same areas, without asking');
+  check(true, 'joiner reloaded and was let back in through the room with the same areas, without asking');
 
   // Hand-over: the plant moves to Anna's computer; Sam rejoins her with an invitation and keeps a place.
   const simBefore = await host.locator('.hdr-clock').innerText();
@@ -144,16 +161,17 @@ try {
   check(true, 'joiner took over the plant and is hosting');
   const simAfter = await anna.locator('.hdr-clock').innerText();
   check(simAfter >= simBefore, `plant continued from the hand-over (${simBefore} → ${simAfter})`);
-  await host.waitForFunction(() => document.querySelector('.log .log-list')?.textContent?.includes('Ask them for an invitation code'), null, { timeout: 10_000 });
-  await host.goto(`${BASE}?join`);
-  await invite(anna, host);
+  await host.waitForURL(/join=/, { timeout: 20_000 });
   await crewText(host, "Anna's plant");
-  check(true, 'old host rejoined the new host without asking');
+  check(true, 'old host followed the plant to the new host’s room and was let straight in');
 
   // A third person, let in as an observer; the host ends the session.
+  // Ben uses an invitation code instead (no relays).
   const ben = await person('Ben');
   await ben.goto(`${BASE}?join`);
-  await invite(anna, ben);
+  await ben.getByText('With an invitation code instead').click();
+  const code = await invite(anna, ben);
+  check(code.length < 2500, `invitation code is ${code.length} characters`);
   await anna.getByRole('button', { name: 'as observer' }).click({ timeout: 30_000 });
   await crewText(ben, 'Observer');
   check(true, 'third person admitted as observer');
@@ -166,6 +184,7 @@ try {
 } finally {
   await browser.close();
   preview.kill();
+  await Promise.all(relays.map((r) => r.close()));
 }
 console.log(failures.length ? `\n${failures.length} problem(s):\n- ${failures.join('\n- ')}` : '\nAll shared-session checks passed.');
 process.exit(failures.length ? 1 : 0);

@@ -3,6 +3,7 @@
  * roles and control areas, hand the plant over, and end the session.
  */
 import { h } from '../dom';
+import { DEFAULT_RELAYS, formatRoom } from '../../engine/session/nostr';
 import { describeReach } from '../../engine/session/rtc';
 import type { PeerView } from '../../engine/session/hostSession';
 import type { Access } from '../../engine/session/wire';
@@ -49,17 +50,26 @@ export function createLobby(crew: Crew): Lobby {
   const nameInput = h('input', { type: 'text', value: prefs.name, maxLength: 40, placeholder: 'Your name', className: 'crew-input' });
   const iceInput = h('textarea', { value: prefs.ice, rows: 3, className: 'crew-input crew-code', placeholder: '[{"urls":"turn:turn.example.org:3478","username":"…","credential":"…"}]' });
   const iceError = h('span', { className: 'crew-error' });
+  const relaysInput = h('textarea', { value: prefs.relays, rows: 3, className: 'crew-input crew-code', placeholder: DEFAULT_RELAYS.join('\n') });
   const save = () => {
     const err = checkIce(iceInput.value);
     iceError.textContent = err ?? '';
-    saveCrewPrefs(app, { name: nameInput.value.trim(), ice: err ? crew.prefs.ice : iceInput.value.trim() });
+    saveCrewPrefs(app, { name: nameInput.value.trim(), relays: relaysInput.value.trim(), ice: err ? crew.prefs.ice : iceInput.value.trim() });
   };
   nameInput.onchange = save;
   iceInput.onchange = save;
+  relaysInput.onchange = save;
   const settings = h(
     'details',
     { className: 'crew-settings' },
     h('summary', {}, 'Connection settings'),
+    h(
+      'label',
+      {},
+      'Nostr relays for room codes (one per line)',
+      relaysInput,
+      h('small', {}, 'Room codes find each other through these public relays; they only carry the encrypted connection set-up. Leave empty for the defaults shown.'),
+    ),
     h(
       'label',
       {},
@@ -92,12 +102,16 @@ export function createLobby(crew: Crew): Lobby {
     }
   };
 
+  /** Whether the by-hand invitation section is open (kept across redraws once the person toggles it). */
+  let byHandOpen: boolean | undefined;
+
   // ---------------------------------------------------------------- views
   function soloView(): Node[] {
     const start = h('button', { type: 'button', className: 'hdr-btn on' }, 'Start a session');
     start.onclick = () => {
       save();
       crew.startHosting();
+      void crew.openRoom();
     };
     const joinBtn = h('button', { type: 'button', className: 'hdr-btn' }, 'Join someone’s session…');
     joinBtn.onclick = () => {
@@ -120,6 +134,35 @@ export function createLobby(crew: Crew): Lobby {
     const nodes: Node[] = [];
     // Inviting.
     const invite = h('section', { className: 'crew-section' }, h('h3', {}, 'Invite people'));
+    if (crew.room) {
+      const link = crew.joinLink()!;
+      const copyLink = h('button', { type: 'button', className: 'hdr-btn' }, 'Copy join link');
+      copyLink.onclick = () => void copy(link, copyLink);
+      const copyCode = h('button', { type: 'button', className: 'hdr-btn' }, 'Copy code');
+      const code = formatRoom(crew.room.room);
+      copyCode.onclick = () => void copy(code, copyCode);
+      const r = crew.room.relays();
+      invite.append(
+        h('div', { className: 'crew-room' }, h('span', {}, 'Room code'), h('b', {}, code)),
+        h('div', { className: 'crew-row' }, copyLink, copyCode),
+        h(
+          'small',
+          { className: r.connected ? '' : 'crew-error' },
+          r.connected
+            ? `Send the code or the link. You decide who comes in. (${r.connected} of ${r.total} relays connected.)`
+            : 'Lost contact with every relay; reconnecting. People already in are not affected.',
+        ),
+      );
+    } else if (crew.openingRoom) invite.append(h('p', { className: 'crew-status' }, 'Opening a room code…'));
+    else {
+      const retry = h('button', { type: 'button', className: 'hdr-btn' }, crew.roomError ? 'Try again' : 'Open a room code');
+      retry.onclick = () => void crew.openRoom();
+      invite.append(h('div', { className: 'crew-row' }, retry));
+      if (crew.roomError) invite.append(h('small', { className: 'crew-error' }, `${crew.roomError} Invitation codes below still work.`));
+    }
+    const byHand = h('details', { className: 'crew-settings', open: byHandOpen ?? (Boolean(crew.invite) || !crew.room) }, h('summary', {}, 'Or invite with a code by hand (no relays)'));
+    byHand.ontoggle = () => (byHandOpen = byHand.open);
+    invite.append(byHand);
     const newInvite = h('button', { type: 'button', className: 'hdr-btn' }, crew.invite ? 'New invitation code' : 'Make an invitation code');
     newInvite.onclick = () => {
       inviteStatus.textContent = 'Preparing…';
@@ -128,11 +171,11 @@ export function createLobby(crew: Crew): Lobby {
         .then(() => (inviteStatus.textContent = ''))
         .catch((err: unknown) => (inviteStatus.textContent = msg(err)));
     };
-    invite.append(h('div', { className: 'crew-row' }, newInvite, h('small', {}, 'One code each way, by chat or e-mail. Make one code per person.')));
+    byHand.append(h('div', { className: 'crew-row' }, newInvite, h('small', {}, 'One code each way, by chat or e-mail. Make one code per person.')));
     if (crew.invite) {
       inviteCode.value = crew.invite.code;
       const reach = describeReach(crew.invite.reach);
-      invite.append(
+      byHand.append(
         h('label', {}, '1. Send this invitation code', inviteCode),
         h('small', { className: reach.ok ? 'crew-ok' : 'crew-error' }, reach.text),
         h('div', { className: 'crew-row' }, copyInvite),
@@ -142,7 +185,7 @@ export function createLobby(crew: Crew): Lobby {
     } else {
       // A used or cancelled invitation must not be copied again.
       inviteCode.value = '';
-      invite.append(inviteStatus);
+      byHand.append(inviteStatus);
     }
     nodes.push(invite);
 
@@ -207,7 +250,7 @@ export function createLobby(crew: Crew): Lobby {
     if (p.status === 'connected') {
       const hand = h('button', { type: 'button', className: 'hdr-btn' }, 'Hand over the plant');
       hand.onclick = () => {
-        if (confirm(`Hand the plant to ${p.name}? It moves to their computer and they become the supervisor. The others then rejoin with an invitation code from them, keeping their places.`))
+        if (confirm(`Hand the plant to ${p.name}? It moves to their computer and they become the supervisor.${crew.room ? ' Everyone follows automatically.' : ' The others then rejoin with an invitation code from them, keeping their places.'}`))
           void crew.handover(p.id);
       };
       actions.append(hand);

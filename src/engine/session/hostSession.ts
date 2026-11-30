@@ -44,7 +44,7 @@ export interface HostSessionOptions {
   /** Something for the host's event log (join requests, departures). */
   onNotice?: (text: string) => void;
   /** The person given the plant is hosting; the old host can follow them. */
-  onHandoverReady?: (next: { token: string; to: string }) => void;
+  onHandoverReady?: (next: { token: string; to: string; room?: string }) => void;
   /** Frames to each joiner at most this often, ms. */
   frameIntervalMs?: number;
   /** Drop a joiner not heard from for this long, ms. */
@@ -198,12 +198,15 @@ export class HostSession {
     this.opts.onNotice?.(`Handing the plant to ${p.name}…`);
   }
 
-  /** End the session for everyone. `keepPlaces` gives each person a token the next host will honour. */
-  end(reason = 'The host ended the session', keepPlaces = false): void {
+  /**
+   * End the session for everyone. `keepPlaces` gives each person a token the
+   * next host will honour; `room` is where that host can be found.
+   */
+  end(reason = 'The host ended the session', keepPlaces = false, room?: string): void {
     if (this.ended) return;
     this.ended = true;
     for (const p of this.peers.values()) {
-      if (p.link) this.sendSes(p, { t: 'ended', reason, token: keepPlaces && p.token ? p.token : undefined });
+      if (p.link) this.sendSes(p, { t: 'ended', reason, token: keepPlaces && p.token ? p.token : undefined, room });
       this.closePeer(p);
     }
     this.peers.clear();
@@ -261,8 +264,9 @@ export class HostSession {
           const { token } = this.handingTo;
           const to = p.name;
           this.handingTo = undefined;
-          this.end(`The plant was handed to ${to}. Ask them for an invitation code; you keep your place in the crew`, true);
-          this.opts.onHandoverReady?.({ token, to });
+          if (m.room) this.end(`The plant was handed to ${to}`, true, m.room);
+          else this.end(`The plant was handed to ${to}. Ask them for an invitation code; you keep your place in the crew`, true);
+          this.opts.onHandoverReady?.({ token, to, room: m.room });
         }
         return;
       case 'handover-declined':

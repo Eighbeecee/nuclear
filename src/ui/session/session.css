@@ -48,3 +48,4 @@
 }
 .crew-dialog small.crew-ok { color: var(--ok); }
 .crew-dialog small.crew-error { color: var(--alarm); }
+.crew-room-row { align-items: flex-end; }
