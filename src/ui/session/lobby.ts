@@ -4,6 +4,7 @@
  */
 import { h } from '../dom';
 import { relayUrl } from '../../engine/session/relay';
+import { describeReach } from '../../engine/session/rtc';
 import type { PeerView } from '../../engine/session/hostSession';
 import type { Access } from '../../engine/session/wire';
 import { checkIce, saveCrewPrefs, type Crew } from './crew';
@@ -151,8 +152,10 @@ export function createLobby(crew: Crew): Lobby {
     invite.append(h('div', { className: 'crew-row' }, newInvite, h('small', {}, 'No relay needed: one code each way, by chat or e-mail.')));
     if (crew.invite) {
       inviteCode.value = crew.invite.code;
+      const reach = describeReach(crew.invite.reach);
       invite.append(
         h('label', {}, '1. Send this invitation code', inviteCode),
+        h('small', { className: reach.ok ? 'crew-ok' : 'crew-error' }, reach.text),
         h('div', { className: 'crew-row' }, copyInvite),
         h('label', {}, '2. Paste the reply code they send back', replyInput),
         h('div', { className: 'crew-row' }, connectBtn, inviteStatus),

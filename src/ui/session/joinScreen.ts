@@ -12,10 +12,10 @@ import type { ModelMeta } from '../../engine/protocol';
 import { JoinSession, type JoinEvent } from '../../engine/session/joinSession';
 import type { SessionConfig } from '../../engine/session/policy';
 import { joinRoom, normaliseRoom, relayUrl } from '../../engine/session/relay';
-import { answerInvite } from '../../engine/session/rtc';
+import { answerInvite, describeReach } from '../../engine/session/rtc';
 import type { Link, SessionMsg } from '../../engine/session/wire';
 import { h } from '../dom';
-import { Crew, iceServers, joinUrl, loadCrewPrefs, saveCrewPrefs, tokenKey } from './crew';
+import { Crew, checkIce, iceServers, joinUrl, loadCrewPrefs, saveCrewPrefs, tokenKey } from './crew';
 
 export interface JoinBoot {
   config: SessionConfig;
@@ -90,11 +90,19 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
   const inviteInput = h('textarea', { rows: 4, className: 'crew-input crew-code', placeholder: 'Paste the invitation code from the host' });
   const replyOut = h('textarea', { rows: 4, readOnly: true, className: 'crew-input crew-code' });
   const replyBox = h('div', { className: 'crew-reply', hidden: true });
+  const replyReach = h('small');
+  const iceInput = h('textarea', { value: prefs.ice, rows: 3, className: 'crew-input crew-code', placeholder: '[{"urls":"turn:turn.example.org:3478","username":"…","credential":"…"}]' });
+  const iceError = h('span', { className: 'crew-error' });
+  iceInput.onchange = () => {
+    const err = checkIce(iceInput.value);
+    iceError.textContent = err ?? '';
+    if (!err) saveCrewPrefs(config.app, { ...loadCrewPrefs(config.app), ice: iceInput.value.trim() });
+  };
   const joinRoomBtn = h('button', { type: 'button', className: 'hdr-btn on' }, 'Join');
   const replyBtn = h('button', { type: 'button', className: 'hdr-btn on' }, 'Make my reply code');
   const copyReply = h('button', { type: 'button', className: 'hdr-btn' }, 'Copy');
   copyReply.onclick = () => void navigator.clipboard?.writeText(replyOut.value).then(() => (copyReply.textContent = 'Copied'));
-  replyBox.append(h('label', {}, 'Send this reply code back to the host', replyOut), h('div', { className: 'crew-row' }, copyReply));
+  replyBox.append(h('label', {}, 'Send this reply code back to the host', replyOut), replyReach, h('div', { className: 'crew-row' }, copyReply));
 
   const name = () => nameInput.value.trim();
   const remember = () => saveCrewPrefs(config.app, { ...loadCrewPrefs(config.app), name: name(), relay: relayInput.value.trim() || loadCrewPrefs(config.app).relay });
@@ -131,8 +139,11 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
     replyBtn.disabled = true;
     status.textContent = 'Preparing your reply…';
     try {
-      const { code, link } = await answerInvite(inviteInput.value, { iceServers: iceServers(loadCrewPrefs(config.app)) });
+      const { code, reach, link } = await answerInvite(inviteInput.value, { iceServers: iceServers(loadCrewPrefs(config.app)) });
       replyOut.value = code;
+      const r = describeReach(reach);
+      replyReach.textContent = r.text;
+      replyReach.className = r.ok ? 'crew-ok' : 'crew-error';
       replyBox.hidden = false;
       status.textContent = 'Send the reply code to the host. This page connects as soon as they paste it.';
       start(await link, undefined);
@@ -169,6 +180,19 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
         h('label', {}, 'Your name', nameInput),
         roomParam ? roomSection : inviteSection,
         roomParam ? inviteSection : roomSection,
+        h(
+          'details',
+          { className: 'crew-settings' },
+          h('summary', {}, 'Connection settings'),
+          h(
+            'label',
+            {},
+            'TURN servers (JSON, optional)',
+            iceInput,
+            iceError,
+            h('small', {}, 'If connecting fails, a TURN relay on either side gets through strict networks. Add it before making your reply code.'),
+          ),
+        ),
         status,
         h('div', { className: 'crew-row' }, homeButton('Back to my own plant')),
       ),

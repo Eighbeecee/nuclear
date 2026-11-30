@@ -14,7 +14,14 @@
  */
 import type { Link } from './wire';
 
-export const DEFAULT_ICE: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
+/**
+ * Public STUN servers, on two ports: some networks block Google's port 19302
+ * but allow the standard 3478.
+ */
+export const DEFAULT_ICE: RTCIceServer[] = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
 
 export interface RtcOptions {
   iceServers?: RTCIceServer[];
@@ -69,6 +76,60 @@ export async function decodeCode(code: string, expect: 'offer' | 'answer'): Prom
   }
 }
 
+// ---------------------------------------------------------------- diagnosis
+
+/** What kinds of address one side offered. */
+export interface Reach {
+  /** Addresses on the local network. */
+  local: number;
+  /** The public address seen by a STUN server. */
+  publicAddr: number;
+  /** A TURN relay address. */
+  relay: number;
+  /** The public IP addresses found (to tell whether both sides share a network). */
+  ips: string[];
+}
+
+/** Read the candidates out of a session description. */
+export function reachOf(sdp: string): Reach {
+  const r: Reach = { local: 0, publicAddr: 0, relay: 0, ips: [] };
+  for (const line of sdp.split(/\r?\n/)) {
+    const m = /^a=candidate:\S+ \d+ (\S+) \d+ (\S+) \d+ typ (\w+)/.exec(line);
+    if (!m) continue;
+    const [, proto, addr, typ] = m as unknown as [string, string, string, string];
+    if (proto.toLowerCase() !== 'udp' && typ !== 'relay') continue;
+    if (typ === 'host') r.local++;
+    else if (typ === 'srflx' || typ === 'prflx') {
+      r.publicAddr++;
+      if (!r.ips.includes(addr)) r.ips.push(addr);
+    } else if (typ === 'relay') r.relay++;
+  }
+  return r;
+}
+
+/** One line for the code panels: what this side found. */
+export function describeReach(r: Reach): { ok: boolean; text: string } {
+  if (r.relay) return { ok: true, text: 'TURN relay available: this should connect from any network.' };
+  if (r.publicAddr) return { ok: true, text: 'Public address found: direct connections should work unless both networks are strict.' };
+  return {
+    ok: false,
+    text: 'No public address found: this network blocks the address lookup (STUN). Connecting from another network will fail unless a TURN server is added.',
+  };
+}
+
+/** Why a connection between these two sides most likely failed. */
+export function diagnose(mine: Reach, theirs: Reach, me: 'host' | 'joiner'): string {
+  const them = me === 'host' ? 'the person joining' : 'the host';
+  const fix = 'Add a TURN server under Connection settings (either side is enough), or try a different network such as home Wi-Fi instead of mobile data.';
+  if (!mine.publicAddr && !mine.relay && !theirs.publicAddr && !theirs.relay)
+    return `The connection failed: neither network let its public address be found, so only computers on the same network can connect. ${fix}`;
+  if (!mine.publicAddr && !mine.relay) return `The connection failed: your network blocks the public-address lookup (STUN). ${fix}`;
+  if (!theirs.publicAddr && !theirs.relay) return `The connection failed: the network of ${them} blocks the public-address lookup (STUN). ${fix}`;
+  if (mine.ips.some((ip) => theirs.ips.includes(ip)))
+    return `The connection failed although both computers are behind the same public address (the same network). The network may isolate its devices (guest Wi-Fi does this). ${fix}`;
+  return `The connection failed: both sides found their public addresses, but the networks would not let a direct connection through. This is common on mobile data and on office, school or hotel networks. ${fix}`;
+}
+
 // ---------------------------------------------------------------- connections
 
 function waitForCandidates(pc: RTCPeerConnection, ms: number): Promise<void> {
@@ -119,11 +180,11 @@ function channelLink(pc: RTCPeerConnection, dc: RTCDataChannel): Link {
   return link;
 }
 
-function opened(pc: RTCPeerConnection, dc: RTCDataChannel, ms: number): Promise<Link> {
+function opened(pc: RTCPeerConnection, dc: RTCDataChannel, ms: number, why: () => string): Promise<Link> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pc.close();
-      reject(new Error('Could not connect. One of the networks may need a TURN relay (session settings).'));
+      reject(new Error(why()));
     }, ms);
     const open = () => {
       clearTimeout(timer);
@@ -134,7 +195,7 @@ function opened(pc: RTCPeerConnection, dc: RTCDataChannel, ms: number): Promise<
     pc.addEventListener('connectionstatechange', () => {
       if (pc.connectionState === 'failed') {
         clearTimeout(timer);
-        reject(new Error('The connection failed. One of the networks may need a TURN relay (session settings).'));
+        reject(new Error(why()));
       }
     });
   });
@@ -143,6 +204,8 @@ function opened(pc: RTCPeerConnection, dc: RTCDataChannel, ms: number): Promise<
 export interface PendingInvite {
   /** The invitation code for the joiner. */
   code: string;
+  /** What this side found (for the panel). */
+  reach: Reach;
   /** Finish with the joiner's reply code; resolves when the channel is open. */
   accept(reply: string): Promise<Link>;
   cancel(): void;
@@ -153,21 +216,23 @@ export async function createInvite(opts: RtcOptions = {}): Promise<PendingInvite
   const pc = new RTCPeerConnection({ iceServers: opts.iceServers ?? DEFAULT_ICE });
   const dc = pc.createDataChannel('unit-session', { ordered: true });
   await pc.setLocalDescription(await pc.createOffer());
-  await waitForCandidates(pc, opts.gatherMs ?? 4000);
+  await waitForCandidates(pc, opts.gatherMs ?? 8000);
+  const mine = reachOf(pc.localDescription!.sdp);
   const code = await encodeCode('offer', pc.localDescription!.sdp);
   return {
     code,
+    reach: mine,
     async accept(reply) {
       const sdp = await decodeCode(reply, 'answer');
       await pc.setRemoteDescription({ type: 'answer', sdp });
-      return opened(pc, dc, opts.connectMs ?? 20_000);
+      return opened(pc, dc, opts.connectMs ?? 40_000, () => diagnose(mine, reachOf(sdp), 'host'));
     },
     cancel: () => pc.close(),
   };
 }
 
 /** Joiner: answer an invitation. Returns the reply code and the connection to come. */
-export async function answerInvite(invite: string, opts: RtcOptions = {}): Promise<{ code: string; link: Promise<Link> }> {
+export async function answerInvite(invite: string, opts: RtcOptions = {}): Promise<{ code: string; reach: Reach; link: Promise<Link> }> {
   const sdp = await decodeCode(invite, 'offer');
   const pc = new RTCPeerConnection({ iceServers: opts.iceServers ?? DEFAULT_ICE });
   const channel = new Promise<RTCDataChannel>((resolve) => {
@@ -175,14 +240,36 @@ export async function answerInvite(invite: string, opts: RtcOptions = {}): Promi
   });
   await pc.setRemoteDescription({ type: 'offer', sdp });
   await pc.setLocalDescription(await pc.createAnswer());
-  await waitForCandidates(pc, opts.gatherMs ?? 4000);
+  await waitForCandidates(pc, opts.gatherMs ?? 8000);
+  const mine = reachOf(pc.localDescription!.sdp);
+  const theirs = reachOf(sdp);
   const code = await encodeCode('answer', pc.localDescription!.sdp);
-  const ms = opts.connectMs ?? 60_000;
-  const link = Promise.race([
-    channel.then((dc) => opened(pc, dc, ms)),
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('The host did not connect. Check they pasted your reply code, or ask for a new invitation.')), ms),
-    ),
-  ]);
-  return { code, link };
+  // Codes travel by chat, so give the host plenty of time to paste the reply.
+  const ms = opts.connectMs ?? 15 * 60_000;
+  const why = () => diagnose(mine, theirs, 'joiner');
+  const link = new Promise<Link>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pc.close();
+      reject(new Error('The host did not connect in time. Check they pasted your reply code, or ask for a new invitation.'));
+    }, ms);
+    pc.addEventListener('connectionstatechange', () => {
+      if (pc.connectionState === 'failed') {
+        clearTimeout(timer);
+        reject(new Error(why()));
+      }
+    });
+    void channel.then((dc) =>
+      opened(pc, dc, 30_000, why).then(
+        (l) => {
+          clearTimeout(timer);
+          resolve(l);
+        },
+        (e: unknown) => {
+          clearTimeout(timer);
+          reject(e instanceof Error ? e : new Error(String(e)));
+        },
+      ),
+    );
+  });
+  return { code, reach: mine, link };
 }

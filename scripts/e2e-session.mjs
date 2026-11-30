@@ -139,7 +139,7 @@ try {
   await host2.locator('.crew-btn').click();
   await host2.getByRole('button', { name: 'Start a session' }).click();
   await host2.getByRole('button', { name: 'Make an invitation code' }).click();
-  await host2.waitForFunction(() => (document.querySelector('.crew-dialog textarea[readonly]')?.value ?? '').startsWith('U1I.'), null, { timeout: 10_000 });
+  await host2.waitForFunction(() => (document.querySelector('.crew-dialog textarea[readonly]')?.value ?? '').startsWith('U1I.'), null, { timeout: 30_000 });
   const invite = await host2.locator('.crew-dialog textarea[readonly]').inputValue();
   check(invite.length < 2500, `invitation code is ${invite.length} characters`);
 
@@ -147,7 +147,7 @@ try {
   await ben.goto(`${BASE}?join`);
   await ben.getByPlaceholder('Paste the invitation code from the host').fill(invite);
   await ben.getByRole('button', { name: 'Make my reply code' }).click();
-  await ben.waitForFunction(() => (document.querySelectorAll('textarea[readonly]')[0]?.value ?? '').startsWith('U1R.'), null, { timeout: 10_000 });
+  await ben.waitForFunction(() => (document.querySelectorAll('textarea[readonly]')[0]?.value ?? '').startsWith('U1R.'), null, { timeout: 30_000 });
   const reply = await ben.locator('textarea[readonly]').inputValue();
   await host2.getByPlaceholder('Paste their reply code here').fill(reply);
   await host2.getByRole('button', { name: 'Connect' }).click();
