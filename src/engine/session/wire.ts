@@ -52,8 +52,8 @@ export type SessionMsg =
   // Joiner → host
   | { t: 'hello'; v: number; app: string; name: string; token?: string }
   | { t: 'ping' }
-  /** The new host's room for a hand-over (null without a relay). */
-  | { t: 'handover-ready'; room: string | null; relay: string | null }
+  /** The person handed the plant is now hosting it. */
+  | { t: 'handover-ready' }
   | { t: 'handover-declined' }
   // Host → joiner
   /** The host has the request and will decide. */
@@ -63,8 +63,11 @@ export type SessionMsg =
   | { t: 'access'; access: Access }
   | { t: 'denied'; reason: string }
   | { t: 'handover'; snapshot: Snapshot; rules: SessionRules; people: HandoverPerson[]; from: string }
-  /** The session is over for this person; `next` is where it continues, if anywhere. */
-  | { t: 'ended'; reason: string; next?: { room: string; relay: string; token: string } };
+  /**
+   * The session is over for this person. After a hand-over, `token` keeps
+   * their place: the new host lets them straight back in with it.
+   */
+  | { t: 'ended'; reason: string; token?: string };
 
 export type Wire = { c: 'sim'; m: ToSim | FromSim } | { c: 'ses'; m: SessionMsg };
 

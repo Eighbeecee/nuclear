@@ -3,9 +3,8 @@
  * Peer to peer, so the site itself stays static.
  *
  * Connecting needs one exchange of descriptions (an offer from the host, an
- * answer from the joiner). They travel either through the relay (room codes,
- * relay.ts) or by hand as text: an *invitation code* the host sends by chat,
- * and a *reply code* the joiner sends back. Candidates are gathered before a
+ * answer from the joiner). They travel by hand as text: an *invitation code*
+ * the host sends by chat, and a *reply code* the joiner sends back. Candidates are gathered before a
  * code is made, so a single exchange is enough.
  *
  * Public STUN servers get most home and mobile connections through directly;
@@ -126,7 +125,7 @@ export function diagnose(mine: Reach, theirs: Reach, me: 'host' | 'joiner'): str
   if (!mine.publicAddr && !mine.relay) return `The connection failed: your network blocks the public-address lookup (STUN). ${fix}`;
   if (!theirs.publicAddr && !theirs.relay) return `The connection failed: the network of ${them} blocks the public-address lookup (STUN). ${fix}`;
   if (mine.ips.some((ip) => theirs.ips.includes(ip)))
-    return `The connection failed although both computers are behind the same public address (the same network). The network may isolate its devices (guest Wi-Fi does this). ${fix}`;
+    return `The connection failed: both computers are on the same network, and it neither lets them find each other directly nor loops a connection back through the router. Many home routers do this, and guest Wi-Fi isolates devices on purpose. Add a TURN server under Connection settings (either side is enough), or put one computer on another network, such as a phone hotspot.`;
   return `The connection failed: both sides found their public addresses, but the networks would not let a direct connection through. This is common on mobile data and on office, school or hotel networks. ${fix}`;
 }
 

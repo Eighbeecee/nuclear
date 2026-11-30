@@ -397,13 +397,12 @@ The RCS nodes take water properties at a fixed 15.5 MPa. M12 uses the IAPWS-97 c
 
 **Steps.**
 1. A transport-neutral port in the hub; a WebRTC transport; the manual (copy-paste) signalling path; a two-browser test using the existing protocol tests.
-2. A signalling relay with room codes, a lobby panel (host, join, people, roles), names on inputs and in the log.
+2. A lobby panel (host, join, people, roles), names on inputs and in the log. (A signalling relay with room codes was built and then removed: it needs hosting, and invitation codes do the same job without a server.)
 3. Roles and control areas; host hand-over; optional TURN configuration.
 4. Optional: a Node session server for persistent sessions.
 
 **What M13 built** (steps 1–3; step 4, a Node session server, is left for later):
 - `engine/hub.ts`: buttons held per port (pressed while anyone holds them, released when a holder disconnects); `identify` names a port, and its actions go to the event log with the name (analog changes once they settle); `attach` adds a MessagePort from the window as one more port.
-- `engine/session/`: `wire.ts` (the two message channels, chunking for long messages, the `Link` interface), `policy.ts` (supervisor, operators by area, observers, open controls), `hostSession.ts` (admission, checking every message, frames at 10 a second with events merged, reconnects by token, hand-over), `joinSession.ts` (the joiner's client port and local gate), `rtc.ts` (data channels; invitation and reply codes, compressed), `relay.ts` (room codes through the relay).
-- `server/relay.mjs`: the signalling relay, plain Node.
+- `engine/session/`: `wire.ts` (the two message channels, chunking for long messages, the `Link` interface), `policy.ts` (supervisor, operators by area, observers, open controls), `hostSession.ts` (admission, checking every message, frames at 10 a second with events merged, reconnects by token, hand-over), `joinSession.ts` (the joiner's client port and local gate), `rtc.ts` (data channels; invitation and reply codes, compressed; which side could not be reached when a connection fails).
 - UI: the **👥 Crew** panel (`ui/session/lobby.ts`), the join screen (`ui/session/joinScreen.ts`), locked controls and supervisor-only header items for joiners.
-- Areas for this plant: `sim/sessionAreas.ts`. Tests: `tests/session.test.ts`, `tests/relay.test.ts`, and the two-browser check `scripts/e2e-session.mjs`.
+- Areas for this plant: `sim/sessionAreas.ts`. Tests: `tests/session.test.ts`, and the two-browser check `scripts/e2e-session.mjs`.

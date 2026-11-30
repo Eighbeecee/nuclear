@@ -3,7 +3,6 @@
  * roles and control areas, hand the plant over, and end the session.
  */
 import { h } from '../dom';
-import { relayUrl } from '../../engine/session/relay';
 import { describeReach } from '../../engine/session/rtc';
 import type { PeerView } from '../../engine/session/hostSession';
 import type { Access } from '../../engine/session/wire';
@@ -48,16 +47,14 @@ export function createLobby(crew: Crew): Lobby {
   // ---------------------------------------------------------------- persistent inputs
   const prefs = crew.prefs;
   const nameInput = h('input', { type: 'text', value: prefs.name, maxLength: 40, placeholder: 'Your name', className: 'crew-input' });
-  const relayInput = h('input', { type: 'url', value: prefs.relay, placeholder: 'https://relay.example.org', className: 'crew-input' });
   const iceInput = h('textarea', { value: prefs.ice, rows: 3, className: 'crew-input crew-code', placeholder: '[{"urls":"turn:turn.example.org:3478","username":"…","credential":"…"}]' });
   const iceError = h('span', { className: 'crew-error' });
   const save = () => {
     const err = checkIce(iceInput.value);
     iceError.textContent = err ?? '';
-    saveCrewPrefs(app, { name: nameInput.value.trim(), relay: relayInput.value.trim(), ice: err ? crew.prefs.ice : iceInput.value.trim() });
+    saveCrewPrefs(app, { name: nameInput.value.trim(), ice: err ? crew.prefs.ice : iceInput.value.trim() });
   };
   nameInput.onchange = save;
-  relayInput.onchange = save;
   iceInput.onchange = save;
   const settings = h(
     'details',
@@ -66,17 +63,14 @@ export function createLobby(crew: Crew): Lobby {
     h(
       'label',
       {},
-      'Session relay (for room codes)',
-      relayInput,
-      h('small', {}, 'A small relay (server/relay.mjs in the repository) lets people join with a short code. Without one, use invitation codes.'),
-    ),
-    h(
-      'label',
-      {},
       'TURN servers (JSON, optional)',
       iceInput,
       iceError,
-      h('small', {}, 'Most home and mobile connections work directly. Strict office or carrier networks may need a TURN relay; both ends can add one here.'),
+      h(
+        'small',
+        {},
+        'Most connections between different home networks work directly. Two people on the same network, mobile data, and office or school networks may need a TURN relay; adding one on either side is enough.',
+      ),
     ),
   );
 
@@ -104,7 +98,6 @@ export function createLobby(crew: Crew): Lobby {
     start.onclick = () => {
       save();
       crew.startHosting();
-      if (relayUrl(crew.prefs.relay)) void crew.openRoom().catch((err: unknown) => crew.notice(`Could not open a room: ${msg(err)}`, 'error'));
     };
     const joinBtn = h('button', { type: 'button', className: 'hdr-btn' }, 'Join someone’s session…');
     joinBtn.onclick = () => {
@@ -127,20 +120,6 @@ export function createLobby(crew: Crew): Lobby {
     const nodes: Node[] = [];
     // Inviting.
     const invite = h('section', { className: 'crew-section' }, h('h3', {}, 'Invite people'));
-    if (crew.room) {
-      const link = crew.joinLink()!;
-      const copyLink = h('button', { type: 'button', className: 'hdr-btn' }, 'Copy join link');
-      copyLink.onclick = () => void copy(link, copyLink);
-      invite.append(
-        h('div', { className: 'crew-room' }, h('span', {}, 'Room code'), h('b', {}, crew.room.room.replace(/(...)(...)/, '$1 $2'))),
-        h('div', { className: 'crew-row' }, copyLink),
-        h('small', {}, 'Send the code or the link. You decide who comes in.'),
-      );
-    } else if (relayUrl(crew.prefs.relay)) {
-      const open = h('button', { type: 'button', className: 'hdr-btn' }, 'Open a room code');
-      open.onclick = () => void crew.openRoom().catch((err: unknown) => crew.notice(`Could not open a room: ${msg(err)}`, 'error'));
-      invite.append(h('div', { className: 'crew-row' }, open));
-    }
     const newInvite = h('button', { type: 'button', className: 'hdr-btn' }, crew.invite ? 'New invitation code' : 'Make an invitation code');
     newInvite.onclick = () => {
       inviteStatus.textContent = 'Preparing…';
@@ -149,7 +128,7 @@ export function createLobby(crew: Crew): Lobby {
         .then(() => (inviteStatus.textContent = ''))
         .catch((err: unknown) => (inviteStatus.textContent = msg(err)));
     };
-    invite.append(h('div', { className: 'crew-row' }, newInvite, h('small', {}, 'No relay needed: one code each way, by chat or e-mail.')));
+    invite.append(h('div', { className: 'crew-row' }, newInvite, h('small', {}, 'One code each way, by chat or e-mail. Make one code per person.')));
     if (crew.invite) {
       inviteCode.value = crew.invite.code;
       const reach = describeReach(crew.invite.reach);
@@ -160,7 +139,11 @@ export function createLobby(crew: Crew): Lobby {
         h('label', {}, '2. Paste the reply code they send back', replyInput),
         h('div', { className: 'crew-row' }, connectBtn, inviteStatus),
       );
-    } else invite.append(inviteStatus);
+    } else {
+      // A used or cancelled invitation must not be copied again.
+      inviteCode.value = '';
+      invite.append(inviteStatus);
+    }
     nodes.push(invite);
 
     // People.
@@ -224,7 +207,7 @@ export function createLobby(crew: Crew): Lobby {
     if (p.status === 'connected') {
       const hand = h('button', { type: 'button', className: 'hdr-btn' }, 'Hand over the plant');
       hand.onclick = () => {
-        if (confirm(`Hand the plant to ${p.name}? It moves to their computer and they become the supervisor.${crew.room ? ' Everyone follows automatically.' : ' Without a relay, the others will need a new invitation from them.'}`))
+        if (confirm(`Hand the plant to ${p.name}? It moves to their computer and they become the supervisor. The others then rejoin with an invitation code from them, keeping their places.`))
           void crew.handover(p.id);
       };
       actions.append(hand);
