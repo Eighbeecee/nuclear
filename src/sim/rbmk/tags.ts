@@ -1,4 +1,5 @@
 /** Unit 2 tag database: every indication the UI and tests can read. */
+import { PANEL } from './panel';
 import type { TagDef } from '../../engine/types';
 import { gameTagDefs } from '../game/game';
 import { MCP_PER_HALF, RATED_THERMAL_MW, TG_COUNT, ZONES } from '../params';
@@ -107,6 +108,7 @@ export const TAGS: TagDef[] = [
   { id: 'AZ5.ACTIVE', label: 'AZ-5 active', group: 'Protection' },
   { id: 'AZ5.CAUSE', label: 'AZ-5 cause', group: 'Protection' },
   { id: 'CORE.DESTROYED', label: 'Core destroyed', group: 'Protection' },
+  ...PANEL.map(([k, id]) => ({ id: `PANEL.${k}`, label: `Control position: ${id}`, group: 'Panel' })),
   { id: 'CORE.DAMAGE', label: 'Core damage', group: 'Protection' },
   { id: 'CORE.PEAK_POWER', label: 'Peak power this run', group: 'Reactor', unit: '%', precision: 0 },
   { id: 'RUNDOWN.ACTIVE', label: 'Pumps on turbine rundown supply', group: 'Circulation' },

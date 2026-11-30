@@ -1,4 +1,5 @@
 /** Fill the tag values from the plant state. */
+import { PANEL } from './panel';
 import { unacknowledgedCount } from '../../control/annunciator';
 import type { TagValues } from '../../engine/types';
 import { totalDecayHeat } from '../core/decayHeat';
@@ -121,6 +122,7 @@ export function readPlant(s: Unit2State, out: TagValues): void {
   out['AZ5.ACTIVE'] = s.az5.active || s.damage.destroyed;
   out['AZ5.CAUSE'] = s.damage.destroyed ? 'CORE DESTROYED' : s.az5.cause || '—';
   out['CORE.DESTROYED'] = s.damage.destroyed;
+  for (const [k] of PANEL) out[`PANEL.${k}`] = s.panel[k] ?? NaN;
   out['CORE.DAMAGE'] = s.damage.destroyed ? s.damage.cause : '—';
   out['CORE.PEAK_POWER'] = s.damage.peakPower * 100;
   const rd = s.rundown ? s.steam.turbines[s.rundown.tg]! : undefined;
