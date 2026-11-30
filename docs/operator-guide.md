@@ -172,3 +172,15 @@ The **26 April 1986** scenario starts from the documented pre-test state: about 
 Grid mode dispatches a generator target every 15 minutes on a 50 Hz grid and pays the current price for every MWh. Imbalance beyond ±20 MWe, trips, ECCS actuations and safety-limit violations (ORM below the limit, axial offset beyond ±20 %, fuel centreline above 2100 °C) cost money. Running the power regulator off (every rod by hand) or both drum levels by hand raises the difficulty multiplier, as do random faults; auto-dispatch lowers it.
 
 The turbines follow the reactor: change output with the power regulator setpoint (about 3.3 MW thermal per MWe). Auto-dispatch drives the setpoint for you with the regulator in LAR or AR. Reductions build xenon, and xenon spends margin: plan the morning ramp before the night's dip.
+
+## Working as a crew
+
+In a shared session (**👥 Crew** in the header) the host is the shift supervisor and the others operate the areas the host gives them. A real RBMK control room had a senior reactor control engineer (SIUR) at the reactor desk, a senior unit engineer for the circulation and feed, and a turbine operator, under the shift supervisor; the areas follow that split.
+
+- **Reactor and protection:** rod selection and drives, the power regulator, SKALA requests, AZ-5 reset and rod cocking, ECCS.
+- **Circulation and feed:** the main circulation pumps, the cooldown circuit, feedwater and drum levels.
+- **Turbines and steam:** both turbine-generators, drum pressure control, BRU-K and BRU-A, the grid.
+- **Anyone may press AZ-5 or acknowledge alarms**, whatever area they hold. Everything else outside your areas is greyed out.
+- **Announce before you act.** The event log names each action, but only afterwards. Use your own voice or chat channel for "withdrawing group 3", "starting MCP 4", and the like. Watch the margin together: the ORM is everybody's business.
+- **Keep the plant at 1× while learning** (the supervisor's *Keep the plant at 1×* rule).
+- **If the host must leave**, they can hand the plant to someone else; it carries on from the same moment on the new host's computer.

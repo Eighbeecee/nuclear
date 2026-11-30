@@ -9,7 +9,7 @@ The aim is the same fidelity as the PWR: simplified where realism would only add
 - the operational reactivity margin (ORM);
 - the positive scram effect of the original rod design.
 
-**Progress:** R0 to R11 are complete; R12 (shared sessions) is planned (section 7 notes what they changed in this plan). The open questions are settled (section 9); a few smaller defaults are listed there too.
+**Progress:** R0 to R12 are complete (section 7 notes what they changed in this plan). The open questions are settled (section 9); a few smaller defaults are listed there too.
 
 **Controls are deliberately different from the PWR.** There is no boron: reactivity is controlled only by rods (and xenon). The operator selects and drives individual control rods from a rod selection panel that shows every rod as a lamp in its place in the core lattice, watches a radial power map as well as an axial one, and gets the operational reactivity margin from a plant computer with a delay. Section 3.1 has the details.
 
@@ -518,3 +518,10 @@ AZ-5 trips on reactor-space pressure (any ruptured channel). Damage is reported 
 2. A signalling relay with room codes, a lobby panel (host, join, people, roles), names on inputs and in the log.
 3. Roles and control areas; host hand-over; optional TURN configuration.
 4. Optional: a Node session server for persistent sessions.
+
+**What R12 built** (steps 1–3; step 4, a Node session server, is left for later). The session layer is shared with the PWR and identical in both:
+- `engine/hub.ts`: buttons held per port (pressed while anyone holds them, released when a holder disconnects); `identify` names a port, and its actions go to the event log with the name (analog changes once they settle); `attach` adds a MessagePort from the window as one more port.
+- `engine/session/`: `wire.ts` (the two message channels, chunking for long messages, the `Link` interface), `policy.ts` (supervisor, operators by area, observers, open controls), `hostSession.ts` (admission, checking every message, frames at 10 a second with events merged, reconnects by token, hand-over), `joinSession.ts` (the joiner's client port and local gate), `rtc.ts` (data channels; invitation and reply codes, compressed), `relay.ts` (room codes through the relay).
+- `server/relay.mjs`: the signalling relay, plain Node.
+- UI: the **👥 Crew** panel (`ui/session/lobby.ts`), the join screen (`ui/session/joinScreen.ts`), locked controls and supervisor-only header items for joiners.
+- Areas for this plant (`sim/sessionAreas.ts`): reactor and protection (with rod selection), circulation and feed, turbines and steam; alarm acknowledge and AZ-5 are open to every operator. Tests: `tests/session.test.ts`, `tests/relay.test.ts`, and the two-browser check `scripts/e2e-session.mjs`.
