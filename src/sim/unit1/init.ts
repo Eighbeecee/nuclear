@@ -14,7 +14,8 @@ import {
 } from '../params';
 import { initCvcs } from '../primary/cvcs';
 import { initPzr, pzrHeatLoss } from '../primary/pressurizer';
-import { CL, coreFlowFrac, coreModTemp, loopTavg, LP, steadyRcs } from '../primary/rcs';
+import { CL, CORE, coreFlowFrac, coreModTemp, loopTavg, LP, steadyRcs } from '../primary/rcs';
+import { initAxial } from '../core/axial';
 import { initSecondary, trefFor, turbineLoad } from '../secondary/secondary';
 import { hL, satP } from '../water/water';
 import { newInvM } from './aids';
@@ -71,8 +72,14 @@ function buildInit(ic: InitialCondition): PlantInit {
 
   const rhrFlow = rcsSteady.rhrFlow;
 
+  const axial = initAxial(
+    { rodPos: ci.core.rods.pos, boronPpm: ci.boronPpm, tIn: rcs.t[LP]!, tOut: rcs.t[CORE]!, fuelAvg: ci.core.fuel.fuel, modAvg: coreModTemp(rcs) },
+    spec.core.history.kind === 'equilibrium' ? { kind: 'equilibrium', power: Math.max(spec.core.history.power, 1e-6) } : { kind: 'shutdown' },
+  );
+
   const state: Unit1State = {
     core: ci.core,
+    axial,
     rcs,
     pzr,
     cvcs: initCvcs(),

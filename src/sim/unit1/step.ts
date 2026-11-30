@@ -27,6 +27,7 @@ import {
 } from '../params';
 import { stepCvcs } from '../primary/cvcs';
 import { applyFlashingFloor, stepPzr } from '../primary/pressurizer';
+import { stepAxial } from '../core/axial';
 import { CL, CORE, coreFlowFrac, coreModTemp, HL, loopTavg, LP, removeHotEnergy, stepPumps, stepRcs, UP } from '../primary/rcs';
 import {
   secondaryPostStep,
@@ -209,6 +210,12 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
     dt,
   );
   s.coreHeat = q * RATED_THERMAL_MW;
+  stepAxial(
+    s.axial,
+    { rodPos: s.core.rods.pos, boronPpm: s.boron, tIn: rcs.t[LP]!, tOut: rcs.t[CORE]!, fuelAvg: s.core.fuel.fuel, modAvg: coreModTemp(rcs) },
+    s.core.kinetics.n,
+    dt,
+  );
   const dmLoops = stepRcs(
     rcs,
     {

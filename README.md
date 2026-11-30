@@ -4,6 +4,8 @@ A browser-based pressurized water reactor simulator that one person can operate.
 
 **Status:** all planned milestones (M0–M10) are complete. The last one added an advisor that gives contextual hints when the plant needs attention, keyboard control of rods, boron, load and trip, alarm sounds, and performance work. Every screen can be shown as a modern HMI or as a 1970s analog control board, per window. Four in-game tutorials and a written [operator guide](docs/operator-guide.md) teach the operating procedures.
 
+**M11–M12:** an axial power shape (20 nodes over the point kinetics: bank tips, moderator heat-up, fuel temperature and xenon per node; axial offset, ΔI with its target band and alarm, axial xenon oscillations, the overtemperature ΔT f(ΔI) penalty), and coolant properties at the actual RCS pressure. M13 (shared sessions for several people on different networks) is planned.
+
 ## Development
 
 ```bash
@@ -24,7 +26,7 @@ npm run build      # production build in dist/
 | `src/engine/hub.ts` | Routes one simulation to several windows: frames to all, replies to the asker |
 | `src/engine/worker.ts` / `sharedWorker.ts` / `client.ts` | Dedicated and shared worker entries, and the UI-side client |
 | `src/sim/params.ts` | All plant constants (reactivity budget, kinetics data, rod worths, instrument ranges) |
-| `src/sim/core/` | Core physics: point kinetics, rods, feedback, xenon/samarium, decay heat, fuel/clad heat transfer, nuclear instruments |
+| `src/sim/core/` | Core physics: point kinetics, the axial shape (`axial.ts`), rods, feedback, xenon/samarium, decay heat, fuel/clad heat transfer, nuclear instruments |
 | `src/sim/primary/` | RCS loops and pumps (`rcs.ts`), pressurizer (`pressurizer.ts`), CVCS (`cvcs.ts`) |
 | `src/sim/water/` | IAPWS-97 water/steam property tables and the two-phase solver (`scripts/gen_water_tables.py` regenerates them) |
 | `src/sim/secondary/` | Steam generator shell side (`steamGenerator.ts`), steam header and MSIVs (`steamHeader.ts`), turbine-generator and EHC (`turbine.ts`), plant wiring, inputs and tags (`secondary.ts`) |

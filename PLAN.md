@@ -314,7 +314,7 @@ About 150 tests run in CI on every push (per-test timeout 60 s, since plant test
 
 ## 7. Milestones
 
-**Progress:** M0–M10 are complete.
+**Progress:** M0–M12 are complete; M13 (shared sessions) is planned.
 
 **Design direction (from M4 on):** the plant should be playable by one person. Physics stays detailed, but the operator surface stays small: routine plumbing is automatic, and controls exist only where the decision is interesting (rods, boron, load, pumps, turbine, safety systems). New features should follow this rule.
 
@@ -351,13 +351,21 @@ Each milestone ends with something runnable, so you can steer as we go. M1–M4 
 
 The core is point kinetics with one fuel and one moderator temperature: power has no shape. Real PWR operation is largely about the axial shape, so M11 adds one dimension:
 
-- **Neutronics**: one-group diffusion on 20 axial nodes (0.18 m), solved as an eigenvalue problem for the shape (a tridiagonal solve, microseconds) every 0.5 s and every step during fast transients, with point kinetics for the amplitude as now. Reactivity between shape solves comes from first-order perturbation theory.
+- **Neutronics**: one-group diffusion on 20 axial nodes (0.18 m), solved as an eigenvalue problem for the shape (a tridiagonal solve with a Wielandt shift, microseconds) every step, with point kinetics for the amplitude as now.
 - **Per node**: moderator temperature (the coolant heats up the channel from bottom to top, so the top runs hotter), fuel temperature, xenon and iodine, and the rod absorber: each bank's tip position cuts a node partly, so rods shade the top of the core.
 - **Axial flux difference** ΔI = (top − bottom) in % of rated power, from upper and lower ex-core detectors; a target band (±5 % about a target that drifts with burnup); an alarm outside the band.
 - **Axial xenon oscillations**: with xenon per node, a power change or a bank movement can start an oscillation with a period of about a day, which the operator damps with rods (and boron to hold the bank position).
 - **Protection**: the overtemperature ΔT setpoint is reduced as |ΔI| grows (the f(ΔI) penalty), as in a real plant.
 - **Calibration**: the bank worth curves, boron worth and the critical boron and ECP numbers stay as they are; the shape changes where power sits, not how much reactivity there is. The tests check the start-up and full-power numbers do not move.
 - **UI**: an axial shape widget, ΔI on the Reactor screen with its band, and ΔI in the trends; both themes (an edgewise ΔI meter on the retro desk).
+
+**What M11 and M12 changed in this plan:**
+- The shape is driven by each node's reactivity *relative to the core average* (the mean is removed), so the point model keeps every calibrated number: bank worths, boron worth, the ECP and critical boron are unchanged, and all the earlier tests pass untouched. Xenon is followed per node for the shape; the global xenon reactivity stays with the point model's lumped xenon.
+- The full-power shape comes out bottom-skewed (axial offset about −11 %, Fz about 1.4) from the moderator heating up the core; the ΔI target is that equilibrium (−10 % at full power, scaled with power) with a ±5 % band and an alarm above 50 % power.
+- The overtemperature ΔT penalty starts 12 % of ΔI either side of the target, at 2 % of rated ΔT per % of ΔI.
+- Xenon left out of balance oscillates with a period of about 29 hours and damps (the moderator coefficient is negative).
+- The fuel centreline estimate scales with Fz against its full-power value (1.38).
+- M12 adds a pressure × temperature table (0.1–21 MPa) for compressed liquid; the 15.5 MPa row repeats the old table, so nominal-pressure states are unchanged. The loops, pressurizer surge, spray and injection enthalpies and the steady states use the actual pressure.
 
 ### Pressure-dependent coolant properties (M12)
 

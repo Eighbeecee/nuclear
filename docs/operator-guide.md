@@ -90,6 +90,15 @@ This guide covers the normal operating procedures for Unit 1, a two-loop pressur
 4. **Below 13.8 MPa, block low-pressure SI** before pressure reaches 12.7 MPa.
 5. **Below 180 °C and 3.1 MPa, place RHR in service.** It finishes the cool-down to 60 °C at about 25 K/h.
 
+## Axial power and ΔI
+
+The ex-core detectors measure power in the top and bottom halves of the core. Their difference, **ΔI** (% of rated), is the axial flux difference; the Reactor screen shows it with the axial power shape.
+
+- At full power with the rods out, ΔI sits near **−10 %**: the coolant heats as it rises, and hotter water moderates less, so power leans to the bottom. The target scales with power, and the band is **±5 %** about it (alarm above 50 % power).
+- **Control bank D** shades the top of the core: inserting it pushes ΔI down, withdrawing it lets ΔI rise. Hold Tavg with boron while you use the bank for the shape.
+- **Xenon** follows power with a lag of hours. After a load change or a bank movement, xenon builds where power fell and pushes power away again: ΔI swings with a period of about a day. Damp it by moving bank D against the swing, early and in small steps.
+- Far outside the target (more than 12 % of ΔI), the **overtemperature ΔT** trip setpoint comes down, 2 % of rated ΔT for each further % of ΔI.
+
 ## Responding to transients
 
 - **Reactor trip:**
