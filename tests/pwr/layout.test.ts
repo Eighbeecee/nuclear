@@ -59,6 +59,8 @@ describe('screen layouts', () => {
 describe('tutorial focus targets', () => {
   it('every "show me" id and screen in every tutorial exists in the layouts', async () => {
     const { widgetRefs } = await import('../../src/ui/modern/widgets');
+    const { setPlant } = await import('../../src/ui/plant');
+    setPlant((await import('../../src/plants/pwr/ui/def')).PWR);
     const { TUTORIALS } = await import('../../src/plants/pwr/sim/unit1/tutorials');
     const all = new Set(SCREENS.flatMap((s) => s.panels.flatMap((p) => p.widgets.flatMap((w) => widgetRefs(w)))));
     const screens = new Set(SCREENS.map((s) => s.id));
