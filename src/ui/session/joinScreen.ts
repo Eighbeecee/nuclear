@@ -9,7 +9,7 @@
  * happens later: a dropped connection, the end of the session, and being
  * handed the plant (this window becomes the host).
  */
-import { SimClient } from '../../engine/client';
+import { SimClient, type ClientView } from '../../engine/client';
 import type { ModelMeta } from '../../engine/protocol';
 import { JoinSession, type JoinEvent } from '../../engine/session/joinSession';
 import type { SessionConfig } from '../../engine/session/policy';
@@ -30,6 +30,8 @@ export interface JoinBoot {
   mount: (client: SimClient, meta: ModelMeta, crew: Crew) => Promise<void>;
   /** A new local session id for a plant (when this window is handed the plant). */
   newSession: (plant: string) => string;
+  /** This window's view of the host's simulation (a desk in a grid session). */
+  view?: () => ClientView | undefined;
 }
 
 const msg = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -194,7 +196,7 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
     let tookOver = false;
     let reconnecting = false;
     const js = new JoinSession({ configFor: boot.configFor, name: name(), token: readToken(), onEvent: (e) => void onEvent(e) });
-    const client = new SimClient({ port: js.port, gate: js.gate });
+    const client = new SimClient({ port: js.port, gate: js.gate, view: boot.view?.() });
     const ticker = setInterval(() => js.tick(), 1000);
 
     async function onEvent(e: JoinEvent): Promise<void> {
@@ -275,7 +277,7 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
         const plantId = boot.plantFor(m.snapshot.modelId);
         const config = boot.configFor(m.snapshot.modelId);
         if (!plantId || !config) throw new Error('This copy of the simulator does not have that plant');
-        const local = new SimClient({ plant: plantId, session: boot.newSession(plantId) });
+        const local = new SimClient({ plant: plantId, session: boot.newSession(plantId), view: boot.view?.() });
         const meta = await local.ready;
         await local.load(m.snapshot);
         const next = new Crew(local, meta, config);
@@ -304,7 +306,7 @@ export function bootJoin(root: HTMLElement, boot: JoinBoot): void {
     void client.ready.then(async (meta) => {
       if (!client.lastFrame) await new Promise<void>((resolve) => client.onFrame(() => resolve()));
       if (tookOver) return;
-      const config = boot.configFor(meta.modelId);
+      const config = boot.configFor(client.rawMeta?.modelId ?? meta.modelId);
       if (!config) {
         status.textContent = 'The host is running a plant this copy of the simulator does not have. Reload the page to update it.';
         js.leave();

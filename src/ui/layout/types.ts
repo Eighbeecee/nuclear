@@ -45,6 +45,21 @@ export type Widget =
   | { kind: 'zoneMap' }
   /** Every rod's position on a small dial, in its lattice place. */
   | { kind: 'rodDials' }
+  // Grid control centre (C4)
+  /** Large frequency meter with the band, the deviation and its rate of change. */
+  | { kind: 'freqMeter' }
+  /** Every generator and both units: output, limits, cost, setpoints, starts, AGC, orders. */
+  | { kind: 'gridUnits' }
+  /** One-line diagram of the area: generators, load, the tie-line. */
+  | { kind: 'gridOneLine' }
+  /** Load, wind and solar forecast for the next six hours. */
+  | { kind: 'gridForecast' }
+  /** Tie-line schedule, load shedding and restoration, AGC and UFLS. */
+  | { kind: 'gridControls' }
+  /** Orders to the units and how they stand. */
+  | { kind: 'gridOrders' }
+  /** Grid scenarios, the one running, and its result. */
+  | { kind: 'gridScenarios' }
   // Shared game widgets
   | { kind: 'scenario' }
   | { kind: 'scenarioList' }

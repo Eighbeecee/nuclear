@@ -96,7 +96,23 @@ function saveTheme(t: Theme): void {
 /** The interface currently mounted (mounting again replaces it). */
 let current: (() => void) | undefined;
 
-export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, opts: { session?: string; crew?: Crew } = {}): () => void {
+/** The desks of a grid session (C4): where this window sits, and how to move it. */
+export interface DeskChoice {
+  current: string;
+  options: { id: string; label: string }[];
+  /** Move this window to another desk, or open the desk in a new window. */
+  open(id: string, newWindow: boolean): void;
+}
+
+export interface AppOptions {
+  session?: string;
+  crew?: Crew;
+  /** The plant id the session runs ('grid' while this window shows a unit desk). */
+  sessionPlant?: string;
+  desk?: DeskChoice;
+}
+
+export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, opts: AppOptions = {}): () => void {
   current?.();
   const crew = opts.crew;
   const { ui, screens } = plant();
@@ -137,6 +153,32 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   scnChip.onclick = () => show('scenarios');
   const gridChip = h('button', { type: 'button', className: 'chip grid', title: 'Open the Grid screen' });
   gridChip.onclick = () => show('grid');
+  // A unit desk in a grid session (C4): the grid it feeds and the dispatcher's order.
+  const gridFreqChip = h('span', { className: 'chip', title: 'Frequency of the grid this unit feeds' });
+  const orderText = h('span');
+  const orderAck = h('button', { type: 'button', className: 'hdr-btn order-ack' }, 'Acknowledge');
+  orderAck.onclick = () => client.command('order.ack');
+  const orderChip = h('span', { className: 'chip order', title: 'The grid dispatcher’s order to this unit' }, orderText, orderAck);
+  let orderKey = '';
+  function updateOrderChip(): void {
+    const f = ctx.value('GRID.FREQ');
+    gridFreqChip.hidden = typeof f !== 'number';
+    if (typeof f === 'number') gridFreqChip.textContent = f > 0 ? `Grid ${f.toFixed(3)} Hz` : 'Grid BLACK';
+    const raw = String(ctx.value('ORDER.STATE') ?? '');
+    orderChip.hidden = !raw;
+    if (!raw || raw === orderKey) return;
+    orderKey = raw;
+    try {
+      const o = JSON.parse(raw) as { target: number; byClock: string; ackedAt?: number; status: string; auto?: boolean };
+      const state = o.status === 'met' ? ' · met' : o.status === 'late' ? ' · LATE' : o.auto ? ' · automatic crew' : '';
+      orderText.textContent = `Order: ${Math.round(o.target)} MW by ${o.byClock}${state}`;
+      orderAck.hidden = o.ackedAt !== undefined;
+      orderChip.className = `chip order ${o.ackedAt === undefined ? 'new' : o.status}`;
+      if (o.ackedAt === undefined) log(`Dispatcher: ${Math.round(o.target)} MW by ${o.byClock}. Acknowledge the order.`, 'warn');
+    } catch {
+      orderChip.hidden = true;
+    }
+  }
 
   const icSelect = h('select', { title: 'Starting state', className: 'hdr-select' });
   for (const ic of meta.initialConditions) icSelect.append(h('option', { value: ic }, INITIAL_CONDITION_LABELS[ic]));
@@ -168,9 +210,10 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     const next = order[(order.indexOf(active) + 1) % order.length] ?? screens[0]!.id;
     const url = new URL(location.href);
     url.search = '';
-    url.searchParams.set('plant', plant().id);
+    url.searchParams.set('plant', opts.sessionPlant ?? plant().id);
     url.searchParams.set('session', opts.session ?? '');
     url.searchParams.set('screen', next);
+    if (opts.desk) url.searchParams.set('desk', opts.desk.current);
     window.open(url.toString(), `${plant().storage}-${Date.now()}`, 'popup,width=1400,height=900');
   };
   if (!client.shared) newWindow.hidden = true;
@@ -272,6 +315,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       button('Import save…', () => fileInput.click()),
       fileInput,
       h('hr'),
+      ...(opts.desk ? deskButtons(opts.desk) : []),
       newWindow,
       themeBtn,
       switchPlant,
@@ -287,7 +331,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     { className: 'hdr' },
     h('div', { className: 'hdr-brand' }, ui.brand, h('small', {}, ui.subtitle)),
     h('div', { className: 'hdr-time' }, clock, h('div', { className: 'hdr-speed' }, pauseBtn, ...speedBtns), rate),
-    h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip, gridChip),
+    h('div', { className: 'hdr-chips' }, ...chips.map((c) => c.el), tripChip, scnChip, gridChip, gridFreqChip, orderChip),
     crewBtn,
     menu,
   );
@@ -357,6 +401,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     tab: addTab('instructor', 'Instructor', 'i'),
   });
   mounted.get('instructor')!.tab.classList.add('sup-only');
+  // The grid's own desk has none: each unit desk has its unit's station.
+  if (plant().noInstructor) mounted.get('instructor')!.tab.hidden = true;
   mounted.get('debug')!.tab.classList.add('sup-only');
   tabs.append(spanBox);
 
@@ -425,7 +471,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     const tripped = Boolean(ctx.value(ui.trip.tag));
     const emergency = Boolean(ui.emergency && ctx.value(ui.emergency.tag));
     const cause = ui.trip.causeTag ? ` · ${String(ctx.value(ui.trip.causeTag) ?? '')}` : '';
-    tripChip.textContent = tripped ? `${ui.trip.label}${cause}` : emergency ? `${ui.emergency!.label} ACTIVE` : 'Reactor normal';
+    tripChip.textContent = tripped ? `${ui.trip.label}${cause}` : emergency ? `${ui.emergency!.label} ACTIVE` : (ui.trip.normal ?? 'Reactor normal');
+    updateOrderChip();
     tripChip.classList.toggle('on', tripped || emergency);
     const gs = gridState(ctx);
     gridChip.hidden = !gs;
@@ -708,4 +755,16 @@ function plantUrl(id?: string): string {
   url.hash = '';
   if (id) url.searchParams.set('plant', id);
   return url.toString();
+}
+
+/** Plant menu entries for a grid session's desks: this window, or a new one. */
+function deskButtons(d: DeskChoice): HTMLElement[] {
+  const rows = d.options.map((o) => {
+    const here = h('button', { type: 'button', className: `hdr-btn${o.id === d.current ? ' on' : ''}`, disabled: o.id === d.current, title: `Move this window to the ${o.label} desk` }, o.id === d.current ? `● ${o.label}` : o.label);
+    here.onclick = () => d.open(o.id, false);
+    const win = h('button', { type: 'button', className: 'hdr-btn', title: `Open the ${o.label} desk in a new window` }, '⧉');
+    win.onclick = () => d.open(o.id, true);
+    return h('div', { className: 'desk-row' }, here, win);
+  });
+  return [h('label', {}, 'Desk'), ...rows, h('hr')];
 }

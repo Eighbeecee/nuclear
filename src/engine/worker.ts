@@ -21,7 +21,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
 
 loadPlantModel(scope.name)
   .then((model) => {
-    const h = new SimHub(model, 'hot-standby');
+    const h = new SimHub(model, model.defaultInitialCondition ?? 'hot-standby');
     hub = h;
     h.connect(port);
     for (const e of early.splice(0)) if (!attachFromMessage(h, e)) h.handle(port, e.data as ToSim);

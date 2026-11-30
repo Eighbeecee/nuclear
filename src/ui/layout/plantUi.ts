@@ -9,7 +9,7 @@ export interface PlantUi {
   /** Header readings. */
   chips: { label: string; tag: string; precision?: number }[];
   /** Reactor tripped (boolean tag), with an optional cause tag. */
-  trip: { tag: string; causeTag?: string; label: string };
+  trip: { tag: string; causeTag?: string; label: string; normal?: string };
   /** Emergency system actuated (boolean tag), e.g. ECCS. */
   emergency?: { tag: string; label: string };
   /** Keys held to drive momentary inputs (lower-case key → input id). */

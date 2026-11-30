@@ -9,7 +9,7 @@ import type { PlantUi } from '../ui/layout/plantUi';
 import type { Screen, Widget } from '../ui/layout/types';
 import type { Rendered } from '../ui/modern/widgets';
 
-export type PlantId = 'pwr' | 'rbmk';
+export type PlantId = 'pwr' | 'rbmk' | 'grid';
 
 export interface PlantDef {
   id: PlantId;
@@ -28,4 +28,6 @@ export interface PlantDef {
   widgetRefs(w: Widget): string[] | undefined;
   /** Plant widget kinds drawn as paper recorders in the retro theme. */
   recorders?: string[];
+  /** No instructor station (the grid: each unit desk has its own). */
+  noInstructor?: boolean;
 }

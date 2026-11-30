@@ -40,6 +40,25 @@ export interface TurbineState {
   tripCause: string;
   prevLatch: boolean;
   prevSync: boolean;
+  /**
+   * Grid frequency, per unit, when the unit runs on the shared grid (C4).
+   * Undefined: the plant's own grid, which holds rated speed. Zero: the grid
+   * is dead.
+   */
+  freqPu?: number;
+}
+
+/** Governor droop on the shared grid, and the most the droop may move the load reference (fraction of rating). */
+const DROOP = 0.05;
+const DROOP_LIMIT = 0.1;
+/** Below this grid frequency (per unit) the generator protection trips the turbine. */
+const UNDERFREQUENCY_TRIP = 0.95;
+
+/** The load-reference change the governor's droop asks for at grid frequency `f` (per unit), MW. */
+export function droopMW(f: number | undefined): number {
+  if (f === undefined || f <= 0) return 0;
+  const rated = 0.9 * GENERATOR_MVA;
+  return Math.max(-DROOP_LIMIT * rated, Math.min(DROOP_LIMIT * rated, (-(f - 1) / DROOP) * rated));
 }
 
 export interface TurbineInputs {
@@ -129,14 +148,17 @@ export function controlTurbine(
   s.prevLatch = inp.latch;
 
   if (inp.sync && !s.prevSync && s.latched && !s.breaker) {
-    if (Math.abs(s.speed - TURBINE_RATED_RPM) <= SYNC_WINDOW_RPM) {
+    const gridRpm = TURBINE_RATED_RPM * (s.freqPu ?? 1);
+    if (s.freqPu === 0) {
+      emit({ kind: 'message', text: 'Synchronising refused: no voltage on the grid' });
+    } else if (Math.abs(s.speed - gridRpm) <= SYNC_WINDOW_RPM) {
       s.breaker = true;
-      s.speed = TURBINE_RATED_RPM;
+      s.speed = gridRpm;
       s.loadRef = Math.max(s.mwe, SYNC_MIN_LOAD);
       s.integral = s.gv - feedForward(s.loadRef, ph);
       emit({ kind: 'message', text: 'Generator synchronised to the grid' });
     } else {
-      emit({ kind: 'message', text: `Synchronising refused: speed must be within ${SYNC_WINDOW_RPM} rpm of ${TURBINE_RATED_RPM}` });
+      emit({ kind: 'message', text: `Synchronising refused: speed must be within ${SYNC_WINDOW_RPM} rpm of ${Math.round(gridRpm)}` });
     }
   }
   s.prevSync = inp.sync;
@@ -150,10 +172,12 @@ export function controlTurbine(
     const target = Math.max(0, inp.loadSetpoint);
     const maxStep = (Math.max(0.1, inp.loadRate) / 60) * dt;
     s.loadRef += Math.max(-maxStep, Math.min(maxStep, target - s.loadRef));
-    const err = (s.loadRef - s.mwe) / 1000;
+    // On the shared grid the governor's droop adds to the reference: more load when frequency sags.
+    const ref = Math.max(0, s.loadRef + droopMW(s.freqPu));
+    const err = (ref - s.mwe) / 1000;
     s.integral += (err / 20) * dt;
     s.integral = Math.max(-0.5, Math.min(0.5, s.integral));
-    s.gv = Math.max(0, Math.min(1, feedForward(s.loadRef, ph) + 0.5 * err + s.integral));
+    s.gv = Math.max(0, Math.min(1, feedForward(ref, ph) + 0.5 * err + s.integral));
   } else {
     // Speed control: ramp the speed reference at the roll rate.
     const target = Math.max(0, Math.min(TURBINE_RATED_RPM, inp.speedTarget));
@@ -171,8 +195,14 @@ export function controlTurbine(
 /** Shaft and generator response to the turbine steam flow `w`. Call after the header solve. */
 export function stepTurbineShaft(s: TurbineState, w: number, ph: number, dt: number, emit: (e: SimEvent) => void): void {
   s.mech = (w * turbineDh(ph)) / 1000;
+  if (s.breaker && s.freqPu === 0) {
+    s.breaker = false;
+    emit({ kind: 'message', text: 'Generator breaker opened: loss of grid voltage' });
+  } else if (s.breaker && s.freqPu !== undefined && s.freqPu < UNDERFREQUENCY_TRIP) {
+    tripTurbine(s, 'Grid underfrequency', emit);
+  }
   if (s.breaker) {
-    s.speed = TURBINE_RATED_RPM;
+    s.speed = TURBINE_RATED_RPM * (s.freqPu ?? 1);
     s.mwe = s.mech - loss(s.speed);
     if (s.mwe < -5) {
       s.breaker = false;

@@ -9,6 +9,9 @@ export async function loadPlantModel(id: string): Promise<PlantModel<unknown>> {
       return withInstructor(await loadBare(id), (await import('./pwr/instructor')).PWR_INSTRUCTOR);
     case 'rbmk':
       return withInstructor(await loadBare(id), (await import('./rbmk/instructor')).RBMK_INSTRUCTOR);
+    case 'grid':
+      // Each unit inside carries its own instructor layer.
+      return (await import('./grid/sim/system')).createSystemModel() as PlantModel<unknown>;
     default:
       return withInstructor(await loadBare(id));
   }
