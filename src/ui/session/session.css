@@ -46,3 +46,5 @@
   .crew-dialog { padding: 14px 16px; }
   .crew-room b { font-size: 22px; }
 }
+.crew-dialog small.crew-ok { color: var(--ok); }
+.crew-dialog small.crew-error { color: var(--alarm); }

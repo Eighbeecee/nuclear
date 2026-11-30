@@ -307,3 +307,25 @@ describe('shared session', () => {
     expect(texts).toContain('Manual heater trip');
   });
 });
+
+describe('connection diagnosis', () => {
+  const sdp = (...lines: string[]) => ['v=0', ...lines].join('\r\n');
+  const host = 'a=candidate:1 1 udp 2122260223 3f1c-uuid.local 54321 typ host generation 0';
+  const srflx = (ip: string) => `a=candidate:2 1 udp 1686052607 ${ip} 61000 typ srflx raddr 0.0.0.0 rport 0 generation 0`;
+  const relay = 'a=candidate:3 1 udp 41885439 203.0.113.9 3478 typ relay raddr 0.0.0.0 rport 0';
+  it('reads what each side offered', async () => {
+    const { reachOf, describeReach } = await import('../src/engine/session/rtc');
+    expect(reachOf(sdp(host, srflx('198.51.100.7')))).toEqual({ local: 1, publicAddr: 1, relay: 0, ips: ['198.51.100.7'] });
+    expect(describeReach(reachOf(sdp(host))).ok).toBe(false);
+    expect(describeReach(reachOf(sdp(host, relay))).text).toMatch(/TURN/);
+  });
+  it('names the likely cause of a failure', async () => {
+    const { reachOf, diagnose } = await import('../src/engine/session/rtc');
+    const open = reachOf(sdp(host, srflx('198.51.100.7')));
+    const blocked = reachOf(sdp(host));
+    expect(diagnose(blocked, open, 'host')).toMatch(/your network blocks/);
+    expect(diagnose(open, blocked, 'host')).toMatch(/person joining blocks/);
+    expect(diagnose(open, reachOf(sdp(srflx('192.0.2.4'))), 'joiner')).toMatch(/would not let a direct connection through/);
+    expect(diagnose(open, open, 'joiner')).toMatch(/same public address/);
+  });
+});
