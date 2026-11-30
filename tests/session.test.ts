@@ -247,7 +247,7 @@ describe('shared session', () => {
     expect(events.find((e) => e.kind === 'ended')).toMatchObject({ reason: /different simulator/ });
   });
 
-  it('hands the plant over and sends everyone to the new host', async () => {
+  it('hands the plant over, and the new host lets the crew straight back in', async () => {
     const s = setup();
     const anna = await s.join('Anna');
     const ben = await s.join('Ben');
@@ -255,7 +255,7 @@ describe('shared session', () => {
     s.host.admit(pa!.id, { role: 'operator', areas: ['loop'] });
     s.host.admit(pb!.id, { role: 'observer', areas: [] });
     await flush();
-    let ready: { room: string | null; token: string; to: string } | undefined;
+    let ready: { token: string; to: string } | undefined;
     (s.host as unknown as { opts: { onHandoverReady: (r: typeof ready) => void } }).opts.onHandoverReady = (r) => (ready = r);
     s.host.handover(anna.js.id, s.hub.host.engine.snapshot());
     await flush();
@@ -264,19 +264,19 @@ describe('shared session', () => {
     const people = h?.kind === 'handover' ? h.msg.people : [];
     expect(people.map((p) => p.name).sort()).toEqual(['Ben', 'Sam']);
 
-    anna.js.send({ t: 'handover-ready', room: 'ABC123', relay: 'https://relay.example' });
+    anna.js.send({ t: 'handover-ready' });
     await flush();
     const end = ben.events.find((e) => e.kind === 'ended');
-    expect(end).toMatchObject({ next: { room: 'ABC123', relay: 'https://relay.example' } });
-    expect(end?.kind === 'ended' && end.next?.token).toBe(people.find((p) => p.name === 'Ben')!.token);
-    expect(ready).toMatchObject({ room: 'ABC123', to: 'Anna' });
+    expect(end).toMatchObject({ reason: /handed to Anna/ });
+    expect(end?.kind === 'ended' && end.token).toBe(people.find((p) => p.name === 'Ben')!.token);
+    expect(ready).toMatchObject({ to: 'Anna', token: people.find((p) => p.name === 'Sam')!.token });
 
     // At the new host, a carried-over person is let straight in with their old role.
     const model = createDemoModel();
     const hub2 = new SimHub(model as never, 'hot-standby') as SimHub<unknown>;
     const host2 = new HostSession({ config: CONFIG, inputs: model.inputs, hostName: 'Anna', openSim: () => hubPort(hub2), known: people });
     const [a, b] = linkPair();
-    const js = new JoinSession({ config: CONFIG, name: 'Ben', token: end?.kind === 'ended' ? end.next?.token : undefined });
+    const js = new JoinSession({ config: CONFIG, name: 'Ben', token: end?.kind === 'ended' ? end.token : undefined });
     host2.addLink(a);
     js.attach(b);
     await flush();
@@ -326,6 +326,6 @@ describe('connection diagnosis', () => {
     expect(diagnose(blocked, open, 'host')).toMatch(/your network blocks/);
     expect(diagnose(open, blocked, 'host')).toMatch(/person joining blocks/);
     expect(diagnose(open, reachOf(sdp(srflx('192.0.2.4'))), 'joiner')).toMatch(/would not let a direct connection through/);
-    expect(diagnose(open, open, 'joiner')).toMatch(/same public address/);
+    expect(diagnose(open, open, 'joiner')).toMatch(/same network/);
   });
 });

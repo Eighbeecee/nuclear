@@ -23,13 +23,13 @@
 
 **👥 Crew** in the header runs the plant with other people, on other computers and networks.
 
-- **Hosting.** Enter your name and press **Start a session**. The plant keeps running in your browser and you are the *shift supervisor*: you alone control time, restarts, saves, scenarios, faults, grid sessions and tutorials. Invite people with a **room code** (needs a session relay, below) or an **invitation code** (no server: you send the code by chat, they send a reply code back, you paste it).
-- **Joining.** Open the link the host sent, or **Crew → Join someone’s session**, and enter the room code or paste the invitation code. The host lets each person in, as an operator or an observer.
+- **Hosting.** Enter your name and press **Start a session**. The plant keeps running in your browser and you are the *shift supervisor*: you alone control time, restarts, saves, scenarios, faults, grid sessions and tutorials. Invite each person with an **invitation code**: you send it by chat or e-mail, they send back a reply code, and you paste it. No server is involved.
+- **Joining.** Open **👥 Crew → Join someone’s session** (or the page with `?join`), paste the invitation code and send the reply code back. The host lets each person in, as an operator or an observer.
 - **Control areas.** The host gives operators areas: *Reactor and protection* (rods, rod selection, regulator, AZ-5, ECCS), *Circulation and feed* (pumps, cooldown, feedwater), *Turbines and steam* (turbines, pressure control, BRU-K/BRU-A, grid). Each area has one holder at a time; everyone sees every screen, and controls outside your areas are greyed out. Any operator may acknowledge alarms and press AZ-5. **Free for all** lets every operator use every control; **Keep the plant at 1×** locks the speed for crew training.
 - **Who did what.** Actions go to everyone's event log with a name ("Anna: AZ-5 (emergency shutdown)"). A held button (rod drive) stays pressed while anyone holds it and is released if its holder drops out.
-- **Dropping out and handing over.** Someone who drops out (or reloads) is let straight back in with the same areas. **Hand over the plant** moves the plant to another person's computer; with a room code everyone, the old host included, follows automatically.
+- **Dropping out and handing over.** Someone who drops out (or reloads) needs a new invitation code, and is then let straight back in with the same areas. **Hand over the plant** moves the plant to another person's computer; the others rejoin the new host with invitation codes and keep their places.
 
-How it works: the host's browser runs the one and only simulation, and each person gets their own port on it over a WebRTC data channel, receiving the same frames a second local window would (ten a second). Nothing is kept in step, so nothing can drift apart. A joiner only sends inputs and commands, which the host checks against their role; they cannot read the host's files. Most home and mobile connections connect directly through a public STUN server; strict office or carrier networks may need a TURN relay, which either side can add under **Connection settings**.
+How it works: the host's browser runs the one and only simulation, and each person gets their own port on it over a WebRTC data channel, receiving the same frames a second local window would (ten a second). Nothing is kept in step, so nothing can drift apart. A joiner only sends inputs and commands, which the host checks against their role; they cannot read the host's files. The two codes carry each side's network addresses (looked up through public STUN servers), so most connections between different home networks work directly. Two people on the *same* network, mobile data, and office or school networks often cannot connect directly; a TURN server, added under **Connection settings** on either side, relays the traffic. When a connection fails, the message says which side could not be reached.
 ### Core model at a glance
 
 | Quantity | Upgraded core | 1986 core |
@@ -59,7 +59,7 @@ npm run build
 | Path | Contents |
 |---|---|
 | `src/engine/` | Model-agnostic runtime: fixed-step engine, history, Web Worker hosts, multi-window hub, client |
-| `src/engine/session/`, `src/ui/session/`, `server/` | Shared sessions: roles and areas, host and joiner sides, WebRTC and the relay client; the crew panel and join screen; the signalling relay |
+| `src/engine/session/`, `src/ui/session/` | Shared sessions: roles and areas, host and joiner sides, WebRTC and invitation codes; the crew panel and join screen |
 | `src/sim/game/` | Plant-agnostic game layer: scenarios, faults, tutorials, advisor, grid mode (`game.ts` wires them into a model) |
 | `src/sim/core/` | Reusable core physics: point kinetics, decay heat, poisons, fuel |
 | `src/sim/water/` | IAPWS-97 water and steam tables |
@@ -75,6 +75,6 @@ npm run build
 
 Pushes to `main` deploy to GitHub Pages through `.github/workflows/pages.yml` once Pages is enabled (**Settings → Pages → Source: GitHub Actions**).
 
-**Session relay (optional).** Room codes need a small relay, `server/relay.mjs`: plain Node, no dependencies (`npm run relay`, port from `PORT`, default 8787). It only passes the one-off connection messages; the plant itself goes peer to peer. Host it anywhere that runs Node, then either enter its address under **Crew → Connection settings** or build the site with `VITE_SESSION_RELAY=https://your-relay` to make it the default. Without a relay, invitation codes still work. The same relay serves both simulators.
+**TURN (optional).** Shared sessions need no server of your own. If people cannot connect directly, a hosted TURN service with a free tier can be pasted into **Crew → Connection settings** as JSON (`[{"urls": "turn:…", "username": "…", "credential": "…"}]`).
 
-**Checking sessions end to end:** `npm run e2e:session` builds the site and runs a host and joiners in separate Chromium profiles over real WebRTC: room codes, areas, named log entries, reconnecting, hand-over and invitation codes. It needs Playwright.
+**Checking sessions end to end:** `npm run e2e:session` builds the site and runs a host and joiners in separate Chromium profiles over real WebRTC: invitation codes, areas, named log entries, rejoining after a reload, hand-over and ending a session. It needs Playwright.

@@ -2,8 +2,8 @@
  * Shared sessions in the browser: the crew controller one window holds.
  *
  * - Solo: the plant runs here and nobody else is connected.
- * - Host: the plant runs here and others join (by room code through a relay,
- *   or by invitation code by hand). The host is the shift supervisor.
+ * - Host: the plant runs here and others join with invitation codes (one
+ *   code each way, sent by chat). The host is the shift supervisor.
  * - Join: the plant runs on someone else's computer; this window shows it and
  *   operates whatever areas the host has given this person.
  */
@@ -12,23 +12,39 @@ import type { ModelMeta } from '../../engine/protocol';
 import { HostSession, type SimPort } from '../../engine/session/hostSession';
 import type { JoinSession } from '../../engine/session/joinSession';
 import type { SessionConfig } from '../../engine/session/policy';
-import { hostRoom, relayUrl, type HostedRoom } from '../../engine/session/relay';
 import { DEFAULT_ICE, createInvite, type PendingInvite } from '../../engine/session/rtc';
 import { DEFAULT_RULES, type Access, type HandoverPerson, type SessionRules } from '../../engine/session/wire';
 
 export interface CrewPrefs {
   name: string;
-  /** Session relay address (room codes); empty for invitation codes only. */
-  relay: string;
   /** Extra ICE servers (TURN), as JSON. Empty for the default public STUN server. */
   ice: string;
 }
 
 const prefsKey = (app: string) => `${app}.crew`;
-export const tokenKey = (app: string, room: string) => `${app}.crew.token.${room}`;
+const tokenKey = (app: string) => `${app}.crew.token`;
 
-/** The relay a build was configured with (VITE_SESSION_RELAY), if any. */
-const BUILT_IN_RELAY = (import.meta.env.VITE_SESSION_RELAY as string | undefined) ?? '';
+/**
+ * This tab's place in a crew: sent when joining, so a host who knows it (after
+ * a dropped connection, a reload or a hand-over) lets the person straight back
+ * in with the same areas.
+ */
+export function readToken(app: string): string | undefined {
+  try {
+    return sessionStorage.getItem(tokenKey(app)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeToken(app: string, token: string | undefined): void {
+  if (!token) return;
+  try {
+    sessionStorage.setItem(tokenKey(app), token);
+  } catch {
+    /* storage unavailable: the host will be asked again */
+  }
+}
 
 export function loadCrewPrefs(app: string): CrewPrefs {
   let saved: Partial<CrewPrefs> = {};
@@ -37,7 +53,7 @@ export function loadCrewPrefs(app: string): CrewPrefs {
   } catch {
     /* storage unavailable */
   }
-  return { name: saved.name ?? '', relay: saved.relay ?? BUILT_IN_RELAY, ice: saved.ice ?? '' };
+  return { name: saved.name ?? '', ice: saved.ice ?? '' };
 }
 
 export function saveCrewPrefs(app: string, prefs: CrewPrefs): void {
@@ -72,16 +88,6 @@ export function checkIce(text: string): string | null {
   }
 }
 
-/** A link that opens the join screen for a room. */
-export function joinUrl(room: string, relay: string): string {
-  const url = new URL(location.href);
-  url.search = '';
-  url.hash = '';
-  url.searchParams.set('join', room);
-  url.searchParams.set('relay', relay);
-  return url.toString();
-}
-
 function portSim(mp: MessagePort): SimPort {
   return {
     post: (m) => mp.postMessage(m),
@@ -100,10 +106,7 @@ export type NoticeKind = 'info' | 'warn' | 'error';
 export class Crew {
   mode: 'solo' | 'host' | 'join';
   host: HostSession | undefined;
-  room: HostedRoom | undefined;
   invite: PendingInvite | undefined;
-  /** For a joiner: the room they came through (reconnects), if any. */
-  readonly joinedRoom: { room: string; relay: string } | undefined;
   readonly join: JoinSession | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
   private readonly listeners = new Set<() => void>();
@@ -113,10 +116,9 @@ export class Crew {
     readonly client: SimClient,
     readonly meta: ModelMeta,
     readonly config: SessionConfig,
-    join?: { session: JoinSession; room?: { room: string; relay: string } },
+    join?: { session: JoinSession },
   ) {
     this.join = join?.session;
-    this.joinedRoom = join?.room;
     this.mode = join ? 'join' : 'solo';
   }
 
@@ -204,23 +206,6 @@ export class Crew {
     this.changed();
   }
 
-  /** Open a room on the relay so people can join with a code. */
-  async openRoom(): Promise<HostedRoom | undefined> {
-    const relay = relayUrl(this.prefs.relay);
-    if (!this.host || !relay) return undefined;
-    if (this.room) return this.room;
-    const host = this.host;
-    this.room = await hostRoom(
-      relay,
-      this.config.app,
-      { iceServers: iceServers(this.prefs) },
-      (link) => host.addLink(link),
-      (m) => this.notice(m, 'error'),
-    );
-    this.changed();
-    return this.room;
-  }
-
   /** A fresh invitation code to send someone by hand. */
   async newInvite(): Promise<void> {
     this.invite?.cancel();
@@ -258,8 +243,6 @@ export class Crew {
   }
 
   private stopHosting(): void {
-    this.room?.close();
-    this.room = undefined;
     this.invite?.cancel();
     this.invite = undefined;
     clearInterval(this.timer);
@@ -269,25 +252,11 @@ export class Crew {
     this.changed();
   }
 
-  private handoverDone(next: { room: string | null; relay: string | null; token: string; to: string }): void {
+  private handoverDone(next: { token: string; to: string }): void {
     this.stopHosting();
-    if (next.room && next.relay) {
-      // Follow the plant to its new host, keeping a place in the crew.
-      try {
-        sessionStorage.setItem(tokenKey(this.config.app, next.room), next.token);
-      } catch {
-        /* storage unavailable: the new host will be asked */
-      }
-      this.notice(`The plant is now with ${next.to}; joining their session…`);
-      setTimeout(() => location.assign(joinUrl(next.room!, next.relay!)), 800);
-    } else {
-      this.notice(`The plant is now with ${next.to}. Ask them for an invitation to rejoin; this window keeps a copy of the plant.`, 'warn');
-    }
-  }
-
-  /** The link people can open to join (room code path). */
-  joinLink(): string | undefined {
-    return this.room ? joinUrl(this.room.room, this.room.relay) : undefined;
+    // Keep a place in the new host's crew: they let this tab straight in with the token.
+    writeToken(this.config.app, next.token);
+    this.notice(`The plant is now with ${next.to}. Ask them for an invitation code to rejoin (you keep your place); this window keeps a copy of the plant.`, 'warn');
   }
 
   dispose(): void {

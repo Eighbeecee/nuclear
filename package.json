@@ -13,7 +13,6 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "check": "npm run lint && npm run typecheck && npm test",
-    "relay": "node server/relay.mjs",
     "e2e:session": "vite build && node scripts/e2e-session.mjs"
   },
   "devDependencies": {
