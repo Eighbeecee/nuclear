@@ -10,7 +10,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRelay } from '../server/relay.mjs';
 
 const require = createRequire(import.meta.url);
@@ -18,7 +18,12 @@ const { chromium } = require('playwright');
 
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : undefined;
 if (shots) mkdirSync(shots, { recursive: true });
-const APP = process.env.APP_ID ?? 'unit1-pwr';
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const RBMK = pkg.name.includes('rbmk');
+const APP = RBMK ? 'unit2-rbmk' : 'unit1-pwr';
+/** The joiner's area, and what the manual trip is called in the event log. */
+const AREA = 'Reactor and protection';
+const TRIP = RBMK ? 'AZ-5 (emergency shutdown)' : 'Reactor trip';
 const PORT = 4179;
 const RELAY_PORT = 8799;
 const BASE = `http://127.0.0.1:${PORT}/`;
@@ -60,7 +65,7 @@ try {
   // ---------------------------------------------------------------- room code through the relay
   const host = await person('Sam', RELAY);
   await host.goto(BASE);
-  await host.locator('.crew-btn').waitFor();
+  await host.locator('.crew-btn').waitFor({ timeout: 30_000 });
   await host.locator('.crew-btn').click();
   await host.getByRole('button', { name: 'Start a session' }).click();
   await host.locator('.crew-room b').waitFor({ timeout: 10_000 });
@@ -78,24 +83,25 @@ try {
   check(await anna.locator('.crew-locked').count() > 0, 'controls outside the joiner’s areas are locked');
   check(await anna.locator('.hdr-speed button').first().isDisabled(), 'joiner cannot change time');
 
+  // Without an area, the rods refuse her.
+  await anna.locator('.hdr-clock').click();
+  await anna.keyboard.down('w');
+  await anna.waitForTimeout(300);
+  await anna.keyboard.up('w');
+  check((await logText(anna)).includes('not yours'), 'joiner refused outside their area');
+
   // Give Anna the reactor area; the rod controls unlock.
-  await host.locator('.crew-person', { hasText: 'Anna' }).getByLabel('Reactor and protection').check();
+  await host.locator('.crew-person', { hasText: 'Anna' }).getByLabel(AREA).check();
   await anna.waitForFunction(() => document.querySelector('.crew-btn')?.textContent?.includes('Reactor'));
   check(true, 'area assignment reached the joiner');
 
   // Anna acknowledges alarms with the keyboard (open to every operator) and trips the turbine? No: turbine is not hers.
-  await anna.locator('.hdr-clock').click();
   await anna.keyboard.press('a');
-  await anna.waitForTimeout(800);
-  if (process.env.DEBUG) console.log('ANNA LOG', await logText(anna), '\nHOST LOG', await logText(host));
   await host.waitForFunction(() => document.querySelector('.log .log-list')?.textContent?.includes('Anna: Acknowledge alarms'), null, { timeout: 5000 });
   check(true, 'host’s event log names the joiner’s action');
   await anna.keyboard.press('Shift+X');
-  await host.waitForFunction(() => document.querySelector('.log .log-list')?.textContent?.includes('Anna: Reactor trip'), null, { timeout: 5000 });
+  await host.waitForFunction((t) => document.querySelector('.log .log-list')?.textContent?.includes(`Anna: ${t}`), TRIP, { timeout: 5000 });
   check(true, 'joiner tripped the reactor (open control)');
-  await anna.keyboard.press('=');
-  await anna.waitForTimeout(500);
-  check((await logText(anna)).includes('not yours'), 'joiner refused outside their area');
 
   // Both see the same plant time.
   const t1 = await host.locator('.hdr-clock').innerText();
