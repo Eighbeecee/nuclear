@@ -366,6 +366,9 @@ Vitest, as in the PWR, plus RBMK-specific tests:
 | R7 | Scenarios and faults | Scenario list (section 4) including the 1986 test, fault library, save/load |
 | R8 | Grid and tutorials | Grid profiles at 50 Hz, five tutorials, advisor rules |
 | R9 | Balance and polish | Tuning both design variants, performance, documentation and operator guide |
+| R10 | Finer core | 32 axial levels (0.22 m) × 24 radial cells (each of the 12 control zones split into an inner and an outer half): 768 nodes; rods in the cells they stand in; the shape re-solved every step while the period is short; the positive scram effect and local criticality re-checked against the geometry, with the R7 tuning factors reduced where the finer mesh makes them unnecessary |
+| R11 | Damage model | Graded damage instead of one fuel-temperature threshold: dryout and cladding temperature per node, cladding failure, fuel enthalpy and fragmentation, pressure-tube rupture, reactor-space overpressure (the run ends only there); AZ-5 on reactor-space pressure; damage tags, alarms and scenario failures |
+| R12 | Shared sessions | Several people on different networks run one reactor together (section 10) |
 
 Each milestone ends with something runnable, as with the PWR.
 
@@ -455,3 +458,56 @@ Each milestone ends with something runnable, as with the PWR.
 - 8 manual rod groups by core sector;
 - SKALA recalculates ORM every 5 minutes, and a requested calculation takes about 2 minutes;
 - rod drive speed about 0.4 m/s for every rod kind (AZ-5 insertion about 18–21 s for the 1986 core, about 12 s for the upgrade).
+
+## 10. Fidelity upgrades and shared sessions (R10–R12)
+
+### Finer core (R10)
+
+The R1 mesh (16 axial levels × 12 zones) is coarse enough that two effects had to be tuned rather than computed: the positive scram effect (the 1986 rod channels' water was given three times its absorption, and the 1986 pre-test xenon was weighted towards the upper core) and the worth of a rod group near criticality (a whole group was worth far too much per pull, because the zones are large and loosely coupled).
+
+- **Axial**: 32 levels of 0.22 m. The 1.25 m water columns and the displacer ends then span several nodes instead of a fraction of one or two.
+- **Radial**: each control zone split into an inner and an outer half of equal area (24 cells per level), built as a general polar mesh (rings × sectors) so the couplings come from the geometry. The 12 control zones stay as they are for the regulators (LAR), the displays and the tags: a zone's value is the sum of its cells.
+- **Rods** act on the cell they stand in (the centre rod on the four innermost cells).
+- **Shape updates**: every 0.5 s as now, and every step while the period is under 10 s, so a fast local excursion is followed by the shape and not only by the perturbation estimate.
+- **Cost**: 768 nodes with a half-bandwidth of 24 is about 15 times the R1 solve, still about a millisecond.
+- **Recalibration**: k∞ and the reference states recalibrate themselves; the 1986 pre-test state, the R7 tuning factors and the tutorials are re-checked by their tests, and the factors are reduced where the geometry now does the work.
+
+### Damage model (R11)
+
+R7 ends the run when the hottest fuel centreline passes 2800 °C. R11 grades the damage, as an RBMK's design did:
+
+| Stage | Criterion (per node, with a hot-channel factor) | Consequence |
+|---|---|---|
+| Dryout | Local steam quality above a critical quality that falls with mass flux | Heat transfer from the cladding collapses; cladding heats |
+| Cladding failure | Cladding above 1200 °C | Fuel failure alarm, activity release; irreversible; the run continues |
+| Fuel fragmentation | Radially averaged fuel enthalpy above about 960 J/g (230 cal/g) | Every channel in that node's cell ruptures |
+| Pressure-tube rupture | Dryout with failed cladding lasting long enough to overheat the tube | Channels rupture one by one |
+| Reactor-space overpressure | More ruptured channels than the reactor space can vent (three) | The upper plate lifts: core destroyed, the run ends |
+
+AZ-5 trips on reactor-space pressure (any ruptured channel). Damage is reported per stage (tags, alarms, the Protection screen) and scenarios can fail on any stage.
+
+### Shared sessions (R12): several people on different networks, one reactor
+
+**Feasible, and the architecture already points that way.** The engine runs in a host (a shared or dedicated Web Worker) that talks to every window through one JSON message protocol: windows send inputs, commands and time controls; the host sends frames, history and replies (`engine/protocol.ts`, `engine/hub.ts`). A network connection can be one more port on that hub. Nothing in the physics or the UI needs to change.
+
+**Design: the host's browser is authoritative.**
+- One person *hosts*: their browser runs the engine as today. Others *join* and receive the same frames as a second local window would. There is one simulation, so there is nothing to keep in step and no desynchronisation.
+- **Transport: WebRTC data channels**, peer to peer, so the site can stay static on GitHub Pages. A data channel carries the existing messages unchanged (frames are a few kilobytes; ten a second is well within a home connection).
+- **Signalling**: peers need to exchange a connection offer once. A small signalling relay (a free-tier serverless function or a WebSocket worker, a few dozen lines) lets the host share a short room code. A no-server fallback copies the offer and answer as text (for example by chat).
+- **NAT traversal**: public STUN servers connect most home and mobile networks directly. Strict corporate or carrier NATs need a TURN relay, which costs money to run; offer it as optional configuration rather than a default.
+- **Alternative for always-on sessions**: the engine already runs in Node (the tests do), so a small Node server could host a session over WebSockets. This is the option for a persistent shared plant; it needs hosting, so it is a later step.
+
+**Control and roles.**
+- Roles mirror a real crew: shift supervisor (the host: time speed, pause, restart, save/load, scenarios, grid sessions, roles), and operators assigned to areas (for example reactor and rods; circulation and feed; turbines and electrical). An area's controls are live only for whoever holds it; everyone sees every screen. A *free-for-all* setting lets anyone operate anything.
+- Each input is tagged with who sent it; the event log shows names ("Anna: AZ-5"). Momentary buttons are held per person, so two people cannot leave a rod drive stuck on.
+- Time control stays with the host. At speeds above 1× everyone sees the same accelerated plant; the host can lock the speed to 1× for crew training.
+
+**Robustness.**
+- A joiner who drops reconnects and gets a fresh frame (the hub already sends one to a new port). If the host drops, the session pauses for the others; the host can hand over by saving and letting another person load and re-host.
+- Joining never sends the host anything but inputs and commands: a joiner cannot read files or run code on the host's machine. Room codes are short-lived and the host approves each joiner.
+
+**Steps.**
+1. A transport-neutral port in the hub; a WebRTC transport; the manual (copy-paste) signalling path; a two-browser test using the existing protocol tests.
+2. A signalling relay with room codes, a lobby panel (host, join, people, roles), names on inputs and in the log.
+3. Roles and control areas; host hand-over; optional TURN configuration.
+4. Optional: a Node session server for persistent sessions.
