@@ -52,11 +52,11 @@ function buildInit(ic: InitialCondition): PlantInit {
   // depends weakly on Tavg (through steam pressure), so iterate to a consistent point.
   const steamSink = spec.sink === 'rhr' ? 'none' : spec.power > 0 ? 'turbine' : 'dumps';
   let temp = spec.temp;
-  let rcsSteady = steadyRcs({ coreHeat, sink: spec.sink, temp, pumpsRunning: true });
+  let rcsSteady = steadyRcs({ coreHeat, sink: spec.sink, temp, pumpsRunning: true, pressure: spec.pressure });
   let sec = initSecondary({ sgTsat: rcsSteady.sgTsat, sgHeat: rcsSteady.sgHeat, steamSink });
   for (let k = 0; k < 8 && steamSink === 'turbine'; k++) {
     temp = trefFor(turbineLoad(sec.state));
-    rcsSteady = steadyRcs({ coreHeat, sink: spec.sink, temp, pumpsRunning: true });
+    rcsSteady = steadyRcs({ coreHeat, sink: spec.sink, temp, pumpsRunning: true, pressure: spec.pressure });
     sec = initSecondary({ sgTsat: rcsSteady.sgTsat, sgHeat: rcsSteady.sgHeat, steamSink });
   }
   const rcs = rcsSteady.rcs;
@@ -64,7 +64,7 @@ function buildInit(ic: InitialCondition): PlantInit {
 
   // Pressurizer heaters balance ambient losses and the spray bypass.
   const pzr = initPzr(spec.pressure, levelProgram(loopTavg(rcs)));
-  const heaterMW = pzrHeatLoss(pzr.t) + (PZR_SPRAY_BYPASS * (satP(pzr.p).hf - hL(rcs.t[CL(0)]!))) / 1000;
+  const heaterMW = pzrHeatLoss(pzr.t) + (PZR_SPRAY_BYPASS * (satP(pzr.p).hf - hL(rcs.t[CL(0)]!, pzr.p))) / 1000;
   const propFrac = Math.min(1, heaterMW / PZR_HEATER_PROP_MW);
   pzr.heaterMW = heaterMW;
   pzr.spray = PZR_SPRAY_BYPASS;
