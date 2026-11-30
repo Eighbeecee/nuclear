@@ -1,4 +1,5 @@
 /** Unit 1 plant state: everything needed to save, restore and step the plant. */
+import type { ProcState } from '../../../../sim/procedures/runtime';
 import type { AnnunciatorState } from '../../../../control/annunciator';
 import type { LevelCtlState, PressureCtlState } from '../../control/pzrControl';
 import type { RodCtlState } from '../../control/rodControl';
@@ -88,6 +89,8 @@ export interface Unit1State {
   esf: EsfState;
   rhr: RhrState;
   ann: AnnunciatorState;
+  /** Procedure placekeeping (C2). Absent in saves from before it. */
+  procs?: ProcState;
   /** RCS boron concentration, ppm. */
   boron: number;
   /** Pressurizer pressure setpoint in use, MPa (for deviation alarms). */

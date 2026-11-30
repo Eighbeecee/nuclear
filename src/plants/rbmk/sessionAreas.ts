@@ -12,5 +12,7 @@ export const SESSION_CONFIG: SessionConfig = {
     { id: 'turbines', label: 'Turbines and steam', groups: ['Steam', 'Turbines', 'Grid'] },
   ],
   // Anyone at the desk may acknowledge alarms or press AZ-5.
+  // Any operator may keep place in a procedure (the supervisor reads, operators act and mark).
+  openCommands: ['proc.'],
   openInputs: ['ALARM.ACK', 'AZ5.MANUAL'],
 };

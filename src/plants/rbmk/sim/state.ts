@@ -1,4 +1,5 @@
 /** Unit 2 plant state: plain JSON, saved and restored as a whole. */
+import type { ProcState } from '../../../sim/procedures/runtime';
 import type { AnnunciatorState } from '../../../control/annunciator';
 import type { GameState } from '../../../sim/game/types';
 import type { CirculationState } from './circulation';
@@ -39,6 +40,8 @@ export interface Unit2State {
   /** Values faults hold (e.g. the position a stuck valve stuck at). */
   faultData: Record<string, number>;
   ann: AnnunciatorState;
+  /** Procedure placekeeping (C2). Absent in saves from before it. */
+  procs?: ProcState;
   /** Latches so interlock messages are not repeated every step. */
   notices: Record<string, boolean>;
   game: GameState;

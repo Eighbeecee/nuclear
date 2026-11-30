@@ -348,6 +348,12 @@ export const SCREENS: Screen[] = [
     ],
   },
   {
+    id: 'procedures',
+    title: 'Procedures',
+    key: 'p',
+    panels: [{ title: 'Procedures', span: 3, widgets: [{ kind: 'procedures' }] }],
+  },
+  {
     id: 'grid',
     title: 'Grid',
     key: '9',

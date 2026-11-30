@@ -1,4 +1,6 @@
 /** Writes plant indications (tags) from state. */
+import { procSummary } from '../../../../sim/procedures/runtime';
+import { csfStatus } from './csf';
 import { readAnnunciator } from '../../../../control/annunciator';
 import { levelProgram } from '../../control/pzrControl';
 import { opdtSetpoint, otdtSetpoint, TRIPS } from '../../control/rps';
@@ -165,4 +167,7 @@ export function readPlant(s: Unit1State, out: TagValues): void {
     for (const k of ['GRID.TARGET', 'GRID.PRICE', 'GRID.DEVIATION', 'GRID.NEXT.TARGET', 'GRID.NEXT.IN', 'GRID.PROFIT', 'GRID.SCORE', 'GRID.MULTIPLIER']) out[k] = NaN;
   }
   for (const f of FAULTS) out[`FAULT.${f.id}`] = Boolean(s.faults[f.id]);
+  out['PROC.STATE'] = procSummary(s.procs);
+  // Critical safety functions, from the indications above.
+  Object.assign(out, csfStatus(out));
 }

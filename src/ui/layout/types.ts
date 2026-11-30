@@ -53,6 +53,10 @@ export type Widget =
   | { kind: 'gridForecast' }
   | { kind: 'gridScore' }
   | { kind: 'tutorials' }
+  /** The procedure library and the procedure in progress (C2). */
+  | { kind: 'procedures' }
+  /** Critical safety function status board (plants that publish CSF tags). */
+  | { kind: 'csf' }
   | { kind: 'note'; text: string };
 
 export interface Panel {

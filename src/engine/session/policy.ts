@@ -26,6 +26,8 @@ export interface SessionConfig {
   areas: AreaDef[];
   /** Controls any operator may use whatever they hold (alarm acknowledge, the manual trip). */
   openInputs: string[];
+  /** Commands (by name prefix) any operator may send, e.g. procedure placekeeping. */
+  openCommands?: string[];
 }
 
 /** The area an input belongs to, if any. */
@@ -82,6 +84,7 @@ export function refusal(
       return area ? `${def.label}: the ${area.label} area is not yours` : `${def.label}: only the supervisor can use this`;
     }
     case 'command': {
+      if (cfg.openCommands?.some((p) => msg.name.startsWith(p))) return access.role === 'operator' ? null : 'Observers cannot operate controls';
       const area = commandArea(cfg, msg.name);
       if (!area) return 'Scenarios, faults, grid sessions and tutorials are for the supervisor (the host)';
       if (access.role !== 'operator') return 'Observers cannot operate controls';

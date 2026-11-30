@@ -11,5 +11,7 @@ export const SESSION_CONFIG: SessionConfig = {
     { id: 'secondary', label: 'Turbine and feed', groups: ['Steam and feedwater', 'Turbine-generator', 'Grid'] },
   ],
   // Anyone at the desk may acknowledge alarms or trip the reactor.
+  // Any operator may keep place in a procedure (the supervisor reads, operators act and mark).
+  openCommands: ['proc.'],
   openInputs: ['ALARM.ACK', 'RPS.MANUAL_TRIP'],
 };

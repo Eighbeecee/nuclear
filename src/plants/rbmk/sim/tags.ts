@@ -1,4 +1,5 @@
 /** Unit 2 tag database: every indication the UI and tests can read. */
+import { PROC_TAG } from '../../../sim/procedures/runtime';
 import { PANEL } from './panel';
 import type { TagDef } from '../../../engine/types';
 import { gameTagDefs } from '../../../sim/game/game';
@@ -123,5 +124,6 @@ export const TAGS: TagDef[] = [
   { id: 'RUNDOWN.ACTIVE', label: 'Pumps on turbine rundown supply', group: 'Circulation' },
   { id: 'RUNDOWN.FREQ', label: 'Rundown bus frequency', group: 'Circulation', unit: 'Hz', precision: 2, min: 0, max: 52 },
   ...annunciatorTagDefs(ALARMS),
+  PROC_TAG,
   ...gameTagDefs(GAME),
 ];

@@ -1,4 +1,5 @@
 /** Fill the tag values from the plant state. */
+import { procSummary } from '../../../sim/procedures/runtime';
 import { PANEL } from './panel';
 import { AXIAL_DISPLAY } from './params';
 import { damageSummary, ensureDamage, nodeEnthalpy } from './damage';
@@ -155,6 +156,7 @@ export function readPlant(s: Unit2State, out: TagValues): void {
   out['RUNDOWN.ACTIVE'] = Boolean(rd && !rd.breaker);
   out['RUNDOWN.FREQ'] = rd ? (50 * rd.speed) / 3000 : 50;
   readAnnunciator(s.ann, ALARMS, activeAlarms(s), out, s.time);
+  out['PROC.STATE'] = procSummary(s.procs);
   readGame(GAME, s, out);
 }
 

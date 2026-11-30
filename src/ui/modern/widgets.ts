@@ -1,4 +1,5 @@
 /** Modern HMI renderers for the theme-agnostic widget descriptions. */
+import { csfWidget, proceduresWidget } from './procedureWidgets';
 import type { InputDef, TagDef } from '../../engine/types';
 import type { UiContext } from '../context';
 import { h } from '../dom';
@@ -107,6 +108,10 @@ function renderWidgetInner(w: Widget, ctx: UiContext, trends: TrendRegistry): Re
       return gridScoreWidget(ctx);
     case 'tutorials':
       return tutorialsWidget(ctx);
+    case 'procedures':
+      return proceduresWidget(ctx);
+    case 'csf':
+      return csfWidget(ctx);
     case 'note':
       return { el: h('p', { className: 'w-note' }, w.text), update: NOOP };
     default: {

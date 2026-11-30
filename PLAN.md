@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0 and C1 are complete (what each did is under its milestone below). Next: C2, procedures.
+**Progress:** C0 and C1 are complete; C2 is under way (what each has done is under its milestone below).
 
 ## Milestones: one combined simulator, then crew features (C0–C4)
 
@@ -160,6 +160,30 @@ A trip raises dozens of alarms at once. The first one tells you why; the rest ar
   - Advisor hints link to the relevant procedure.
   - Scenarios can ask for the right procedure to be entered.
   - The debrief shows the steps marked against the plant's history.
+
+**C2 so far.**
+- `sim/procedures/`:
+  - procedures as data, with six kinds of step and continuous actions;
+  - conditions on tags (and/or/not), evaluated in the interface;
+  - placekeeping in the simulation state, through the `proc.*` commands (saved with the game, shared by a crew);
+  - a validator: real tags, controls and screens, every branch leads somewhere, no unreachable step, every procedure ends. It caught two mis-ordered branches while the libraries were written.
+- Libraries:
+  - Unit 1 (10): E-0, ES-0.1, FR-S.1, FR-C.1, FR-H.1, FR-P.1, FR-I.1, AOP-RCP, AOP-ROD, NOP-2.
+  - Unit 2 (6): EOP-AZ5, AOP-MCP, AOP-ORM, AOP-DRUM, NOP-1, TEST-1986.
+- Unit 1's critical safety function status (`CSF.*` tags) and its board.
+- The Procedures screen in both themes: the checklist, the flowchart, and the record of marks. The retro theme shows a laminated card on a clipboard.
+- Advisor hints link to their procedure.
+- In a crew session any operator may mark steps (`openCommands`), and the hub names who did.
+
+**Still to do in C2:**
+- **More library:**
+  - Unit 1 normal procedures: heat-up, power ascension, shutdown.
+  - Unit 1 abnormal procedures: SG level, loss of feed, SG tube leak.
+  - Unit 2: power ascension and shutdown.
+- **Scenario ties:**
+  - scenarios that ask for the right procedure to be entered;
+  - a debrief that sets the marked steps against the plant's history;
+  - for 1986, the programme against what was done.
 
 ### C3: instructor mode
 

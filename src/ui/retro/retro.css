@@ -547,3 +547,33 @@
 .theme-retro .ann-subtab.on { background: #ffd34d; color: #2a1a00; }
 .theme-retro .ann-menu { background: #2b3430; color: #e9e6da; border-color: #10140f; }
 .theme-retro .ann-head .w-btn { padding: 4px 8px; font-size: 11px; }
+
+/* ---------------------------------------------------------------- Procedures (C2): a laminated card on a clipboard */
+.theme-retro .pr-detail {
+  background: #f3efe2; color: #1f241f; padding: 14px 16px 16px; border-radius: 4px; position: relative;
+  box-shadow: 0 0 0 6px #6b4f2a, 0 0 0 7px #3b2a14, 0 6px 14px rgba(0, 0, 0, 0.5); margin-top: 16px;
+  --muted: #5c5a50; --text: #1f241f; --border: #b9b29c; --panel-2: #e6e0cc;
+}
+.theme-retro .pr-detail::before {
+  content: ''; position: absolute; top: -22px; left: 50%; width: 120px; height: 26px; transform: translateX(-50%);
+  background: linear-gradient(#c9ccce, #8d9194); border-radius: 4px 4px 2px 2px; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+.theme-retro .pr-step.current { background: rgba(255, 211, 77, 0.35); box-shadow: inset 4px 0 0 #b07d00; }
+.theme-retro .pr-step.pr-hdr { background: #1f241f; color: #f3efe2; }
+.theme-retro .pr-num { color: #1f241f; border-color: #6e6a5c; }
+.theme-retro .pr-branch { color: #1f4f7a; }
+.theme-retro .pr-mark { color: #1d6b38; }
+.theme-retro .pr-continuous { background: #fff4c7; border-color: #b07d00; }
+.theme-retro .pr-cont-title { color: #6b4a00; }
+.theme-retro .pr-flow-now { border-color: #1f4f7a; }
+.theme-retro .pr-shape { fill: #e6e0cc; stroke: #6e6a5c; }
+.theme-retro .pr-node.visited .pr-shape { fill: #d4e8d0; stroke: #1d6b38; }
+.theme-retro .pr-node.current .pr-shape { fill: #ffe9a3; stroke: #b07d00; }
+.theme-retro .pr-node-text { fill: #1f241f; }
+.theme-retro .pr-lib-item { background: #d9d3c0; color: #1f241f; border-color: #6e6a5c; }
+.theme-retro .csf-tile { color: #1f241f; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.15); }
+.theme-retro .csf-tile.off { background: #c4bea9; }
+.theme-retro .csf-tile.green { background: #7ec88f; }
+.theme-retro .csf-tile.yellow { background: #ffe066; }
+.theme-retro .csf-tile.orange { background: #ffab52; }
+.theme-retro .csf-tile.red { background: #ff6b5b; }

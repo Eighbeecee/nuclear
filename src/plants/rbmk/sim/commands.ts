@@ -5,6 +5,8 @@
  * - `rods.manual` { i, manual }: take a regulator rod out of automatic (or return it).
  * Returns true when handled.
  */
+import { newProcState, procedureCommand } from '../../../sim/procedures/runtime';
+import { PROCEDURES } from '../procedures';
 import type { StepContext } from '../../../engine/types';
 import { alarmCommand } from '../../../control/annunciator';
 import { ALARMS } from './alarms';
@@ -17,6 +19,7 @@ export function plantCommand(s: Unit2State, name: string, args: unknown, ctx: St
   const say = (text: string) => ctx.emit({ kind: 'message', text });
   const ctl = s.ctl;
   if (alarmCommand(s.ann, ALARMS, name, args, s.time, ctx.emit)) return true;
+  if (procedureCommand((s.procs ??= newProcState()), PROCEDURES, name, args, s.time, ctx.emit)) return true;
   switch (name) {
     case 'rods.toggle': {
       const msg = toggleSelection(ctl, Number(a.i));

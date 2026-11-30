@@ -196,3 +196,7 @@ When AZ-5 comes in, dozens of windows follow. Work from the cause, not the noise
 5. **Shelve only nuisances**, and only for as long as you need. A shelved alarm comes back by itself.
 6. **Afterwards, use Trip sequence** to see the half minute either side of the trip, to the tenth of a second.
 
+## Procedures
+
+The Procedures screen (`P`) has this plant's procedures: EOP-AZ5 after an emergency shutdown; AOP-MCP, AOP-ORM and AOP-DRUM; NOP-1 for start-up; TEST-1986, the April 1986 test programme. Enter one, then mark each step as you do it; the ✓ and ✗ beside a step are the plant's live answer, not a substitute for looking. Continuous actions at the top apply throughout and light up when their condition fails. In a crew, the supervisor reads the procedure aloud, the operators act, and whoever acts marks the step.
+

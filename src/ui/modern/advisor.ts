@@ -1,4 +1,5 @@
 /** Advisor panel: contextual hints from the plant (the plant's advisor rules), shown above the alarms. */
+import { openProcedure, procedureLibrary } from './procedureWidgets';
 import type { Hint } from '../../sim/game/advisor';
 import type { UiContext } from '../context';
 import { h } from '../dom';
@@ -37,13 +38,17 @@ export function createAdvisorPanel(ctx: UiContext, opts: { enabled(): boolean; a
           const go = h('button', { type: 'button', className: 'adv-go', title: `Open the ${screen?.title ?? x.screen} screen` }, `${screen?.title ?? x.screen} ›`);
           go.onclick = () => ctx.show(x.screen);
           go.hidden = opts.active() === x.screen;
+          // A procedure written for this situation, if any.
+          const proc = procedureLibrary(ctx).find((p) => p.advisor?.includes(x.id));
+          const procBtn = proc ? h('button', { type: 'button', className: 'adv-go', title: `Open procedure ${proc.id}: ${proc.title}` }, `${proc.id} ›`) : null;
+          if (procBtn && proc) procBtn.onclick = () => openProcedure(ctx, proc.id);
           const close = h('button', { type: 'button', className: 'adv-close', title: 'Dismiss this hint', ariaLabel: 'Dismiss' }, '×');
           close.onclick = () => {
             dismissed.add(x.id);
             shown = '';
             this.update();
           };
-          return h('li', { className: `adv-hint ${x.severity}` }, h('p', {}, x.text), h('div', { className: 'adv-actions' }, go, close));
+          return h('li', { className: `adv-hint ${x.severity}` }, h('p', {}, x.text), h('div', { className: 'adv-actions' }, go, procBtn, close));
         }),
       );
     },

@@ -139,3 +139,7 @@ When the reactor trip comes in, dozens of windows follow. Work from the cause, n
 5. **Shelve only nuisances**, and only for as long as you need. A shelved alarm comes back by itself.
 6. **Afterwards, use Trip sequence** to see the half minute either side of the trip, to the tenth of a second.
 
+## Procedures
+
+The Procedures screen (`P`) has this plant's procedures: E-0 and ES-0.1 after a trip; FR-S.1, FR-C.1, FR-H.1, FR-P.1 and FR-I.1 when the critical safety function board shows orange or red; AOP-RCP and AOP-ROD; NOP-2 for the approach to criticality. Enter one, then mark each step as you do it; the ✓ and ✗ beside a step are the plant's live answer, not a substitute for looking. Continuous actions at the top apply throughout and light up when their condition fails. In a crew, the supervisor reads the procedure aloud, the operators act, and whoever acts marks the step.
+

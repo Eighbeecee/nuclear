@@ -2,6 +2,9 @@
  * Unit 1 plant model: reactor core, reactor coolant system, pressurizer, CVCS,
  * RHR, secondary plant, automatic controls, reactor protection, ESF and alarms.
  */
+import { newProcState, procedureCommand } from '../../../../sim/procedures/runtime';
+import { PROCEDURES } from '../../procedures';
+import { CSF } from './csf';
 import { alarmCommand, alarmExtras } from '../../../../control/annunciator';
 import { ALARM_CONFIG, ALARMS } from './alarms';
 import type { CommandResult, InputValues, PlantModel, StepContext, InitialCondition } from '../../../../engine/types';
@@ -41,6 +44,8 @@ export function createUnit1Model(): PlantModel<Unit1State> {
     command: unit1Command,
     extras: () => ({
       ...alarmExtras(ALARM_CONFIG),
+      procedures: PROCEDURES,
+      csf: CSF,
       faults: FAULTS.map(({ id, label, group, description }) => ({ id, label, group, description })),
       gridProfiles: GRID_PROFILES.map(({ id, title, summary, duration }) => ({ id, title, summary, duration })),
       gridStarts: GRID_STARTS,
@@ -84,6 +89,7 @@ function unit1Command(
 ): CommandResult<Unit1State> | void {
   const a = (args ?? {}) as { id?: string; active?: boolean };
   if (alarmCommand(s.ann, ALARMS, name, args, ctx.simTime, ctx.emit)) return;
+  if (procedureCommand((s.procs ??= newProcState()), PROCEDURES, name, args, ctx.simTime, ctx.emit)) return;
   switch (name) {
     case 'scenario.start': {
       const def = scenarioById(a.id ?? '');

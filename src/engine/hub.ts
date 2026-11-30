@@ -42,6 +42,13 @@ const COMMAND_TEXT: Record<string, string> = {
   'grid.stop': 'ended the grid session',
   'tutorial.start': 'started a tutorial',
   'tutorial.stop': 'stopped the tutorial',
+  'alarm.shelve': 'shelved an alarm',
+  'alarm.unshelve': 'unshelved an alarm',
+  'proc.enter': 'entered a procedure',
+  'proc.mark': 'marked a procedure step',
+  'proc.goto': 'moved in the procedure',
+  'proc.back': 'undid a procedure mark',
+  'proc.exit': 'left the procedure',
 };
 
 export class SimHub<S> {

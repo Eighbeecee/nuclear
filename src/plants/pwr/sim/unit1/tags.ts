@@ -1,4 +1,6 @@
 /** Plant indications. Values are written by `read.ts`. */
+import { PROC_TAG } from '../../../../sim/procedures/runtime';
+import { CSF } from './csf';
 import type { TagDef } from '../../../../engine/types';
 import { BANKS, CHARGING_MAX, MAKEUP_RATE_MAX } from '../params';
 import { SECONDARY_TAGS } from '../secondary/secondary';
@@ -115,6 +117,8 @@ export const TAGS: TagDef[] = [
   { id: 'ESF.SI.BLOCKED', label: 'Low-pressure SI blocked', group: 'Protection' },
   ...annunciatorTagDefs(ALARMS),
   { id: 'SCN.STATE', label: 'Scenario progress (JSON)', group: 'Scenario' },
+  PROC_TAG,
+  ...CSF.map((f) => ({ id: f.id, label: `${f.label} (critical safety function)`, group: 'Procedures', precision: 0, min: -1, max: 3 })),
   { id: 'GRID.STATE', label: 'Grid session (JSON)', group: 'Grid' },
   { id: 'TUT.STATE', label: 'Tutorial progress (JSON)', group: 'Tutorial' },
   { id: 'ADVISOR.HINTS', label: 'Advisor hints (JSON)', group: 'Tutorial' },

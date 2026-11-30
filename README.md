@@ -41,6 +41,29 @@ A trip lights dozens of windows at once. The alarm panel helps find the one that
 - **Floods:** more than ten arrivals within ten seconds is a flood. It shows a **FLOOD** badge, and one slow flood tone replaces the chimes.
 - **Statistics:** the alarm rate per 10 minutes (the guideline is about one in normal operation) and the largest flood appear in the grid report and a scenario's result.
 
+## Procedures
+
+**Procedures** (key `P`) holds each plant's written procedures, in normal, abnormal, emergency and test sections.
+
+- **Checklist view:** two columns, as in real emergency procedures. The left column has the action and the expected response; the right has what to do if the response is not obtained.
+- **Flowchart view:** the same steps as a chart, with the current step lit and the path taken so far traced in green.
+- **Live checks:** each step's condition shows a live ✓ or ✗ from the plant. The crew marks the steps: a procedure never moves on by itself. *Continuous actions* are watched for the whole procedure and light up when their condition fails.
+- **Shared placekeeping:** the place is part of the simulation, so every window and everyone in a crew sees the same step, and it is saved with the game. In a crew session any operator can mark steps, and the event log names who did.
+- **Advisor links:** an advisor hint links to the procedure written for it.
+- **Unit 1:**
+  - Emergency: E-0 (reactor trip or safety injection) and ES-0.1 (trip response).
+  - Recoveries: FR-S.1, FR-C.1, FR-H.1, FR-P.1 and FR-I.1.
+  - Abnormal: coolant pump trip and dropped rod.
+  - Normal: the approach to criticality.
+  - A *critical safety function* board: subcriticality, core cooling, heat sink, integrity, containment and inventory, each green to red after a trip, with a button to its recovery procedure.
+- **Unit 2:**
+  - Emergency: the response to AZ-5.
+  - Abnormal: circulation pump trip, low reactivity margin, and drum level.
+  - Normal: start-up.
+  - Test: the April 1986 turbine rundown test programme. Its live checks show which of the programme's conditions held that night: most did not.
+
+The procedures are written for these simulators, in the style of real ones; none is copied from a real plant.
+
 ## Shared sessions
 
 **👥 Crew** in the header runs the plant with other people, on other computers and networks.
