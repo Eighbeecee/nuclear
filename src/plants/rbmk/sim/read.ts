@@ -3,13 +3,13 @@ import { PANEL } from './panel';
 import { AXIAL_DISPLAY } from './params';
 import { damageSummary, ensureDamage, nodeEnthalpy } from './damage';
 import { NODES } from './nodal';
-import { unacknowledgedCount } from '../../../control/annunciator';
+import { readAnnunciator } from '../../../control/annunciator';
 import type { TagValues } from '../../../engine/types';
 import { totalDecayHeat } from './core/decayHeat';
 import { equilibriumXenon } from './core/poisons';
 import { readGame } from '../../../sim/game/game';
 import { DESIGNS, ECCS_FLOW, RATED_THERMAL_MW } from './params';
-import { ALARMS } from './alarms';
+import { ALARMS, activeAlarms } from './alarms';
 import { leftRightTilt, maxFuelCentreline, maxNodePower, reactivityBreakdown, thermalPower } from './core';
 import { GAME } from './game';
 import { generatorOutput, turbineStateLabel } from './steam';
@@ -154,10 +154,7 @@ export function readPlant(s: Unit2State, out: TagValues): void {
   const rd = s.rundown ? s.steam.turbines[s.rundown.tg]! : undefined;
   out['RUNDOWN.ACTIVE'] = Boolean(rd && !rd.breaker);
   out['RUNDOWN.FREQ'] = rd ? (50 * rd.speed) / 3000 : 50;
-  for (const a of ALARMS) out[`ALM.${a.id}`] = s.ann.windows[a.id] ?? 0;
-  out['ALARM.UNACKED'] = unacknowledgedCount(s.ann);
-  const present = ALARMS.filter((a) => (s.ann.windows[a.id] ?? 0) !== 0).map((a) => a.label);
-  out['ALARM.LIST'] = present.length ? present.join('; ') : '—';
+  readAnnunciator(s.ann, ALARMS, activeAlarms(s), out, s.time);
   readGame(GAME, s, out);
 }
 

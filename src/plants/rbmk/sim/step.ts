@@ -6,7 +6,7 @@ import { autoDispatchSetpoint } from '../../../sim/game/grid';
 import { setpointForMWe } from './grid';
 import { ECCS_FLOW, ECCS_TEMP, MCP_PER_HALF, MCP_POWER_MW, TG_COUNT, TG_RATED_RPM } from './params';
 import { hL } from '../../../sim/water/water';
-import { activeAlarms, ALARMS } from './alarms';
+import { activeAlarms, ALARM_CONFIG, expectedAlarms } from './alarms';
 import { H_FEED, mixedInlet } from './channels';
 import { stepLoop } from './circulation';
 import { stepCore, stepRods } from './core';
@@ -151,6 +151,7 @@ export function stepPlant(s: Unit2State, inputs: Readonly<InputValues>, dt: numb
         pumps: Array.from({ length: MCP_PER_HALF }, (_, k) => {
           const n = h * MCP_PER_HALF + k + 1;
           const run = Boolean(inputs[`MCP.${n}.RUN`]) && supply[n - 1]! > 0 && !(n === 1 && fault(s, 'MCP1_TRIP'));
+          (s.circ.tripped ??= [])[n - 1] = Boolean(inputs[`MCP.${n}.RUN`]) && !run;
           return { run, valve: num(inputs[`MCP.${n}.VALVE`]) / 100, supply: supply[n - 1] };
         }),
         // ECCS injects cold water alongside the feedwater.
@@ -165,6 +166,6 @@ export function stepPlant(s: Unit2State, inputs: Readonly<InputValues>, dt: numb
   }
 
   s.time += dt;
-  stepAnnunciator(s.ann, ALARMS, activeAlarms(s), Boolean(inputs['ALARM.ACK']), ctx.emit);
+  stepAnnunciator(s.ann, ALARM_CONFIG, activeAlarms(s), Boolean(inputs['ALARM.ACK']), ctx.emit, { t: s.time, expected: expectedAlarms(s, inputs) });
   stepGame(GAME, s, inputs, dt, ctx);
 }

@@ -116,6 +116,7 @@ export function scenarioWidget(ctx: UiContext): Rendered {
         result.replaceChildren(
           h('strong', {}, st.status === 'passed' ? 'Scenario complete.' : `Failed: ${st.message}`),
           st.faults.length ? h('div', {}, `What happened: ${st.faults.join('; ')}.`) : '',
+          h('div', { className: 'scn-alarms' }, `Alarms: largest flood ${ctx.num('ALARM.FLOOD.PEAK') | 0} in 10 s; ${ctx.num('ALARM.RATE').toFixed(1)} per 10 min over the last hour.`),
           debrief.length ? h('details', { className: 'scn-debrief', open: true }, h('summary', {}, 'Debrief'), ...debrief.map((p) => h('p', {}, p))) : '',
         );
       }

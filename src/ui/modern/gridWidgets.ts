@@ -261,6 +261,8 @@ function swatch(color: string): HTMLElement {
 // ---------------------------------------------------------------- Score
 
 export function gridScoreWidget(ctx: UiContext): Rendered {
+  const rateV = h('span', { className: 'w-val' });
+  const floodV = h('span', { className: 'w-val' });
   const rows = (extras(ctx).gridScoring?.costs ?? []).map((c) => [c.key, c.label, c.key === 'revenue' ? 1 : -1] as const);
   const cells = rows.map(([k, label, sign]) => {
     const v = h('span', { className: 'w-val' });
@@ -278,6 +280,10 @@ export function gridScoreWidget(ctx: UiContext): Rendered {
     h('div', { className: 'w-value big' }, h('span', { className: 'w-label' }, 'Profit'), h('span', { className: 'w-readout' }, profitV)),
     h('div', { className: 'w-value' }, h('span', { className: 'w-label' }, 'Difficulty multiplier'), h('span', { className: 'w-readout' }, multV)),
     h('div', { className: 'w-value big' }, h('span', { className: 'w-label' }, 'Score'), h('span', { className: 'w-readout' }, scoreV)),
+    // Alarm handling: not money, but part of how the shift went (the guideline is about one alarm per 10 minutes).
+    h('h3', { className: 'scn-group' }, 'Alarm handling'),
+    h('div', { className: 'w-value' }, h('span', { className: 'w-label' }, 'Alarm rate (per 10 min, last hour)'), h('span', { className: 'w-readout' }, rateV)),
+    h('div', { className: 'w-value' }, h('span', { className: 'w-label' }, 'Largest alarm flood (in 10 s)'), h('span', { className: 'w-readout' }, floodV)),
     h('h3', { className: 'scn-group' }, 'Shift log'),
     log,
   );
@@ -297,6 +303,10 @@ export function gridScoreWidget(ctx: UiContext): Rendered {
       profitV.parentElement!.parentElement!.classList.toggle('alarm', st.profit < 0);
       multV.textContent = `× ${st.multiplier.toFixed(2)}`;
       scoreV.textContent = money(st.score);
+      const rate = ctx.num('ALARM.RATE');
+      rateV.textContent = Number.isFinite(rate) ? rate.toFixed(1) : '—';
+      rateV.parentElement!.classList.toggle('warn', rate > 1);
+      floodV.textContent = String(ctx.num('ALARM.FLOOD.PEAK') | 0);
       const key = JSON.stringify(st.log);
       if (key !== lastLog) {
         lastLog = key;

@@ -99,7 +99,7 @@ export class SoundPlayer {
   }
 }
 
-const PRIORITY: Record<Cue, number> = { trip: 0, si: 1, warning: 2, alert: 3, ringback: 4 };
+const PRIORITY: Record<Cue, number> = { trip: 0, si: 1, flood: 2, warning: 3, urgent: 4, alert: 5, soft: 6, ringback: 7 };
 
 /** One enveloped oscillator note; returns nothing (scheduling only). */
 function note(ac: AudioContext, out: AudioNode, type: OscillatorType, f0: number, f1: number, t: number, dur: number, level: number): void {
@@ -123,6 +123,22 @@ const SOUNDS: Record<Cue, (ac: AudioContext, out: AudioNode, t: number) => numbe
   alert(ac, out, t) {
     [880, 660, 880, 660].forEach((f, i) => note(ac, out, 'square', f, f, t + i * 0.18, 0.15, 0.09));
     return 0.72;
+  },
+  // Priority 1: the chime, faster and higher, three times.
+  urgent(ac, out, t) {
+    [1175, 880, 1175, 880, 1175, 880].forEach((f, i) => note(ac, out, 'square', f, f, t + i * 0.12, 0.1, 0.1));
+    return 0.72;
+  },
+  // Priority 3: one gentle two-note chime.
+  soft(ac, out, t) {
+    note(ac, out, 'sine', 784, 784, t, 0.18, 0.14);
+    note(ac, out, 'sine', 659, 659, t + 0.22, 0.25, 0.12);
+    return 0.47;
+  },
+  // Alarm flood: one long low pulsing tone instead of a chime per window.
+  flood(ac, out, t) {
+    for (let i = 0; i < 3; i++) note(ac, out, 'triangle', 440, 415, t + i * 0.3, 0.26, 0.14);
+    return 0.9;
   },
   // Ringback: one soft low tone.
   ringback(ac, out, t) {

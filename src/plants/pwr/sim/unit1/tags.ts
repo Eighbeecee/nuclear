@@ -3,6 +3,7 @@ import type { TagDef } from '../../../../engine/types';
 import { BANKS, CHARGING_MAX, MAKEUP_RATE_MAX } from '../params';
 import { SECONDARY_TAGS } from '../secondary/secondary';
 import { ALARMS } from './alarms';
+import { annunciatorTagDefs } from '../../../../control/annunciator';
 import { FAULTS } from './faults';
 
 export const TAGS: TagDef[] = [
@@ -112,9 +113,7 @@ export const TAGS: TagDef[] = [
   { id: 'ESF.SI.ACTIVE', label: 'Safety injection actuated', group: 'Protection' },
   { id: 'ESF.SI.FLOW', label: 'SI flow', group: 'Protection', unit: 'kg/s', precision: 1, min: 0, max: 60 },
   { id: 'ESF.SI.BLOCKED', label: 'Low-pressure SI blocked', group: 'Protection' },
-  { id: 'ALARM.UNACKED', label: 'Unacknowledged alarms', group: 'Alarms', precision: 0 },
-  { id: 'ALARM.LIST', label: 'Alarms present', group: 'Alarms' },
-  ...ALARMS.map((a) => ({ id: `ALM.${a.id}`, label: a.label, group: `Annunciator: ${a.group}`, precision: 0, min: 0, max: 3 })),
+  ...annunciatorTagDefs(ALARMS),
   { id: 'SCN.STATE', label: 'Scenario progress (JSON)', group: 'Scenario' },
   { id: 'GRID.STATE', label: 'Grid session (JSON)', group: 'Grid' },
   { id: 'TUT.STATE', label: 'Tutorial progress (JSON)', group: 'Tutorial' },

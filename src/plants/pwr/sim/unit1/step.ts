@@ -38,7 +38,7 @@ import {
   turbineLoad,
 } from '../secondary/secondary';
 import { hL, psat, tsat } from '../../../../sim/water/water';
-import { activeAlarms, ALARMS } from './alarms';
+import { activeAlarms, ALARM_CONFIG, expectedAlarms } from './alarms';
 import {
   DROPPED_ROD_PCM,
   fault,
@@ -275,7 +275,7 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
 
   // --- Protection and alarms
   stepRps(s, inputs, ctx);
-  stepAnnunciator(s.ann, ALARMS, activeAlarms(s), Boolean(inputs['ALARM.ACK']), ctx.emit);
+  stepAnnunciator(s.ann, ALARM_CONFIG, activeAlarms(s), Boolean(inputs['ALARM.ACK']), ctx.emit, { t: ctx.simTime + dt, expected: expectedAlarms(s, inputs) });
   stepScenario(s, dt, ctx);
   stepGrid(s, inputs, dt, ctx);
   stepInvM(s, dt);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALERT_REPEAT_S, CueLogic, RINGBACK_REPEAT_S, type SoundInputs } from '../../src/ui/sounds/cues';
+import { ALERT_REPEAT_S, CueLogic, FLOOD_REPEAT_S, RINGBACK_REPEAT_S, type SoundInputs } from '../../src/ui/sounds/cues';
 
 const quiet: SoundInputs = { alerts: 0, ringbacks: 0, tripped: false, si: false, warnings: [] };
 const at = (over: Partial<SoundInputs>): SoundInputs => ({ ...quiet, ...over });
@@ -50,5 +50,16 @@ describe('alarm sound cues', () => {
     expect(c.update(at({ tripped: true, si: true, warnings: ['sur'] }), 0)).toEqual([]);
     const d = new CueLogic();
     expect(d.update(at({ tripped: true, alerts: 2 }), 0)).toEqual(['alert']);
+  });
+
+  it('picks the chime by the most urgent window, and one flood tone in a flood', () => {
+    const c = new CueLogic();
+    c.update(quiet, 0);
+    expect(c.update(at({ alerts: 1, priority: 1 }), 1)).toEqual(['urgent']);
+    expect(c.update(at({ alerts: 2, priority: 3 }), 1.5)).toEqual(['soft']);
+    expect(c.update(at({ alerts: 14, priority: 1, flood: true }), 2)).toEqual(['flood']);
+    // More windows in the flood do not restart it; it repeats slowly.
+    expect(c.update(at({ alerts: 20, priority: 1, flood: true }), 3)).toEqual([]);
+    expect(c.update(at({ alerts: 20, priority: 1, flood: true }), 2 + FLOOD_REPEAT_S)).toEqual(['flood']);
   });
 });

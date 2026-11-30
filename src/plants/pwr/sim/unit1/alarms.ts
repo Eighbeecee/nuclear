@@ -1,5 +1,7 @@
 /** Annunciator windows for Unit 1 and the conditions that light them. */
-import type { AlarmDef } from '../../../../control/annunciator';
+import type { AlarmConfig, AlarmDef, AlarmPriority } from '../../../../control/annunciator';
+import type { InputValues } from '../../../../engine/types';
+import { AFW_RUN as AFW_MODE_RUN } from '../../control/secondaryControl';
 import { levelProgram } from '../../control/pzrControl';
 import { opdtSetpoint, otdtSetpoint } from '../../control/rps';
 import { powerRangePct } from '../core/instruments';
@@ -19,7 +21,7 @@ const P = 'Primary';
 const S = 'Secondary';
 const E = 'Safety systems';
 
-export const ALARMS: AlarmDef[] = [
+const WINDOWS: AlarmDef[] = [
   { id: 'RX_TRIP', label: 'Reactor trip', group: R },
   { id: 'PR_HIGH', label: 'Power range high (> 103 %)', group: R },
   { id: 'SUR_HIGH', label: 'Startup rate high (> 1 DPM)', group: R, log: true },
@@ -63,6 +65,66 @@ export const ALARMS: AlarmDef[] = [
   { id: 'FW_ISOL', label: 'Feedwater isolation', group: E },
   { id: 'AFW_RUN', label: 'AFW pumps running', group: E },
 ];
+
+/** Priority 1: act now. Priority 3: for awareness. Everything else is 2. */
+const PRIORITY: Record<string, AlarmPriority> = {
+  RX_TRIP: 1, PR_HIGH: 1, SUR_HIGH: 1, DT_MARGIN: 1, FLOW_LOW: 1, SUBCOOL_LOW: 1, CET_HIGH: 1, PZR_SAFETY: 1,
+  SG_LOW_LOW: 1, SG_SAFETY: 1, SG1_RAD: 1, SUMP: 1, SI: 1, OFFSITE: 1,
+  ROD_STOP: 3, BORON_CHG: 3, DUMPS_OPEN: 3, SI_BLOCKED: 3, AFW_RUN: 3,
+};
+
+export const ALARMS: AlarmDef[] = WINDOWS.map((a) => ({ ...a, priority: PRIORITY[a.id] ?? 2 }));
+
+/**
+ * Alarm-flood handling: first-out groups (which window came in first before
+ * a trip) and consequential alarms (what a trip or a loss of power brings
+ * with it). Members are listed roots first, for windows that come in together.
+ */
+export const ALARM_CONFIG: AlarmConfig = {
+  defs: ALARMS,
+  firstOut: [
+    {
+      id: 'reactor',
+      label: 'Reactor trip',
+      trigger: 'RX_TRIP',
+      members: ['OFFSITE', 'SUMP', 'SG1_RAD', 'COND_LOST', 'MFW_OFF', 'RCP_OFF', 'TURB_TRIP', 'PORV_OPEN', 'SI', 'PR_HIGH', 'SUR_HIGH', 'DT_MARGIN', 'PZR_P_LOW', 'PZR_P_HIGH', 'FLOW_LOW', 'SG_LOW_LOW', 'SUBCOOL_LOW'],
+    },
+    // A reactor trip is the turbine's first out only if it came first (they often trip together).
+    { id: 'turbine', label: 'Turbine trip', trigger: 'TURB_TRIP', members: ['OFFSITE', 'COND_LOST', 'RX_TRIP'], strictlyBefore: ['RX_TRIP'] },
+  ],
+  // Roots first: an arrival is filed under the first cause that explains it.
+  consequences: {
+    OFFSITE: ['RCP_OFF', 'FLOW_LOW', 'MFW_OFF', 'COND_LOST', 'AFW_RUN', 'LETDOWN_ISOL', 'TURB_TRIP', 'GEN_OFF', 'ARV_OPEN', 'SG_SAFETY', 'RX_TRIP'],
+    SI: ['FW_ISOL', 'AFW_RUN', 'LETDOWN_ISOL', 'MSIV_SHUT', 'TURB_TRIP', 'MFW_OFF', 'PZR_L_HIGH', 'BORON_CHG', 'RX_TRIP'],
+    MFW_OFF: ['AFW_RUN', 'SG1_LEVEL', 'SG2_LEVEL', 'SG_LOW_LOW'],
+    RX_TRIP: ['TURB_TRIP', 'GEN_OFF', 'AFD', 'PZR_P_LOW', 'PZR_L_LOW', 'PZR_HTR_CUT', 'LETDOWN_ISOL', 'TAVG_DEV', 'SG1_LEVEL', 'SG2_LEVEL', 'SG_LOW_LOW', 'DUMPS_OPEN', 'ARV_OPEN', 'SG_SAFETY', 'MFW_OFF', 'FW_ISOL', 'AFW_RUN', 'ROD_STOP'],
+    TURB_TRIP: ['GEN_OFF', 'DUMPS_OPEN', 'ARV_OPEN', 'SG1_LEVEL', 'SG2_LEVEL', 'TAVG_DEV', 'PZR_P_HIGH', 'PZR_L_HIGH', 'SG_SAFETY'],
+  },
+};
+
+/**
+ * Present windows the plant's mode explains: the operator did it on purpose.
+ * Each rule checks the operator's own control, so the same window from a
+ * failure (a pump tripped, valves shut by protection) still alerts.
+ */
+export function expectedAlarms(s: Unit1State, inputs: Readonly<InputValues>): Record<string, boolean> {
+  const sec = s.sec;
+  const pr = powerRangePct(s.core.kinetics.n);
+  return {
+    // Every stopped pump is switched off (and power has not been lost).
+    RCP_OFF: !fault(s, 'LOOP') && s.rcs.pumpRunning.every((r, i) => r || !inputs[`RCP.${i + 1}.RUN`]),
+    // The operator closed the MSIVs.
+    MSIV_SHUT: !inputs['MSIV.OPEN'] && !s.esf.siActive,
+    // AFW run by hand (startup and shutdown); an automatic start still alerts.
+    AFW_RUN: Number(inputs['AFW.MODE']) === AFW_MODE_RUN,
+    // Main feed not yet started at low power, with AFW feeding.
+    MFW_OFF: !inputs['MFW.RUN'] && pr < 15 && sec.afwCtl.running,
+    // The operator blocked low-pressure SI below P-11 (cooldown).
+    SI_BLOCKED: Boolean(inputs['ESF.SI.BLOCK']),
+    // A turbine tripped by hand (shutdown).
+    TURB_TRIP: sec.turbine.tripCause === 'Manual trip',
+  };
+}
 
 /** Rod insertion limit on the overlap counter as a function of power-range %. */
 export const rodInsertionLimit = (prPct: number) => 300 + 2.5 * prPct;

@@ -2,6 +2,8 @@
  * Unit 1 plant model: reactor core, reactor coolant system, pressurizer, CVCS,
  * RHR, secondary plant, automatic controls, reactor protection, ESF and alarms.
  */
+import { alarmCommand, alarmExtras } from '../../../../control/annunciator';
+import { ALARM_CONFIG, ALARMS } from './alarms';
 import type { CommandResult, InputValues, PlantModel, StepContext, InitialCondition } from '../../../../engine/types';
 import { tripTurbine } from '../secondary/turbine';
 import { FAULTS, type FaultId } from './faults';
@@ -38,6 +40,7 @@ export function createUnit1Model(): PlantModel<Unit1State> {
     read: readPlant,
     command: unit1Command,
     extras: () => ({
+      ...alarmExtras(ALARM_CONFIG),
       faults: FAULTS.map(({ id, label, group, description }) => ({ id, label, group, description })),
       gridProfiles: GRID_PROFILES.map(({ id, title, summary, duration }) => ({ id, title, summary, duration })),
       gridStarts: GRID_STARTS,
@@ -80,6 +83,7 @@ function unit1Command(
   ctx: StepContext,
 ): CommandResult<Unit1State> | void {
   const a = (args ?? {}) as { id?: string; active?: boolean };
+  if (alarmCommand(s.ann, ALARMS, name, args, ctx.simTime, ctx.emit)) return;
   switch (name) {
     case 'scenario.start': {
       const def = scenarioById(a.id ?? '');

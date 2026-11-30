@@ -6,6 +6,8 @@
  * Returns true when handled.
  */
 import type { StepContext } from '../../../engine/types';
+import { alarmCommand } from '../../../control/annunciator';
+import { ALARMS } from './alarms';
 import { regulatorRods, toggleSelection } from './control';
 import { RODS } from './lattice';
 import type { Unit2State } from './state';
@@ -14,6 +16,7 @@ export function plantCommand(s: Unit2State, name: string, args: unknown, ctx: St
   const a = (args ?? {}) as { i?: number; manual?: boolean };
   const say = (text: string) => ctx.emit({ kind: 'message', text });
   const ctl = s.ctl;
+  if (alarmCommand(s.ann, ALARMS, name, args, s.time, ctx.emit)) return true;
   switch (name) {
     case 'rods.toggle': {
       const msg = toggleSelection(ctl, Number(a.i));

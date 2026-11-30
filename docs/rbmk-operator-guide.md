@@ -184,3 +184,15 @@ In a shared session (**👥 Crew** in the header) the host is the shift supervis
 - **Announce before you act.** The event log names each action, but only afterwards. Use your own voice or chat channel for "withdrawing group 3", "starting MCP 4", and the like. Watch the margin together: the ORM is everybody's business.
 - **Keep the plant at 1× while learning** (the supervisor's *Keep the plant at 1×* rule).
 - **If the host must leave**, they can hand the plant to someone else; it carries on from the same moment on the new host's computer.
+
+## Handling an alarm flood
+
+When AZ-5 comes in, dozens of windows follow. Work from the cause, not the noise:
+
+1. **Find the first out.** The window marked **1st** came in first. Usually it is the cause, and the right procedure starts there.
+2. **Open the list (Present).** Alarms are grouped by cause. The "+ N consequential" under a cause are what it brings with it; check they make sense, then leave them.
+3. **Look for what does not fit.** A priority-1 alarm that is not a consequence of anything is a second problem.
+4. **Acknowledge once you have read them**, not before. The flood tone stops with the flood, and a chime per priority takes over.
+5. **Shelve only nuisances**, and only for as long as you need. A shelved alarm comes back by itself.
+6. **Afterwards, use Trip sequence** to see the half minute either side of the trip, to the tenth of a second.
+

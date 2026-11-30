@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0 is complete (what it did, and what it left for later, is under C0 below). Next: C1, alarm-flood handling.
+**Progress:** C0 and C1 are complete (what each did is under its milestone below). Next: C2, procedures.
 
 ## Milestones: one combined simulator, then crew features (C0–C4)
 
@@ -107,6 +107,29 @@ A trip raises dozens of alarms at once. The first one tells you why; the rest ar
   - The first-out alarm is the true first cause in each trip scenario.
   - Suppression never hides an alarm whose condition the mode does not explain. For example, low flow with a pump that tripped rather than one stopped by the operator.
   - Shelving expires.
+
+**What C1 built.**
+- `control/annunciator.ts` (shared by both plants):
+  - two new window states, *expected* and *shelved*;
+  - priorities;
+  - first-out groups, which look back 30 minutes (a slow leak's first alarm can come in minutes before the trip), and can require a member to come in strictly before the trigger (a reactor trip is the turbine's first out only if it tripped first);
+  - consequences, filed under the first cause that explains them, never under a cause that is itself a consequence, and never under the trigger a window set off;
+  - a recent-event list in the state (saved with the game);
+  - flood and rate statistics;
+  - the `alarm.shelve` and `alarm.unshelve` commands;
+  - the alarm tags.
+
+  Saves from before C1 load: the new fields are filled in.
+- Each plant's `alarms.ts` holds its priorities, first-out groups, consequences and the rules for expected alarms. Each rule checks the operator's own control, so a failure is never hidden. Unit 2 gained two windows its root causes needed: *Offsite power lost* and *Main circulation pump tripped*. Its *Main feed pumps off at power* window now alarms even when emergency feed has started.
+- Interface: the tiles, the list's three views, shelving from a tile, who acknowledged (matched from the named entries in the event log), sounds by priority and the flood tone, and statistics in the grid report and scenario results.
+- Tests:
+  - the annunciator logic;
+  - first-out on real trips of both plants: Unit 1 lost feedwater, offsite power, turbine trip, pump trip and small LOCA; Unit 2 offsite power, lost feed and spurious AZ-5;
+  - expected alarms never hiding a failure;
+  - shelving through commands;
+  - steady plants raising no alarms;
+  - the sound cues.
+- Changed from the plan: anyone acknowledges all alarms (one Acknowledge, as before) rather than each operator their own area's. The alarm groups and the crew's control areas do not map one to one, and a shared acknowledge is how most control rooms work.
 
 ### C2: procedures as checklists and flowcharts
 

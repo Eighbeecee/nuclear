@@ -530,3 +530,20 @@
 .theme-retro .scn-badge { font-family: var(--mono); border: 2px solid currentColor; border-radius: 2px; transform: rotate(-3deg); text-transform: uppercase; background: transparent; }
 .theme-retro .log h2 { color: #e9e6da; }
 .rw-sel-slot { grid-template-columns: 18px 16px minmax(0, 1fr) 64px; }
+
+/* ---------------------------------------------------------------- Alarm-flood handling (C1): the backlit tiles */
+.theme-retro .ann-tile.p1 { box-shadow: inset 0 0 0 2px #bdb6a1, inset 4px 0 0 #b3261e; }
+.theme-retro .ann-tile.p2 { box-shadow: inset 0 0 0 2px #bdb6a1, inset 4px 0 0 #c98a00; }
+.theme-retro .ann-tile.p3 { box-shadow: inset 0 0 0 2px #bdb6a1, inset 4px 0 0 #4f6b8c; }
+.theme-retro .ann-tile.acked.p1 { background: #ff7a6b; color: #2a0500; }
+.theme-retro .ann-tile.acked.p3 { background: #cfe3ff; color: #0f2440; }
+.theme-retro .ann-tile.first { outline: 2px solid #111; outline-offset: -1px; }
+.theme-retro .ann-tile.first::after { background: #111; color: #ffd34d; }
+.theme-retro .ann-tile.csq { opacity: 0.7; }
+.theme-retro .ann-tile.expected { background: #c4bea9; color: #8a8572; border-style: dashed; }
+.theme-retro .ann-tile.shelved { background: repeating-linear-gradient(135deg, #d9d3c0 0 5px, #b9b29c 5px 10px); color: #6e6a5c; }
+.theme-retro .ann-list, .theme-retro .ann-filters, .theme-retro .ann-stats { color: #e9e6da; }
+.theme-retro .ann-subtab { background: #1f2724; color: #b5bdb6; border-color: #10140f; }
+.theme-retro .ann-subtab.on { background: #ffd34d; color: #2a1a00; }
+.theme-retro .ann-menu { background: #2b3430; color: #e9e6da; border-color: #10140f; }
+.theme-retro .ann-head .w-btn { padding: 4px 8px; font-size: 11px; }

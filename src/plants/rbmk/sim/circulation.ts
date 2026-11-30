@@ -78,6 +78,8 @@ export interface CirculationState {
   loops: [LoopState, LoopState];
   /** Pumps 1–4 on loop 1 (left half), 5–8 on loop 2. */
   pumps: PumpState[];
+  /** Pumps switched on that are not running (lost supply or tripped). Absent in older saves. */
+  tripped?: boolean[];
 }
 
 /** Loop resistance coefficient at rated conditions (rated head less the valve drop plus natural head). */

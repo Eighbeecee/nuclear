@@ -28,6 +28,19 @@ The site opens on a choice of plant, with **Continue** for the last one used, it
 
 **Plant ▾ → ⌂ Switch plant…** returns to the opening screen. Saves, settings and quick saves are kept per plant. Importing a save of the other plant offers to switch to it and loads it there.
 
+## Alarms
+
+A trip lights dozens of windows at once. The alarm panel helps find the one that matters:
+
+- **First out:** the window that came in first before a trip carries a **1st** badge, for example *Offsite power lost* rather than the reactor trip it caused. Unit 1 has reactor-trip and turbine-trip groups; Unit 2 has AZ-5.
+- **Priorities:** every window has a priority, shown as a band on its tile. Priority 1 (red) means act now, priority 2 (amber) act soon, and priority 3 (blue) is for awareness. Each priority has its own chime.
+- **Consequences folded under their cause:** windows that a trip or a loss of power brings with it are dimmed on the tiles. In the list they fold under their cause: "Offsite power lost, + 7 consequential".
+- **Expected in this mode:** a present alarm the plant's mode explains is shown dimmed and silent. Examples are a coolant pump switched off by the operator, auxiliary or emergency feed run by hand, and a turbine tripped by hand. The same window alerts as usual when a failure causes it (a pump that trips), and a blocked protection trip is never explained away.
+- **Shelving:** click a tile to shelve a nuisance alarm for 30 minutes or 2 hours. It returns, alerting if still present, when the time runs out. In a crew session only the supervisor can shelve.
+- **Alarm list:** **List** in the panel has three views. *Present* groups alarms by cause. *History* lists every arrival, clear, acknowledgement and shelving to the tenth of a second, filtered by priority and group, and says who acknowledged in a crew session. *Trip sequence* shows the half minute either side of the last trip.
+- **Floods:** more than ten arrivals within ten seconds is a flood. It shows a **FLOOD** badge, and one slow flood tone replaces the chimes.
+- **Statistics:** the alarm rate per 10 minutes (the guideline is about one in normal operation) and the largest flood appear in the grid report and a scenario's result.
+
 ## Shared sessions
 
 **👥 Crew** in the header runs the plant with other people, on other computers and networks.

@@ -3,6 +3,8 @@
  * nodal shape, 211 rods, feedback, poisons) over a fixed-flow coolant boundary,
  * AZ-5 on power and period, alarms and the game layer.
  */
+import { alarmExtras } from '../../../control/annunciator';
+import { ALARM_CONFIG } from './alarms';
 import type { CommandResult, InputValues, PlantModel, StepContext, InitialCondition } from '../../../engine/types';
 import { gameCommand, gameExtras } from '../../../sim/game/game';
 import { GAME } from './game';
@@ -38,6 +40,6 @@ export function createUnit2Model(): PlantModel<Unit2State> {
       if (!r.handled) throw new Error(`Unknown command: ${name}`);
       return r.result;
     },
-    extras: () => ({ ...gameExtras(GAME), rods: RODS.map(({ i, x, y, zone, kind, group, label }) => ({ i, x, y, zone, kind, group, label })) }),
+    extras: () => ({ ...alarmExtras(ALARM_CONFIG), ...gameExtras(GAME), rods: RODS.map(({ i, x, y, zone, kind, group, label }) => ({ i, x, y, zone, kind, group, label })) }),
   };
 }

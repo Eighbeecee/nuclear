@@ -1,5 +1,5 @@
 /** Writes plant indications (tags) from state. */
-import { unacknowledgedCount } from '../../../../control/annunciator';
+import { readAnnunciator } from '../../../../control/annunciator';
 import { levelProgram } from '../../control/pzrControl';
 import { opdtSetpoint, otdtSetpoint, TRIPS } from '../../control/rps';
 import type { TagValues } from '../../../../engine/types';
@@ -13,7 +13,7 @@ import { makeupLabel } from '../primary/cvcs';
 import { CL, CORE, coreFlowFrac, coreModTemp, HL, loopTavg, LP } from '../primary/rcs';
 import { readSecondary, trefFor, turbineLoad } from '../secondary/secondary';
 import { tsat } from '../../../../sim/water/water';
-import { ALARMS, rodInsertionLimit } from './alarms';
+import { ALARMS, activeAlarms, rodInsertionLimit } from './alarms';
 import { fault, FAULTS, PZR_P_FAULT_BIAS, TAVG_FAULT_BIAS } from './faults';
 import { scenarioSummary } from './scenarioSummary';
 import { bankDForCounter, criticalBoron, estimatedCriticalCounter, invMSummary } from './aids';
@@ -137,10 +137,7 @@ export function readPlant(s: Unit1State, out: TagValues): void {
   out['ESF.SI.ACTIVE'] = s.esf.siActive;
   out['ESF.SI.FLOW'] = s.esf.siFlow;
   out['ESF.SI.BLOCKED'] = s.esf.siBlocked;
-  out['ALARM.UNACKED'] = unacknowledgedCount(s.ann);
-  const present = ALARMS.filter((a) => (s.ann.windows[a.id] ?? 0) !== 0).map((a) => a.label);
-  out['ALARM.LIST'] = present.length ? present.join('; ') : '—';
-  for (const a of ALARMS) out[`ALM.${a.id}`] = s.ann.windows[a.id] ?? 0;
+  readAnnunciator(s.ann, ALARMS, activeAlarms(s), out);
   out['SCN.STATE'] = scenarioSummary(s);
   out['GRID.STATE'] = gridSummary(s);
   out['TUT.STATE'] = tutorialSummary(s);

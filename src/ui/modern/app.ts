@@ -238,6 +238,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       if (st === 1) inp.alerts++;
       else if (st === 3) inp.ringbacks++;
     }
+    inp.priority = Number(tags['ALARM.ALERT.P1']) > 0 ? 1 : Number(tags['ALARM.ALERT.P2']) > 0 ? 2 : 3;
+    inp.flood = Boolean(tags['ALARM.FLOOD']);
     try {
       const hints = JSON.parse(String(tags['ADVISOR.HINTS'] || '[]')) as { id: string; severity: string }[];
       if (advisorOn) inp.warnings = hints.filter((x) => x.severity === 'warn').map((x) => x.id);
@@ -514,6 +516,10 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     if (load && f.inputs['GRID.AUTO_DISPATCH'] && typeof target === 'number' && Number.isFinite(target) && (crew?.canOperate(load) ?? true)) {
       if (Math.abs(Number(f.inputs[load]) - target) > 0.5) client.setInput(load, target);
     }
+    ann.noteEvents(
+      f.events.flatMap((e) => (e.kind === 'message' ? [e.text] : [])),
+      f.simTime,
+    );
     for (const e of f.events) {
       if (e.kind === 'slowdown') log(`Slowed to 1× — ${e.reason}`, 'warn', f.simTime);
       else {

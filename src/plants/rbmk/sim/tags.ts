@@ -4,6 +4,7 @@ import type { TagDef } from '../../../engine/types';
 import { gameTagDefs } from '../../../sim/game/game';
 import { MCP_PER_HALF, RATED_THERMAL_MW, TG_COUNT, ZONES } from './params';
 import { ALARMS } from './alarms';
+import { annunciatorTagDefs } from '../../../control/annunciator';
 import { GAME } from './game';
 import { ZONE_NAMES } from './lattice';
 
@@ -121,8 +122,6 @@ export const TAGS: TagDef[] = [
   { id: 'CORE.PEAK_POWER', label: 'Peak power this run', group: 'Reactor', unit: '%', precision: 0 },
   { id: 'RUNDOWN.ACTIVE', label: 'Pumps on turbine rundown supply', group: 'Circulation' },
   { id: 'RUNDOWN.FREQ', label: 'Rundown bus frequency', group: 'Circulation', unit: 'Hz', precision: 2, min: 0, max: 52 },
-  { id: 'ALARM.UNACKED', label: 'Unacknowledged alarms', group: 'Alarms', precision: 0 },
-  { id: 'ALARM.LIST', label: 'Alarms present', group: 'Alarms' },
-  ...ALARMS.map((a) => ({ id: `ALM.${a.id}`, label: a.label, group: `Annunciator: ${a.group}`, precision: 0 })),
+  ...annunciatorTagDefs(ALARMS),
   ...gameTagDefs(GAME),
 ];
