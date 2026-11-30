@@ -64,8 +64,11 @@ export const INITIAL_CONDITION_LABELS: Record<InitialCondition, string> = {
 export type SimEvent =
   /** Ask the engine to drop to 1x (e.g. on a reactor trip) so the operator can react. */
   | { kind: 'slowdown'; reason: string }
-  /** Informational message for the event log. */
-  | { kind: 'message'; text: string };
+  /**
+   * Informational message for the event log. A private message is the
+   * instructor's: it is kept from the crew in an instructor-led session.
+   */
+  | { kind: 'message'; text: string; private?: boolean };
 
 export interface StepContext {
   /** Simulation time at the start of this step, seconds. */

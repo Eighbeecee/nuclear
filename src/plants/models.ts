@@ -1,7 +1,13 @@
 /** Plant models for the simulation worker, each loaded only when asked for. */
 import type { PlantModel } from '../engine/types';
+import { withInstructor } from '../sim/instructor/instructor';
 
+/** Each plant comes with the instructor layer (malfunctions, instrument failures). */
 export async function loadPlantModel(id: string): Promise<PlantModel<unknown>> {
+  return withInstructor(await loadBare(id));
+}
+
+async function loadBare(id: string): Promise<PlantModel<unknown>> {
   switch (id) {
     case 'pwr':
       return (await import('./pwr/sim/unit1/index')).createUnit1Model() as PlantModel<unknown>;

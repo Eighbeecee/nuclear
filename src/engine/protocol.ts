@@ -28,7 +28,11 @@ export type ToSim =
    * Name this port's person (shared sessions): their actions are written to the
    * event log under that name. An empty name stops the labelling.
    */
-  | { type: 'identify'; name: string };
+  | { type: 'identify'; name: string }
+  /** Take a snapshot now (instructor; the host also takes one every five simulated minutes). */
+  | { type: 'snapshot' }
+  /** Go back to a snapshot (by its simulated time, from `Frame.snapshots`) and carry on from there. */
+  | { type: 'backtrack'; simTime: number };
 
 /**
  * Sent to a worker, outside the simulation protocol, with a MessagePort to
@@ -64,6 +68,8 @@ export interface Frame {
   inputs: InputValues;
   /** Events raised since the previous frame. */
   events: SimEvent[];
+  /** Simulated times of the snapshots kept for backtracking, oldest first. */
+  snapshots?: number[];
 }
 
 export type FromSim =

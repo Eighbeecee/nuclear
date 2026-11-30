@@ -1,12 +1,21 @@
 import { SimEngine } from './engine';
 import { History } from './history';
 import type { Frame, FromSim, ModelMeta, ToSim } from './protocol';
-import { INITIAL_CONDITIONS, type InitialCondition, type PlantModel, type SimEvent, type TagValues } from './types';
+import { INITIAL_CONDITIONS, type InitialCondition, type PlantModel, type SimEvent, type Snapshot, type TagValues } from './types';
 
 export interface HostOptions {
   /** Wall-clock interval between frames sent to the UI, ms. */
   frameIntervalMs?: number;
   maxStepsPerAdvance?: number;
+  /** Simulated seconds between automatic snapshots (default five minutes). */
+  snapshotEvery?: number;
+  /** Automatic and manual snapshots kept for backtracking (default 12). */
+  snapshotKeep?: number;
+}
+
+interface KeptSnapshot {
+  simTime: number;
+  snap: Snapshot;
 }
 
 /**
@@ -25,10 +34,16 @@ export class SimHost<S> {
   private pendingEvents: SimEvent[] = [];
   private lagging = false;
   private rateWindow: { wallMs: number; simTime: number }[] = [];
+  private readonly snapshotEvery: number;
+  private readonly snapshotKeep: number;
+  private snapshots: KeptSnapshot[] = [];
+  private nextSnapshot = 0;
 
   constructor(model: PlantModel<S>, ic: InitialCondition, post: (msg: FromSim) => void, options: HostOptions = {}) {
     this.post = post;
     this.frameIntervalMs = options.frameIntervalMs ?? 50;
+    this.snapshotEvery = options.snapshotEvery ?? 300;
+    this.snapshotKeep = options.snapshotKeep ?? 12;
     const channels = model.tags.map((t) => t.id);
     this.history = new History(['SIM.TIME', ...channels]);
     this.engine = new SimEngine(model, ic, {
@@ -36,6 +51,7 @@ export class SimHost<S> {
       onStep: (t) => this.sample(t),
     });
     this.sample(0);
+    this.autoSnapshot();
     this.post({ type: 'ready', meta: this.meta() });
   }
 
@@ -93,6 +109,26 @@ export class SimHost<S> {
           if (r.restarted) this.resetDerived();
           break;
         }
+        case 'snapshot':
+          this.takeSnapshot();
+          this.pendingEvents.push({ kind: 'message', text: `Snapshot taken at ${clock(this.engine.simTime)}`, private: true });
+          break;
+        case 'backtrack': {
+          const i = this.snapshots.findIndex((k) => Math.abs(k.simTime - msg.simTime) < 1e-6);
+          if (i < 0) throw new Error('That snapshot is no longer kept');
+          const kept = this.snapshots[i]!;
+          const paused = this.engine.paused;
+          this.engine.restore(kept.snap);
+          this.engine.paused = paused;
+          // Later snapshots belong to the abandoned future.
+          this.snapshots = this.snapshots.slice(0, i + 1);
+          this.nextSnapshot = kept.simTime + this.snapshotEvery;
+          this.history.clear();
+          this.sample(this.engine.simTime);
+          this.rateWindow = [];
+          this.pendingEvents.push({ kind: 'message', text: `Backtracked to ${clock(kept.simTime)}`, private: true });
+          break;
+        }
         case 'bye':
         case 'identify':
           return;
@@ -116,6 +152,7 @@ export class SimHost<S> {
       const result = this.engine.advance((nowMs - this.lastTickMs) / 1000);
       this.lagging = result.lagging;
       if (result.events.length) this.pendingEvents.push(...result.events);
+      if (result.steps) this.autoSnapshot();
     }
     this.lastTickMs = nowMs;
 
@@ -148,6 +185,7 @@ export class SimHost<S> {
       tags: e.readTags({}),
       inputs: { ...e.inputs },
       events: this.pendingEvents,
+      snapshots: this.snapshots.map((k) => k.simTime),
     };
     this.pendingEvents = [];
     this.post({ type: 'frame', frame });
@@ -168,5 +206,28 @@ export class SimHost<S> {
     this.sample(this.engine.simTime);
     this.rateWindow = [];
     this.lagging = false;
+    this.snapshots = [];
+    this.nextSnapshot = this.engine.simTime;
+    this.autoSnapshot();
   }
+
+  /** Take the periodic snapshot when it is due. */
+  private autoSnapshot(): void {
+    if (this.engine.simTime + 1e-9 < this.nextSnapshot) return;
+    this.takeSnapshot();
+  }
+
+  private takeSnapshot(): void {
+    const t = this.engine.simTime;
+    this.snapshots = this.snapshots.filter((k) => Math.abs(k.simTime - t) > 1e-6);
+    this.snapshots.push({ simTime: t, snap: this.engine.snapshot() });
+    if (this.snapshots.length > this.snapshotKeep) this.snapshots.splice(0, this.snapshots.length - this.snapshotKeep);
+    this.nextSnapshot = (Math.floor(t / this.snapshotEvery + 1e-9) + 1) * this.snapshotEvery;
+  }
+}
+
+/** Simulated time as h:mm:ss. */
+function clock(t: number): string {
+  const s = Math.max(0, Math.floor(t));
+  return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }

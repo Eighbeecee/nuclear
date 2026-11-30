@@ -198,9 +198,10 @@ export class Crew {
 
   accessText(a: Access): string {
     if (a.role === 'observer') return 'Observer';
-    if (this.rules.freeForAll) return 'Operator (all areas)';
+    const who = a.role === 'supervisor' ? 'Shift supervisor' : 'Operator';
+    if (this.rules.freeForAll) return `${who} (all areas)`;
     const names = a.areas.map((id) => this.config.areas.find((x) => x.id === id)?.label ?? id);
-    return names.length ? `Operator: ${names.join(', ')}` : 'Operator (no area yet)';
+    return names.length ? `${who}: ${names.join(', ')}` : a.role === 'supervisor' ? who : 'Operator (no area yet)';
   }
 
   // ---------------------------------------------------------------- hosting
@@ -223,7 +224,7 @@ export class Crew {
     const host = this.host;
     this.timer = setInterval(() => host.tick(), 50);
     this.mode = 'host';
-    this.notice(`Session started; you are the supervisor (${name})`);
+    this.notice(`Session started; you are the ${this.host.rules.instructor ? 'instructor' : 'supervisor'} (${name})`);
     this.changed();
   }
 

@@ -40,9 +40,15 @@ export function commandArea(cfg: SessionConfig, name: string): AreaDef | undefin
   return cfg.areas.find((a) => a.commands?.some((p) => name.startsWith(p)));
 }
 
+/** Operators and the crew's supervisor operate controls; observers watch. */
+export const operates = (access: Access): boolean => access.role === 'operator' || access.role === 'supervisor';
+
+/** Commands the crew's supervisor may send besides an operator's (alarm shelving). */
+const SUPERVISOR_COMMANDS = ['alarm.'];
+
 /** May this person operate this input? */
 export function mayOperate(cfg: SessionConfig, access: Access, rules: SessionRules, def: InputDef): boolean {
-  if (access.role !== 'operator') return false;
+  if (!operates(access)) return false;
   if (rules.freeForAll || cfg.openInputs.includes(def.id)) return true;
   const area = inputArea(cfg, def);
   return area !== undefined && access.areas.includes(area.id);
@@ -59,20 +65,26 @@ export function refusal(
   inputs: ReadonlyMap<string, InputDef>,
   msg: ToSim,
 ): string | null {
+  const host = rules.instructor ? 'the instructor' : 'the supervisor (the host)';
   switch (msg.type) {
     case 'getHistory':
-    case 'save':
     case 'bye':
       return null;
+    case 'save':
+      // A saved plant shows its faults and malfunctions.
+      return rules.instructor ? 'Saving is for the instructor in this session' : null;
     case 'identify':
       return 'Names are set when you join';
     case 'setTimeScale':
     case 'setPaused':
     case 'step':
-      return 'Only the supervisor (the host) controls time';
+      return `Only ${host} controls time`;
+    case 'snapshot':
+    case 'backtrack':
+      return `Only ${host} can take snapshots or go back`;
     case 'reset':
     case 'load':
-      return 'Only the supervisor (the host) can restart or load the plant';
+      return `Only ${host} can restart or load the plant`;
     case 'setInput': {
       const def = inputs.get(msg.id);
       if (!def) return `Unknown control ${msg.id}`;
@@ -81,13 +93,17 @@ export function refusal(
       if (mayOperate(cfg, access, rules, def)) return null;
       if (access.role === 'observer') return 'Observers cannot operate controls';
       const area = inputArea(cfg, def);
-      return area ? `${def.label}: the ${area.label} area is not yours` : `${def.label}: only the supervisor can use this`;
+      return area ? `${def.label}: the ${area.label} area is not yours` : `${def.label}: only ${host} can use this`;
     }
     case 'command': {
-      if (cfg.openCommands?.some((p) => msg.name.startsWith(p))) return access.role === 'operator' ? null : 'Observers cannot operate controls';
+      if (cfg.openCommands?.some((p) => msg.name.startsWith(p))) return operates(access) ? null : 'Observers cannot operate controls';
+      if (access.role === 'supervisor' && SUPERVISOR_COMMANDS.some((p) => msg.name.startsWith(p))) return null;
       const area = commandArea(cfg, msg.name);
-      if (!area) return 'Scenarios, faults, grid sessions and tutorials are for the supervisor (the host)';
-      if (access.role !== 'operator') return 'Observers cannot operate controls';
+      if (!area) {
+        if (msg.name.startsWith('instr.')) return 'That is for the instructor';
+        return rules.instructor ? 'Scenarios, faults and the rest are for the instructor' : 'Scenarios, faults, grid sessions and tutorials are for the supervisor (the host)';
+      }
+      if (!operates(access)) return 'Observers cannot operate controls';
       if (rules.freeForAll || access.areas.includes(area.id)) return null;
       return `The ${area.label} area is not yours`;
     }

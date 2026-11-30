@@ -6,6 +6,7 @@ import { HostSession, type SimPort } from '../../src/engine/session/hostSession'
 import { JoinSession, type JoinEvent } from '../../src/engine/session/joinSession';
 import { refusal, type SessionConfig } from '../../src/engine/session/policy';
 import { WireDecoder, encodeWire, linkPair, type Wire } from '../../src/engine/session/wire';
+import { withInstructor } from '../../src/sim/instructor/instructor';
 import { createDemoModel } from '../fixtures/demoModel';
 
 const CONFIG: SessionConfig = {
@@ -31,8 +32,7 @@ function hubPort(hub: SimHub<unknown>): SimPort {
 }
 
 /** A host with an in-process plant, and a helper to add joiners over in-memory links. */
-function setup() {
-  const model = createDemoModel();
+function setup(model: ReturnType<typeof createDemoModel> = createDemoModel()) {
   const hub = new SimHub(model as never, 'hot-standby') as SimHub<unknown>;
   let t = 0;
   const now = () => t;
@@ -326,5 +326,67 @@ describe('connection diagnosis', () => {
     expect(diagnose(open, blocked, 'host')).toMatch(/person joining blocks/);
     expect(diagnose(open, reachOf(sdp(srflx('192.0.2.4'))), 'joiner')).toMatch(/would not let a direct connection through/);
     expect(diagnose(open, open, 'joiner')).toMatch(/same network/);
+  });
+});
+
+describe('instructor-led sessions', () => {
+  it('keeps malfunctions, the instructor station and the instructor log from the crew', async () => {
+    const s = setup(withInstructor(createDemoModel()));
+    s.host.setRules({ instructor: true });
+    const anna = await s.join('Anna');
+    const client = new SimClient({ port: anna.js.port, gate: anna.js.gate });
+    const errors: string[] = [];
+    client.onError((m) => errors.push(m));
+    s.host.admit(s.host.people()[0]!.id, { role: 'supervisor', areas: ['loop'] });
+    await flush();
+    await client.ready;
+    expect(anna.js.access.role).toBe('supervisor');
+    expect(anna.js.roster.find((r) => r.id === 'host')?.role).toBe('instructor');
+    const crewFrames: Frame[] = [];
+    client.onFrame((f) => crewFrames.push(f));
+
+    // The instructor fails the temperature indication high.
+    s.hub.host.handle({ type: 'command', name: 'instr.add', args: { kind: 'instrument', tag: 'DEMO.TEMP', mode: 'high', severity: 100 } });
+    await s.advance(400);
+    const host = s.frames.at(-1)!;
+    expect(String(host.tags['INSTR.STATE'])).toContain('DEMO.TEMP');
+    expect(host.snapshots?.length).toBeGreaterThan(0);
+    expect(s.frames.flatMap((f) => f.events).some((e) => e.kind === 'message' && e.private && /DEMO|Loop temperature/.test(e.text))).toBe(true);
+
+    // The crew sees the failed reading, and nothing else.
+    const crew = crewFrames.at(-1)!;
+    expect(crew.tags['DEMO.TEMP']).toBeCloseTo(320, 3);
+    for (const f of crewFrames) {
+      expect(Object.keys(f.tags).filter((k) => k.startsWith('INSTR.') || k.startsWith('FAULT.'))).toEqual([]);
+      expect(f.events.filter((e) => e.kind === 'message' && e.private)).toEqual([]);
+      expect(f.snapshots).toBeUndefined();
+    }
+
+    // Instructor commands, saves and backtracking are refused to the crew.
+    client.command('instr.clearAll');
+    expect(errors.at(-1)).toMatch(/instructor/);
+    await expect(client.save()).rejects.toThrow(/instructor/);
+    client.backtrack(0);
+    expect(errors.at(-1)).toMatch(/instructor/);
+    anna.js.port.postMessage({ type: 'command', name: 'instr.clearAll' });
+    await s.advance(100);
+    expect(String(s.frames.at(-1)!.tags['INSTR.STATE'])).toContain('"status":"active"');
+
+    // Without instructor mode the crew supervisor becomes an operator again.
+    s.host.setRules({ instructor: false });
+    await flush();
+    expect(anna.js.access.role).toBe('operator');
+    await s.advance(200);
+    expect(crewFrames.at(-1)!.tags['INSTR.STATE']).toBeDefined();
+  });
+
+  it('lets the crew supervisor shelve alarms, unlike an operator', () => {
+    const inputs = new Map(createDemoModel().inputs.map((d) => [d.id, d]));
+    const rules = { freeForAll: false, lockSpeed: false, instructor: true };
+    const shelve = { type: 'command' as const, name: 'alarm.shelve', args: { id: 'X' } };
+    expect(refusal(CONFIG, { role: 'supervisor', areas: [] }, rules, inputs, shelve)).toBeNull();
+    expect(refusal(CONFIG, { role: 'operator', areas: [] }, rules, inputs, shelve)).toMatch(/instructor/);
+    expect(refusal(CONFIG, { role: 'supervisor', areas: [] }, rules, inputs, { type: 'setInput', id: 'DEMO.TRIP', value: true })).toBeNull();
+    expect(refusal(CONFIG, { role: 'supervisor', areas: [] }, rules, inputs, { type: 'setInput', id: 'DEMO.PUMP.RUN', value: true })).toMatch(/Loop/);
   });
 });

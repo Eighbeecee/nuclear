@@ -19,9 +19,14 @@ export const SESSION_PROTOCOL = 1;
  */
 export const SESSION_APP = 'unit-sim';
 
-export type Role = 'operator' | 'observer';
+/**
+ * A joiner's role. 'supervisor' is the crew's shift supervisor in an
+ * instructor-led session (the host is then the instructor): an operator who
+ * may also shelve alarms.
+ */
+export type Role = 'operator' | 'observer' | 'supervisor';
 
-/** What one person may do. The host is the supervisor and may do everything. */
+/** What one person may do. The host is the supervisor (or the instructor) and may do everything. */
 export interface Access {
   role: Role;
   /** Control areas this person holds (operators). */
@@ -33,15 +38,21 @@ export interface SessionRules {
   freeForAll: boolean;
   /** The host keeps the simulation at 1× (crew training). */
   lockSpeed: boolean;
+  /**
+   * The host is the instructor: faults, malfunctions, the scenario and the
+   * instructor's messages are kept from the crew, and a crew member may be
+   * the shift supervisor.
+   */
+  instructor?: boolean;
 }
 
-export const DEFAULT_RULES: SessionRules = { freeForAll: false, lockSpeed: false };
+export const DEFAULT_RULES: SessionRules = { freeForAll: false, lockSpeed: false, instructor: false };
 
 export interface RosterEntry {
   id: string;
   name: string;
-  /** 'supervisor' for the host. */
-  role: Role | 'supervisor';
+  /** The host (id 'host') is 'supervisor', or 'instructor' in an instructor-led session. */
+  role: Role | 'instructor';
   areas: string[];
   status: 'waiting' | 'connected' | 'away';
 }

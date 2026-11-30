@@ -6,6 +6,7 @@ import { h } from '../dom';
 import { DEFAULT_RELAYS, formatRoom } from '../../engine/session/nostr';
 import { describeReach } from '../../engine/session/rtc';
 import type { PeerView } from '../../engine/session/hostSession';
+import { operates } from '../../engine/session/policy';
 import type { Access } from '../../engine/session/wire';
 import { checkIce, saveCrewPrefs, type Crew } from './crew';
 
@@ -191,7 +192,7 @@ export function createLobby(crew: Crew): Lobby {
     // People.
     const people = host.people();
     const list = h('section', { className: 'crew-section' }, h('h3', {}, 'Crew'));
-    list.append(h('div', { className: 'crew-person' }, h('div', { className: 'crew-who' }, h('b', {}, host.hostName), h('span', {}, 'Shift supervisor (you)'))));
+    list.append(h('div', { className: 'crew-person' }, h('div', { className: 'crew-who' }, h('b', {}, host.hostName), h('span', {}, host.rules.instructor ? 'Instructor (you)' : 'Shift supervisor (you)'))));
     if (!people.length) list.append(h('p', { className: 'crew-empty' }, 'Nobody has joined yet.'));
     for (const p of people) list.append(personRow(p));
     nodes.push(list);
@@ -201,6 +202,8 @@ export function createLobby(crew: Crew): Lobby {
     ffa.onchange = () => crew.setRules({ freeForAll: ffa.checked });
     const lock = h('input', { type: 'checkbox', checked: host.rules.lockSpeed });
     lock.onchange = () => crew.setRules({ lockSpeed: lock.checked });
+    const instr = h('input', { type: 'checkbox', checked: Boolean(host.rules.instructor) });
+    instr.onchange = () => crew.setRules({ instructor: instr.checked });
     const end = h('button', { type: 'button', className: 'hdr-btn crew-danger' }, 'End session');
     end.onclick = () => {
       if (confirm('End the session for everyone? The plant keeps running here.')) crew.endHosting();
@@ -212,6 +215,7 @@ export function createLobby(crew: Crew): Lobby {
         h('h3', {}, 'Rules'),
         h('label', { className: 'crew-check' }, ffa, 'Free for all: every operator may use every control'),
         h('label', { className: 'crew-check' }, lock, 'Keep the plant at 1× (crew training)'),
+        h('label', { className: 'crew-check' }, instr, 'Instructor mode: I am the instructor. The crew does not see faults, malfunctions, the scenario or my notes, and one of them can be the shift supervisor'),
         h('div', { className: 'crew-row' }, end),
       ),
       settings,
@@ -234,14 +238,20 @@ export function createLobby(crew: Crew): Lobby {
       return row;
     }
     const set = (a: Access) => host.setAccess(p.id, a);
-    const role = h('select', { className: 'hdr-select' }, h('option', { value: 'operator' }, 'Operator'), h('option', { value: 'observer' }, 'Observer'));
+    const role = h(
+      'select',
+      { className: 'hdr-select' },
+      ...(host.rules.instructor ? [h('option', { value: 'supervisor' }, 'Shift supervisor')] : []),
+      h('option', { value: 'operator' }, 'Operator'),
+      h('option', { value: 'observer' }, 'Observer'),
+    );
     role.value = p.access.role;
-    role.onchange = () => set({ role: role.value as Access['role'], areas: role.value === 'operator' ? p.access.areas : [] });
+    role.onchange = () => set({ role: role.value as Access['role'], areas: role.value === 'observer' ? [] : p.access.areas });
     const areas = h('div', { className: 'crew-areas' });
-    if (p.access.role === 'operator') {
+    if (operates(p.access)) {
       for (const a of crew.config.areas) {
         const box = h('input', { type: 'checkbox', checked: p.access.areas.includes(a.id) });
-        box.onchange = () => set({ role: 'operator', areas: box.checked ? [...p.access.areas, a.id] : p.access.areas.filter((x) => x !== a.id) });
+        box.onchange = () => set({ role: p.access.role, areas: box.checked ? [...p.access.areas, a.id] : p.access.areas.filter((x) => x !== a.id) });
         areas.append(h('label', { className: 'crew-check' }, box, a.label));
       }
     }
@@ -273,11 +283,18 @@ export function createLobby(crew: Crew): Lobby {
     };
     const list = h('section', { className: 'crew-section' }, h('h3', {}, 'Crew'));
     for (const r of j.roster) {
-      const what = r.role === 'supervisor' ? 'Shift supervisor (host)' : r.status === 'waiting' ? 'asks to join' : r.status === 'away' ? 'connection lost' : crew.accessText({ role: r.role, areas: r.areas });
+      const what =
+        r.id === 'host'
+          ? r.role === 'instructor'
+            ? 'Instructor (host)'
+            : 'Shift supervisor (host)'
+          : r.status === 'waiting' ? 'asks to join' : r.status === 'away' ? 'connection lost' : crew.accessText({ role: r.role === 'instructor' ? 'observer' : r.role, areas: r.areas });
       list.append(h('div', { className: `crew-person ${r.status}` }, h('div', { className: 'crew-who' }, h('b', {}, r.id === j.id ? `${r.name} (you)` : r.name), h('span', {}, what))));
     }
     return [
-      h('p', { className: 'crew-intro' }, `You are in ${j.host}'s session as ${crew.accessText(j.access)}. The plant runs on the host's computer; the host controls time, restarts and scenarios.`),
+      h('p', { className: 'crew-intro' }, j.rules.instructor
+          ? `You are in ${j.host}'s training session as ${crew.accessText(j.access)}. ${j.host} is the instructor: the plant runs on their computer, they control time, and whatever happens to the plant is for the crew to find out.`
+          : `You are in ${j.host}'s session as ${crew.accessText(j.access)}. The plant runs on the host's computer; the host controls time, restarts and scenarios.`),
       list,
       h('div', { className: 'crew-row' }, leave),
     ];

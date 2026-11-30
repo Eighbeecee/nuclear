@@ -18,6 +18,7 @@ import { SoundPlayer } from '../sounds/player';
 import { createShortcutHelp } from './shortcuts';
 import { gridState, money } from './gridWidgets';
 import { scenarioState } from './scenarioWidgets';
+import { mountInstructorStation } from './instructorStation';
 import { createTutorialPanel } from './tutorialWidgets';
 import { TREND_SPANS, TrendRegistry } from './trend';
 import { renderWidget, type Rendered } from './widgets';
@@ -63,7 +64,7 @@ function savePrefs(p: Prefs): void {
 }
 
 interface MountedScreen {
-  screen: Screen | { id: 'debug'; title: string; key?: string };
+  screen: Screen | { id: 'debug' | 'instructor'; title: string; key?: string };
   el: HTMLElement;
   widgets: Rendered[];
   trends: TrendRegistry;
@@ -344,6 +345,19 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     trends: new TrendRegistry(),
     tab: addTab('debug', 'Debug', '0'),
   });
+  // Instructor station: the host's or solo player's own screen, never a joiner's.
+  const instrEl = h('section', { className: 'screen instr-screen', hidden: true });
+  main.append(instrEl);
+  let station: { update(): void } | undefined;
+  mounted.set('instructor', {
+    screen: { id: 'instructor', title: 'Instructor', key: 'i' },
+    el: instrEl,
+    widgets: [{ el: instrEl, update: () => station?.update() }],
+    trends: new TrendRegistry(),
+    tab: addTab('instructor', 'Instructor', 'i'),
+  });
+  mounted.get('instructor')!.tab.classList.add('sup-only');
+  mounted.get('debug')!.tab.classList.add('sup-only');
   tabs.append(spanBox);
 
   function addTab(id: string, title: string, key?: string): HTMLButtonElement {
@@ -355,6 +369,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
 
   function show(id: string): void {
     if (!mounted.has(id)) id = screens[0]!.id;
+    // The instructor station and the debug screen are not a joiner's.
+    if ((id === 'instructor' || id === 'debug') && crew && !crew.supervisor) id = screens[0]!.id;
     active = id;
     for (const [sid, m] of mounted) {
       const on = sid === id;
@@ -362,6 +378,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       m.tab.classList.toggle('active', on);
       m.tab.setAttribute('aria-selected', String(on));
     }
+    if (id === 'instructor' && !station) station = mountInstructorStation(instrEl, ctx);
     if (id === 'debug' && !debugMounted) {
       debugMounted = true;
       cleanups.push(mountDebugView(debugEl, client, meta, { embedded: true }));
@@ -386,7 +403,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   root.replaceChildren(appEl);
 
   // ---------------------------------------------------------------- Behaviour
-  function log(text: string, kind: 'info' | 'warn' | 'error' | 'alarm' = 'info', simTime = frame.simTime): void {
+  function log(text: string, kind: 'info' | 'warn' | 'error' | 'alarm' | 'instr' = 'info', simTime = frame.simTime): void {
     events.prepend(h('li', { className: kind }, h('time', {}, formatSimTime(simTime).replace('Day ', 'D')), text));
     while (events.children.length > 150) events.lastElementChild?.remove();
   }
@@ -523,7 +540,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     for (const e of f.events) {
       if (e.kind === 'slowdown') log(`Slowed to 1× — ${e.reason}`, 'warn', f.simTime);
       else {
-        const kind = /TRIP|SAFETY INJECTION|ALARM/.test(e.text) ? 'alarm' : 'info';
+        const kind = e.private ? 'instr' : /TRIP|SAFETY INJECTION|ALARM/.test(e.text) ? 'alarm' : 'info';
         log(e.text, kind, f.simTime);
       }
     }

@@ -11,7 +11,8 @@
  */
 import type { Frame, FromSim, ToSim } from '../protocol';
 import type { InputDef, SimEvent, Snapshot } from '../types';
-import { assignAreas, refusal, type SessionConfig } from './policy';
+import { isInstructorTag } from '../../sim/instructor/types';
+import { assignAreas, operates, refusal, type SessionConfig } from './policy';
 import {
   DEFAULT_RULES,
   SESSION_APP,
@@ -116,7 +117,7 @@ export class HostSession {
 
   roster(): RosterEntry[] {
     return [
-      { id: 'host', name: this.opts.hostName, role: 'supervisor', areas: [], status: 'connected' },
+      { id: 'host', name: this.opts.hostName, role: this.rules.instructor ? 'instructor' : 'supervisor', areas: [], status: 'connected' },
       ...this.people().map((p) => ({ id: p.id, name: p.name, role: p.access.role, areas: p.access.areas, status: p.status })),
     ];
   }
@@ -179,6 +180,10 @@ export class HostSession {
 
   setRules(rules: Partial<SessionRules>): void {
     this.rules = { ...this.rules, ...rules };
+    // Without an instructor the host is the supervisor again: a crew supervisor becomes an operator.
+    if (!this.rules.instructor) {
+      for (const p of this.peers.values()) if (p.access.role === 'supervisor') this.setAccessQuiet(p, { ...p.access, role: 'operator' });
+    }
     this.changed();
   }
 
@@ -247,8 +252,10 @@ export class HostSession {
   private receive(p: Peer, w: Wire): void {
     if (w.c === 'ses') return this.receiveSession(p, w.m);
     if (p.status !== 'connected' || !p.sim) return;
-    const msg = w.m as ToSim;
+    let msg = w.m as ToSim;
     if (msg.type === 'bye') return this.lost(p);
+    // The trends of faults and the instructor's tags are not the crew's to see.
+    if (msg.type === 'getHistory' && this.rules.instructor) msg = { ...msg, channels: msg.channels.filter((c) => !isInstructorTag(c)) };
     const reason = refusal(this.opts.config, p.access, this.rules, this.inputs, msg);
     if (reason) {
       this.sendSes(p, { t: 'denied', reason });
@@ -353,7 +360,8 @@ export class HostSession {
   private flushFrame(p: Peer, now: number, force = false): void {
     if (!p.frame || !p.link) return;
     if (!force && now - p.lastSent < (this.opts.frameIntervalMs ?? 100)) return;
-    const frame: Frame = p.events.length ? { ...p.frame, events: [...p.events, ...p.frame.events] } : p.frame;
+    let frame: Frame = p.events.length ? { ...p.frame, events: [...p.events, ...p.frame.events] } : p.frame;
+    if (this.rules.instructor) frame = crewView(frame);
     p.frame = undefined;
     p.events = [];
     p.lastSent = now;
@@ -361,7 +369,8 @@ export class HostSession {
   }
 
   private setAccessQuiet(p: Peer, access: Access): void {
-    p.access = { role: access.role, areas: access.role === 'operator' ? [...access.areas] : [] };
+    const role = access.role === 'supervisor' && !this.rules.instructor ? 'operator' : access.role;
+    p.access = { role, areas: operates({ role, areas: [] }) ? [...access.areas] : [] };
     const holders = new Map([...this.peers.values()].map((q) => [q.id, q.access]));
     assignAreas(holders, p.id, p.access.areas);
     for (const q of this.peers.values()) if (q.status === 'connected') this.sendSes(q, { t: 'access', access: q.access });
@@ -411,4 +420,17 @@ export class HostSession {
   private sendSim(p: Peer, m: FromSim): void {
     if (p.link) sendWire(p.link, { c: 'sim', m });
   }
+}
+
+/**
+ * A frame as the crew sees it in an instructor-led session: without faults,
+ * malfunctions, the scenario, the snapshot list or the instructor's messages.
+ */
+export function crewView(frame: Frame): Frame {
+  const tags: Frame['tags'] = {};
+  for (const [k, v] of Object.entries(frame.tags)) if (!isInstructorTag(k)) tags[k] = v;
+  const events = frame.events.filter((e) => !(e.kind === 'message' && e.private));
+  const out: Frame = { ...frame, tags, events };
+  delete out.snapshots;
+  return out;
 }

@@ -66,6 +66,32 @@ A trip lights dozens of windows at once. The alarm panel helps find the one that
 
 The procedures are written for these simulators, in the style of real ones; none is copied from a real plant.
 
+## Instructor station
+
+**Instructor** (key `I`) is the trainer's screen. In a crew session only the host has it.
+
+- **Malfunctions:**
+  - Either one of the plant's faults or an **instrument failure**. A failed instrument reads high, low or frozen ("as is"), drifts, or turns noisy, so a gauge can lie while the plant is fine.
+  - The failure shows everywhere the indication does: screens, trends, the header and the procedures' live checks. The plant itself, its protection and its alarms carry on with the true value. The station shows both the reading and the truth.
+  - Severity and a ramp time set how far and how fast an instrument fails.
+- **Triggers:**
+  - now;
+  - at a set time;
+  - when a reading crosses a value ("when power is above 50 %");
+  - when the instructor presses **Trigger**.
+
+  An optional wait runs between the trigger and the malfunction. A malfunction can be cancelled before it happens, or removed afterwards; removing it clears the fault or restores the instrument.
+- **Freeze, snapshots and going back:**
+  - **Freeze** stops the plant.
+  - A snapshot is taken every five simulated minutes, and the last twelve are kept. **Take a snapshot** adds one by hand.
+  - **Go back** returns to a snapshot and carries on from there ("let's try that again from before the leak"). Trends restart from that point, and later snapshots are dropped.
+- **Instructor log:** what was set up, triggered and removed, with times, plus the instructor's own notes for the debrief.
+- **Instructor mode in a crew session** (a rule in the 👥 Crew panel):
+  - The host becomes the instructor, and one crew member can be made *shift supervisor*: an operator who may also shelve alarms.
+  - The crew's frames carry no fault, malfunction or scenario tags and none of the instructor's messages, and they cannot read those trends.
+  - The crew cannot save the plant (a save would show its faults), take snapshots or go back.
+  - The crew still sees everything the plant shows, including the false reading of a failed instrument.
+
 ## Shared sessions
 
 **👥 Crew** in the header runs the plant with other people, on other computers and networks.
@@ -93,6 +119,7 @@ How it works: the host's browser runs the one and only simulation, and each pers
 | `W` / `S` (hold) | Withdraw / insert rods |
 | `Shift`+`X` | Manual reactor trip (Unit 2: AZ-5) |
 | `A` | Acknowledge alarms |
+| `P` / `I` | Procedures / instructor station |
 | `M` | Alarm sounds on / off (this window) |
 | `H` | Advisor hints on / off |
 | `?` | All shortcuts, including the plant's own |
@@ -116,6 +143,8 @@ npm run e2e:session    # two-browser shared-session check for both plants (needs
 | `src/sim/water/` | IAPWS-97 water and steam tables (`scripts/gen_water_tables.py` regenerates them) |
 | `src/sim/game/` | Plant-agnostic game layer: scenarios, faults, tutorials, advisor, grid mode (used by Unit 2; Unit 1 still has its own in `src/plants/pwr/sim/unit1/`) |
 | `src/control/annunciator.ts` | Alarm windows: alert, acknowledge, ringback |
+| `src/sim/procedures/` | Procedures as data: conditions, placekeeping, the validator |
+| `src/sim/instructor/` | The instructor layer over any plant: malfunctions, triggers, instrument failures |
 | `src/plants/index.ts`, `models.ts` | The plant registry: interface definitions and models, each loaded on demand |
 | `src/plants/pwr/`, `src/plants/rbmk/` | Each plant's model (`sim/`), controllers, screens and own widgets (`ui/`), crew areas |
 | `src/ui/` | The shared shell: modern and retro renderers, screens as data, sounds, crew panel and join screen, the opening screen (`home/`) |

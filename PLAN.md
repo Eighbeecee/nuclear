@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0, C1 and C2 are complete; C3 is under way (what each has done is under its milestone below).
+**Progress:** C0, C1 and C2 are complete; C3 is under way (malfunctions, instrument failures, snapshots and the instructor station are built) (what each has done is under its milestone below).
 
 ## Milestones: one combined simulator, then crew features (C0–C4)
 
@@ -222,6 +222,28 @@ How real simulator training works: an instructor runs the scenario, and the crew
   - It can be exported as a file.
 - **Remote functions.** The instructor plays the field operators: the crew asks in the chat for a local action (open a drain, rack out a breaker), and the instructor performs it with a realistic delay.
 - **Solo practice.** A *hidden fault* mode where the simulator plays instructor: a random malfunction at a random time, then a graded debrief. It builds on the random faults in grid mode.
+
+**What C3 has built so far.**
+- *Decision:* the instructor layer is written once, as a wrapper over any plant model (`sim/instructor/`), rather than moving Unit 1 onto `sim/game` first. Both plants get it through the plant loader.
+- Malfunctions:
+  - a plant fault, or an instrument failure (high, low, as is, drift, noise), with severity, ramp, an optional delay and an instructor's note;
+  - triggers: now, at a time, when a condition on the tags holds (checked once a simulated second), or by hand;
+  - cancel or remove; removing a one-shot fault does not repeat it.
+- Instrument failures sit between the model's true values and the indicated tags. Screens, trends, the header and the procedures' live checks show the failed value; the plant's protection and alarms keep the true one. The station shows both.
+- The malfunctions are part of the plant state, so saves, snapshots and backtracking carry them.
+- `instr.*` commands, silent in the hub's attribution; every instructor message is marked private.
+- The host keeps automatic snapshots (every five simulated minutes, the last twelve, plus any taken by hand) and goes back to one on request, keeping the freeze state.
+- The instructor station screen (Instructor, key `I`): malfunctions with live reading and truth, new malfunction form, time (freeze, snapshots, go back), and the instructor's log with notes. It is supervisor-only: hidden from joiners.
+- Crew sessions in instructor mode:
+  - the host is the instructor;
+  - a joiner can be the crew's *shift supervisor* (an operator who may also shelve alarms);
+  - joiner frames lose the `FAULT.*`, `INSTR.*` and `SCN.STATE` tags, private messages and the snapshot list;
+  - history requests for those tags are filtered;
+  - saving, snapshots and backtracking are refused to the crew.
+
+  A test checks that no crew frame carries an instructor-only tag or message.
+
+**Still to do in C3:** lesson plans with critical tasks; grading; the debrief timeline and its export; remote functions; solo hidden-fault practice. Alarms acting on failed instruments (a lying gauge raising its own alarm) would need each plant's alarm logic to read indicated values; not yet.
 
 ### C4: grid dispatcher
 

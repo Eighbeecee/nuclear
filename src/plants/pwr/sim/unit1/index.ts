@@ -46,7 +46,7 @@ export function createUnit1Model(): PlantModel<Unit1State> {
       ...alarmExtras(ALARM_CONFIG),
       procedures: PROCEDURES,
       csf: CSF,
-      faults: FAULTS.map(({ id, label, group, description }) => ({ id, label, group, description })),
+      faults: FAULTS.map((f) => ({ id: f.id, label: f.label, group: f.group, description: f.description, oneShot: 'oneShot' in f && f.oneShot ? true : undefined })),
       gridProfiles: GRID_PROFILES.map(({ id, title, summary, duration }) => ({ id, title, summary, duration })),
       gridStarts: GRID_STARTS,
       gridScoring: GRID_SCORING,

@@ -54,7 +54,7 @@ export function gameExtras<S>(defs: GameDefs<S>): Record<string, unknown> {
   const g = defs.grid;
   const terms = [...g.multipliers.map((m) => ({ label: m.label, value: m.value })), { label: 'with random faults', value: g.score.randomFaults }, { label: 'with auto-dispatch', value: g.score.autoDispatch }];
   return {
-    faults: defs.faults.map(({ id, label, group, description }) => ({ id, label, group, description })),
+    faults: defs.faults.map(({ id, label, group, description, oneShot }) => ({ id, label, group, description, oneShot })),
     gridProfiles: g.profiles.map(({ id, title, summary, duration }) => ({ id, title, summary, duration })),
     gridStarts: g.starts.map(({ ic, label }) => ({ ic, label })),
     gridScoring: {

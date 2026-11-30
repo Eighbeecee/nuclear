@@ -577,3 +577,10 @@
 .theme-retro .csf-tile.yellow { background: #ffe066; }
 .theme-retro .csf-tile.orange { background: #ffab52; }
 .theme-retro .csf-tile.red { background: #ff6b5b; }
+
+/* Instructor station (C3): forms and tables, not a grid of instruments. */
+.theme-retro .instr-panel .panel-body { display: flex; flex-direction: column; gap: 8px; }
+.theme-retro .instr-field select, .theme-retro .instr-field input, .theme-retro .instr-row input { width: auto; max-width: 100%; }
+.theme-retro .instr-field select { width: 100%; }
+.theme-retro .instr-table td, .theme-retro .instr-table th { border-color: rgba(0, 0, 0, 0.2); }
+.theme-retro .log-list li.instr { color: #5b2a86; }

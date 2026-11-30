@@ -581,3 +581,34 @@
   .pr-cont.lit, .csf-tile.red { animation: none; }
 }
 .pr-mark.against, .pr-rec.against { color: var(--warn); font-weight: 700; }
+
+/* ---------------------------------------------------------------- Instructor station (C3) */
+.log-list li.instr { color: #c8a2ff; font-style: italic; }
+.screen.instr-screen { display: block; }
+.screen.instr-screen[hidden] { display: none; }
+.instr-screen .instr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; }
+.instr-panel .panel-body { display: flex; flex-direction: column; gap: 8px; }
+.instr-panel.instr-wide { grid-column: 1 / -1; }
+.instr-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.instr-field { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; }
+.instr-field[hidden] { display: none; }
+.instr-field > span:first-child { color: var(--muted); }
+.instr-field small { color: var(--muted); }
+.instr-num { width: 80px; }
+.instr-field select { width: 100%; min-width: 0; }
+.instr-cond select { width: auto; flex: 1 1 140px; }
+.instr-cond { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.instr-note { flex: 1; min-width: 0; }
+.instr-snaps, .instr-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; font-size: 13px; }
+.instr-snaps li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.instr-log time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.instr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.instr-table th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); padding: 4px; }
+.instr-table td { padding: 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.instr-table td small { display: block; color: var(--muted); }
+.instr-table .instr-reads { font-variant-numeric: tabular-nums; }
+.instr-table .instr-actions { white-space: nowrap; }
+.instr-table .instr-actions .w-btn + .w-btn { margin-left: 4px; }
+.instr-table tr.instr-active .instr-status { color: var(--alarm); font-weight: 600; }
+.instr-table tr.instr-pending .instr-status { color: var(--warn); }
+.instr-table tr.instr-removed { opacity: 0.55; }

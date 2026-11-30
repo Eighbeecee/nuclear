@@ -123,6 +123,14 @@ export class SimClient {
   command(name: string, args?: unknown): void {
     this.send({ type: 'command', name, args });
   }
+  /** Take a snapshot for backtracking now. */
+  snapshot(): void {
+    this.send({ type: 'snapshot' });
+  }
+  /** Go back to a kept snapshot (by its simulated time). */
+  backtrack(simTime: number): void {
+    this.send({ type: 'backtrack', simTime });
+  }
 
   history(channels: string[], span: number, tier?: string): Promise<Series> {
     return this.request<Series>((reqId) => ({ type: 'getHistory', reqId, channels, span, tier }));
