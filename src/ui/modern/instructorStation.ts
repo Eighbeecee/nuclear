@@ -1,6 +1,8 @@
 /**
- * The instructor station (C3): freeze, snapshots and backtrack, malfunctions
- * with triggers, instrument failures, and the instructor's own log.
+ * The instructor station (C3): malfunctions with triggers, instrument
+ * failures, lesson plans with critical tasks and grading, the field
+ * operators, freeze, snapshots and backtrack, the instructor's log, and the
+ * debrief timeline.
  *
  * Shown to the host and to a solo player; never to a joiner (the tab is
  * supervisor-only, and in an instructor-led session the crew's frames carry
@@ -13,16 +15,17 @@ import type { CondOp } from '../../sim/procedures/types';
 import type { UiContext } from '../context';
 import { h } from '../dom';
 import { formatValue } from '../format';
+import { debriefPanel, fieldPanel, lessonPanel, type StationExtras } from './instructorPanels';
 import { catalog } from './scenarioWidgets';
 
-interface StationState {
+interface StationState extends StationExtras {
   t: number;
   mal: Malfunction[];
   log: InstrLogEntry[];
   truths: Record<string, number | boolean>;
 }
 
-const EMPTY: StationState = { t: 0, mal: [], log: [], truths: {} };
+const EMPTY: StationState = { t: 0, mal: [], log: [], truths: {}, lesson: null, practice: null, timeline: [], timelineLength: 0, requests: [], jobs: [] };
 
 function stationState(ctx: UiContext): StationState {
   try {
@@ -211,7 +214,12 @@ export function mountInstructorStation(el: HTMLElement, ctx: UiContext): { updat
   let logKey = '';
   const logPanel = panel('Instructor log', h('p', { className: 'w-note' }, 'Only you see this log. In a crew session with instructor mode on, none of it reaches the crew.'), h('div', { className: 'instr-row' }, noteInput, noteBtn), logList);
 
-  el.append(h('div', { className: 'instr-grid' }, malPanel, newPanel, timePanel, logPanel));
+  const lessons = lessonPanel(ctx);
+  const fieldOps = fieldPanel(ctx);
+  const debrief = debriefPanel(ctx);
+  debrief.el.classList.add('instr-wide');
+  const extra = [lessons, fieldOps, debrief];
+  el.append(h('div', { className: 'instr-grid' }, malPanel, lessons.el, newPanel, fieldOps.el, timePanel, logPanel, debrief.el));
 
   function triggerText(m: Malfunction): string {
     const tr = m.trigger;
@@ -241,6 +249,7 @@ export function mountInstructorStation(el: HTMLElement, ctx: UiContext): { updat
       }
 
       const st = stationState(ctx);
+      for (const p of extra) p.update(st);
       const shown = st.mal.filter((m) => showRemoved.checked || m.status !== 'removed');
       const mk = JSON.stringify(shown.map((m) => [m.id, m.status])) + showRemoved.checked;
       if (mk !== malKey) {

@@ -584,3 +584,6 @@
 .theme-retro .instr-field select { width: 100%; }
 .theme-retro .instr-table td, .theme-retro .instr-table th { border-color: rgba(0, 0, 0, 0.2); }
 .theme-retro .log-list li.instr { color: #5b2a86; }
+.theme-retro .instr-timeline li { border-color: rgba(0, 0, 0, 0.15); }
+.theme-retro .w-practice { display: flex; flex-direction: column; gap: 6px; grid-column: 1 / -1; }
+.theme-retro .pr-field input { width: 100%; }

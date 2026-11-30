@@ -1,4 +1,5 @@
 /** Scenario and fault widgets: current scenario progress, the scenario library, fault injection. */
+import { practiceState } from './practiceWidget';
 import { procedureDebrief } from './procedureWidgets';
 import { INITIAL_CONDITION_LABELS, type InitialCondition } from '../../engine/types';
 import type { UiContext } from '../context';
@@ -186,12 +187,13 @@ export function faultsWidget(ctx: UiContext): Rendered {
   clear.onclick = () => ctx.client.command('fault.clearAll');
   el.append(clear);
   // During a scenario the fault list would give the diagnosis away, so it is hidden.
-  const hiddenNote = h('p', { className: 'w-note' }, 'Fault status is hidden while a scenario is running: diagnosing the fault is part of the exercise.');
+  const hiddenNote = h('p', { className: 'w-note' }, 'Fault status is hidden while a scenario or a practice is running: diagnosing the fault is part of the exercise.');
   const wrap = h('div', {}, hiddenNote, el);
   return {
     el: wrap,
     update() {
-      const running = scenarioState(ctx)?.status === 'running';
+      const p = practiceState(ctx);
+      const running = scenarioState(ctx)?.status === 'running' || Boolean(p && p.status !== 'ended');
       hiddenNote.hidden = !running;
       el.hidden = running;
       if (running) return;

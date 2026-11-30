@@ -48,6 +48,8 @@ export type Widget =
   // Shared game widgets
   | { kind: 'scenario' }
   | { kind: 'scenarioList' }
+  /** Solo hidden-fault practice (C3). */
+  | { kind: 'practice' }
   | { kind: 'faults' }
   | { kind: 'gridSession' }
   | { kind: 'gridForecast' }

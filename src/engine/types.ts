@@ -68,7 +68,18 @@ export type SimEvent =
    * Informational message for the event log. A private message is the
    * instructor's: it is kept from the crew in an instructor-led session.
    */
-  | { kind: 'message'; text: string; private?: boolean };
+  | { kind: 'message'; text: string; private?: boolean; who?: string };
+
+/**
+ * Something that happened, for a debrief: a plant message, or an action by a
+ * person (named in a crew session, unnamed when playing alone).
+ */
+export interface Observed {
+  t: number;
+  kind: 'plant' | 'crew';
+  who?: string;
+  text: string;
+}
 
 export interface StepContext {
   /** Simulation time at the start of this step, seconds. */
@@ -104,6 +115,8 @@ export interface PlantModel<S> {
   command?(state: S, inputs: InputValues, name: string, args: unknown, ctx: StepContext): CommandResult<S> | void;
   /** Optional model-specific catalogue passed to the UI (e.g. scenario and fault lists). */
   extras?(): unknown;
+  /** Optional: told of every plant message and every person's action (the instructor's debrief timeline). */
+  observe?(state: S, entry: Observed): void;
 }
 
 export interface CommandResult<S> {

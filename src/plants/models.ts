@@ -4,7 +4,14 @@ import { withInstructor } from '../sim/instructor/instructor';
 
 /** Each plant comes with the instructor layer (malfunctions, instrument failures). */
 export async function loadPlantModel(id: string): Promise<PlantModel<unknown>> {
-  return withInstructor(await loadBare(id));
+  switch (id) {
+    case 'pwr':
+      return withInstructor(await loadBare(id), (await import('./pwr/instructor')).PWR_INSTRUCTOR);
+    case 'rbmk':
+      return withInstructor(await loadBare(id), (await import('./rbmk/instructor')).RBMK_INSTRUCTOR);
+    default:
+      return withInstructor(await loadBare(id));
+  }
 }
 
 async function loadBare(id: string): Promise<PlantModel<unknown>> {

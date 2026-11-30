@@ -1,4 +1,5 @@
 /** Modern HMI renderers for the theme-agnostic widget descriptions. */
+import { practiceWidget } from './practiceWidget';
 import { csfWidget, proceduresWidget } from './procedureWidgets';
 import type { InputDef, TagDef } from '../../engine/types';
 import type { UiContext } from '../context';
@@ -100,6 +101,8 @@ function renderWidgetInner(w: Widget, ctx: UiContext, trends: TrendRegistry): Re
       return scenarioListWidget(ctx);
     case 'faults':
       return faultsWidget(ctx);
+    case 'practice':
+      return practiceWidget(ctx);
     case 'gridSession':
       return gridSessionWidget(ctx);
     case 'gridForecast':

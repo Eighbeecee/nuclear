@@ -2,6 +2,7 @@ import type {
   InitialCondition,
   InputValue,
   InputValues,
+  Observed,
   PlantModel,
   SimEvent,
   Snapshot,
@@ -168,6 +169,11 @@ export class SimEngine<S> {
     const events: SimEvent[] = [];
     this.runStep(events);
     return events;
+  }
+
+  /** Pass something that happened to the model (for its debrief record). */
+  observe(entry: Omit<Observed, 't'>): void {
+    this.model.observe?.(this.state, { ...entry, t: this.simTime });
   }
 
   readTags(out: TagValues = {}): TagValues {

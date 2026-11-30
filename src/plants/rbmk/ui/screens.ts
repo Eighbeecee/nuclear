@@ -344,6 +344,7 @@ export const SCREENS: Screen[] = [
       { title: 'Tutorials', widgets: [{ kind: 'tutorials' }] },
       { title: 'Current scenario', widgets: [{ kind: 'scenario' }] },
       { title: 'Scenario library', span: 2, widgets: [{ kind: 'scenarioList' }] },
+      { title: 'Hidden-fault practice', widgets: [{ kind: 'practice' }] },
       { title: 'Fault injection (sandbox)', widgets: [{ kind: 'faults' }] },
     ],
   },

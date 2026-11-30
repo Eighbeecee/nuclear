@@ -64,6 +64,20 @@ export function proceduresWidget(ctx: UiContext): Rendered {
       libEl.append(b);
     }
   }
+  // Asking the field operators for a local action (the instructor plays them).
+  const ask = h('input', { type: 'text', className: 'pr-ask', placeholder: 'e.g. check the RCP 1 breaker', maxLength: 200 });
+  const askBtn = h('button', { type: 'button', className: 'w-btn' }, 'Ask the field');
+  const askIt = () => {
+    if (!ask.value.trim()) return;
+    send('field.request', { text: ask.value.trim() });
+    ask.value = '';
+  };
+  askBtn.onclick = askIt;
+  ask.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') askIt();
+  };
+  libEl.append(h('div', { className: 'pr-field' }, h('h3', { className: 'pr-lib-kind' }, 'Field operators'), ask, askBtn, h('small', {}, 'For a local action out in the plant; the instructor answers.')));
   const detail = h('div', { className: 'pr-detail' });
   const el = h('div', { className: 'w-procedures' }, libEl, detail);
   window.addEventListener(OPEN_PROCEDURE, (e) => {

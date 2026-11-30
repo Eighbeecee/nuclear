@@ -49,6 +49,7 @@ const COMMAND_TEXT: Record<string, string> = {
   'proc.goto': 'moved in the procedure',
   'proc.back': 'undid a procedure mark',
   'proc.exit': 'left the procedure',
+  'field.request': 'called the field',
 };
 
 export class SimHub<S> {
@@ -91,7 +92,9 @@ export class SimHub<S> {
       if (st) st.name = msg.name.trim().slice(0, 40);
       return;
     }
-    if (st?.name) this.attribute(st, msg);
+    if (st) this.attribute(st, msg);
+    // A request to the field carries the asker's name.
+    if (msg.type === 'command' && msg.name === 'field.request' && st?.name) msg = { ...msg, args: { ...(msg.args as object), who: st.name } };
     if (msg.type === 'setInput' && st && this.inputDefs.get(msg.id)?.kind === 'button') {
       if (msg.value) st.holds.add(msg.id);
       else st.holds.delete(msg.id);
@@ -116,9 +119,9 @@ export class SimHub<S> {
     return false;
   }
 
-  /** Write a named port's action to the event log. */
+  /** Record a port's action: in the event log if the port is named, and in the model's debrief record. */
   private attribute(st: PortState, msg: ToSim): void {
-    const who = st.name;
+    const say = (text: string) => this.host.note(text, st.name || undefined);
     switch (msg.type) {
       case 'setInput': {
         const def = this.inputDefs.get(msg.id);
@@ -128,21 +131,21 @@ export class SimHub<S> {
           return;
         }
         const text = describeInput(def, msg.value, !st.holds.has(msg.id));
-        if (text) this.host.note(`${who}: ${text}`);
+        if (text) say(text);
         return;
       }
       case 'setTimeScale':
-        return this.host.note(`${who}: speed ${msg.scale}×`);
+        return say(`speed ${msg.scale}×`);
       case 'setPaused':
-        return this.host.note(`${who}: ${msg.paused ? 'paused' : 'resumed'} the simulation`);
+        return say(`${msg.paused ? 'paused' : 'resumed'} the simulation`);
       case 'reset':
-        return this.host.note(`${who}: restarted the plant at ${INITIAL_CONDITION_LABELS[msg.ic]}`);
+        return say(`restarted the plant at ${INITIAL_CONDITION_LABELS[msg.ic]}`);
       case 'load':
-        return this.host.note(`${who}: loaded a saved plant`);
+        return say('loaded a saved plant');
       case 'command': {
         const text = COMMAND_TEXT[msg.name];
         const arg = (msg.args as { id?: unknown } | undefined)?.id;
-        if (text) this.host.note(`${who}: ${text}${typeof arg === 'string' ? ` (${arg})` : ''}`);
+        if (text) say(`${text}${typeof arg === 'string' ? ` (${arg})` : ''}`);
         return;
       }
       default:
@@ -155,7 +158,7 @@ export class SimHub<S> {
       if (nowMs - s.at < SETTLE_MS) continue;
       st.settling.delete(id);
       const def = this.inputDefs.get(id);
-      if (def) this.host.note(`${st.name}: ${def.label} → ${s.value.toFixed(def.precision ?? 0)}${def.unit ? ` ${def.unit}` : ''}`);
+      if (def) this.host.note(`${def.label} → ${s.value.toFixed(def.precision ?? 0)}${def.unit ? ` ${def.unit}` : ''}`, st.name || undefined);
     }
   }
 

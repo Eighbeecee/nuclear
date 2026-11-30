@@ -12,6 +12,6 @@ export const SESSION_CONFIG: SessionConfig = {
   ],
   // Anyone at the desk may acknowledge alarms or trip the reactor.
   // Any operator may keep place in a procedure (the supervisor reads, operators act and mark).
-  openCommands: ['proc.'],
+  openCommands: ['proc.', 'field.'],
   openInputs: ['ALARM.ACK', 'RPS.MANUAL_TRIP'],
 };

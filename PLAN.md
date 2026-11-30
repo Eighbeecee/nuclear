@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0, C1 and C2 are complete; C3 is under way (malfunctions, instrument failures, snapshots and the instructor station are built) (what each has done is under its milestone below).
+**Progress:** C0, C1, C2 and C3 are complete; C4 (grid dispatcher) is next (what each has done is under its milestone below).
 
 ## Milestones: one combined simulator, then crew features (C0–C4)
 
@@ -223,7 +223,7 @@ How real simulator training works: an instructor runs the scenario, and the crew
 - **Remote functions.** The instructor plays the field operators: the crew asks in the chat for a local action (open a drain, rack out a breaker), and the instructor performs it with a realistic delay.
 - **Solo practice.** A *hidden fault* mode where the simulator plays instructor: a random malfunction at a random time, then a graded debrief. It builds on the random faults in grid mode.
 
-**What C3 has built so far.**
+**What C3 built first.**
 - *Decision:* the instructor layer is written once, as a wrapper over any plant model (`sim/instructor/`), rather than moving Unit 1 onto `sim/game` first. Both plants get it through the plant loader.
 - Malfunctions:
   - a plant fault, or an instrument failure (high, low, as is, drift, noise), with severity, ramp, an optional delay and an instructor's note;
@@ -243,7 +243,33 @@ How real simulator training works: an instructor runs the scenario, and the crew
 
   A test checks that no crew frame carries an instructor-only tag or message.
 
-**Still to do in C3:** lesson plans with critical tasks; grading; the debrief timeline and its export; remote functions; solo hidden-fault practice. Alarms acting on failed instruments (a lying gauge raising its own alarm) would need each plant's alarm logic to read indicated values; not yet.
+**C3, completed:**
+- Lesson plans as data (`src/plants/*/instructor.ts`):
+  - starting state, crew briefing, instructor notes, malfunctions;
+  - critical tasks: start on a condition or when a named malfunction takes effect; met on a `done` condition, missed on `fail` or at the time limit; tasks the plant cannot check are marked by the instructor;
+  - the diagnosis procedures.
+
+  Two lessons per unit:
+  - Unit 1: small LOCA; RCP trip with a frozen pressure gauge.
+  - Unit 2: loss of main feed; failed drum level channel.
+
+  A test checks every lesson names real faults, tags, controls and procedures. Tests also play a good crew through a lesson on each unit.
+- Grading (`sim/instructor/grade.ts`): critical tasks, time to diagnose, procedure use with contradicted marks (C2), and how long priority 1 alarms were left flashing (C1, measured once a simulated second).
+- The debrief timeline:
+  - the engine's new `observe` hook tells the model of every plant message and every person's action, named or not; the hub passes actions from unnamed (solo) windows to it too, without logging them;
+  - the instructor layer keeps the timeline in the plant state;
+  - the station merges it with the procedure record, filters it, and exports text or JSON (the full record comes from a save of the plant).
+- The field operators:
+  - `field.request` from any operator;
+  - each plant has a list of local actions (`instr.remote`), mostly clearing a fault, one setting a control; each runs after a realistic delay and is reported to the crew;
+  - free-text replies.
+- Solo hidden-fault practice:
+  - a seeded random fault, or a failure of one of the plant's practice indications, at a random time in a chosen window;
+  - the practice malfunction is hidden: left out of the station's summary, with no messages, and the fault list hidden;
+  - a diagnosis or giving up ends it with a grade;
+  - each plant maps its faults to the procedures expected for them.
+
+**Not done:** alarms acting on failed instruments (a lying gauge raising its own alarm), which would need each plant's alarm logic to read indicated values. More lesson plans can be added as data.
 
 ### C4: grid dispatcher
 

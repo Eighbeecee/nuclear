@@ -82,7 +82,7 @@ export class SimHost<S> {
           this.engine.paused = msg.paused;
           break;
         case 'step':
-          this.pendingEvents.push(...this.engine.stepOnce());
+          this.addEvents(this.engine.stepOnce());
           break;
         case 'reset':
           this.engine.reset(msg.ic);
@@ -105,7 +105,7 @@ export class SimHost<S> {
           break;
         case 'command': {
           const r = this.engine.command(msg.name, msg.args);
-          this.pendingEvents.push(...r.events);
+          this.addEvents(r.events);
           if (r.restarted) this.resetDerived();
           break;
         }
@@ -141,9 +141,21 @@ export class SimHost<S> {
     }
   }
 
-  /** Add a line to the event log (sent with the next frame). */
-  note(text: string): void {
-    this.pendingEvents.push({ kind: 'message', text });
+  /**
+   * A person's action. A named person's goes to the event log ("Anna: Reactor
+   * trip"); every action, named or not, goes to the model's debrief record.
+   */
+  note(text: string, who?: string): void {
+    if (who) this.pendingEvents.push({ kind: 'message', text: `${who}: ${text}`, who });
+    this.engine.observe({ kind: 'crew', who, text });
+  }
+
+  /** Events from the model: to the next frame, and its plant messages to the debrief record. */
+  private addEvents(events: SimEvent[]): void {
+    for (const e of events) {
+      this.pendingEvents.push(e);
+      if (e.kind === 'message' && !e.private) this.engine.observe({ kind: 'plant', text: e.text });
+    }
   }
 
   /** Called periodically by the transport with a monotonic wall clock in ms. */
@@ -151,7 +163,7 @@ export class SimHost<S> {
     if (this.lastTickMs !== undefined) {
       const result = this.engine.advance((nowMs - this.lastTickMs) / 1000);
       this.lagging = result.lagging;
-      if (result.events.length) this.pendingEvents.push(...result.events);
+      if (result.events.length) this.addEvents(result.events);
       if (result.steps) this.autoSnapshot();
     }
     this.lastTickMs = nowMs;

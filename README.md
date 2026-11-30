@@ -66,9 +66,19 @@ A trip lights dozens of windows at once. The alarm panel helps find the one that
 
 The procedures are written for these simulators, in the style of real ones; none is copied from a real plant.
 
+## Hidden-fault practice
+
+**Learn & scenarios → Hidden-fault practice** lets the simulator play instructor when you are on your own:
+
+- Run the plant as usual. At a random time, within the window you choose, something goes wrong: a plant fault or, if you allow it, an instrument that starts to lie.
+- Nothing shows what it was: the fault list is hidden, and no message names it.
+- When you know, pick your diagnosis and press **This is it**, or **Give up** to see the answer.
+- You are graded on the diagnosis, how quickly you made it, procedure use and alarm handling.
+
 ## Instructor station
 
 **Instructor** (key `I`) is the trainer's screen. In a crew session only the host has it.
+
 
 - **Malfunctions:**
   - Either one of the plant's faults or an **instrument failure**. A failed instrument reads high, low or frozen ("as is"), drifts, or turns noisy, so a gauge can lie while the plant is fine.
@@ -85,6 +95,24 @@ The procedures are written for these simulators, in the style of real ones; none
   - **Freeze** stops the plant.
   - A snapshot is taken every five simulated minutes, and the last twelve are kept. **Take a snapshot** adds one by hand.
   - **Go back** returns to a snapshot and carries on from there ("let's try that again from before the leak"). Trends restart from that point, and later snapshots are dropped.
+- **Lesson plans:**
+  - A lesson restarts the plant at its starting state and reads a short briefing to the crew.
+  - It arms its malfunctions and gives the instructor notes on what to watch for.
+  - Each lesson has *critical tasks* with time limits, such as "trip the reactor by hand within 4 minutes of the break". The plant checks most of them as they happen; the instructor marks the ones only a person can judge.
+  - **End lesson and grade** scores the run. Unit 1 has a small LOCA and a pump trip with a frozen pressure gauge; Unit 2 has a loss of main feed and a failed drum level channel.
+- **Grading:** a percentage, with the reason for each line:
+  - critical tasks met or missed;
+  - time to diagnose (from the event to entering the right procedure);
+  - procedure use, including marks the plant contradicted;
+  - alarm handling (how long priority 1 alarms were left flashing).
+- **Field operators:** the instructor plays the people out in the plant.
+  - The crew asks with **Ask the field**, under the procedure library.
+  - The instructor sends a local action (reset a pump breaker, isolate a stuck valve, repair a failed channel). It takes a realistic time, and the crew hears when it is done.
+  - The instructor can also reply with any report ("smell of burning near the switchgear").
+- **Debrief timeline:**
+  - One time axis with what the instructor inserted, what the plant reported, what each person did (by name in a crew session), procedure steps marked, critical tasks and the field.
+  - Filters by kind.
+  - **Export text** or **Export JSON** saves the whole record, with the grade. A *crew copy* leaves out the instructor's lines.
 - **Instructor log:** what was set up, triggered and removed, with times, plus the instructor's own notes for the debrief.
 - **Instructor mode in a crew session** (a rule in the 👥 Crew panel):
   - The host becomes the instructor, and one crew member can be made *shift supervisor*: an operator who may also shelve alarms.
