@@ -106,3 +106,5 @@
 .theme-retro .dg-t.dg-k, .theme-retro .dg-u + .dg-t { fill: #1c1c18; }
 .theme-retro .sc-feedback.ok, .theme-retro .sc-feedback.ok b, .theme-retro .sc-bridge.done b { color: #2f7a3a; }
 .theme-retro .sc-feedback.bad { color: #9a5a00; }
+.dg-curve.dg-diff { stroke: var(--warn); stroke-dasharray: 5 3; }
+.sc-curve .curve.dashed { stroke-dasharray: 5 3; }

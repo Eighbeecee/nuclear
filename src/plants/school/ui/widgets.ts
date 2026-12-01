@@ -11,6 +11,7 @@ import { CHAPTERS, chapterById } from '../../../school/chapters';
 import { bridgeDone, chapterProgress, chapterStatus, loadProgress, PROGRESS_EVENT, setDeeper, updateChapter } from '../../../school/progress';
 import type { Chapter, Question } from '../../../school/types';
 import { voidReactivity } from '../../../school/benches';
+import { BANK_WORTH, rodDiff, rodWorth } from '../../../school/benches2';
 import type { UiContext } from '../../../ui/context';
 import { h, svg } from '../../../ui/dom';
 import type { Widget } from '../../../ui/layout/types';
@@ -62,6 +63,8 @@ export function schoolWidget(w: Widget, ctx: UiContext): Rendered | undefined {
       return ch ? bridges(ch) : undefined;
     case 'modCurve':
       return modCurve(ctx);
+    case 'rodCurve':
+      return rodCurve(ctx);
   }
 }
 
@@ -343,6 +346,45 @@ function modCurve(ctx: UiContext): Rendered {
       const v = ctx.num('MOD.VOID') / 100;
       marker.setAttribute('x1', String(x(v)));
       marker.setAttribute('x2', String(x(v)));
+    },
+  };
+}
+
+// ---------------------------------------------------------------- rods bench chart
+
+function rodCurve(ctx: UiContext): Rendered {
+  const W = 320;
+  const H = 190;
+  const pad = { l: 44, r: 40, t: 10, b: 26 };
+  const x = (f: number) => pad.l + f * (W - pad.l - pad.r);
+  const y = (pcm: number) => pad.t + (1 - pcm / BANK_WORTH) * (H - pad.t - pad.b);
+  const yd = (d: number) => pad.t + (1 - d / 22) * (H - pad.t - pad.b);
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'sc-curve' });
+  for (const pcm of [0, 500, 1000]) root.append(svg('line', { x1: pad.l, x2: W - pad.r, y1: y(pcm), y2: y(pcm), class: 'grid' }), svg('text', { x: pad.l - 4, y: y(pcm) + 3, 'text-anchor': 'end' }, `${pcm}`));
+  for (const d of [0, 10, 20]) root.append(svg('text', { x: W - pad.r + 4, y: yd(d) + 3 }, `${d}`));
+  for (const f of [0, 0.5, 1]) root.append(svg('text', { x: x(f), y: H - 8, 'text-anchor': 'middle' }, `${f * 100} %`));
+  let d1 = '';
+  let d2 = '';
+  for (let k = 0; k <= 40; k++) {
+    const f = k / 40;
+    d1 += `${k ? 'L' : 'M'} ${x(f).toFixed(1)} ${y(rodWorth(f)).toFixed(1)} `;
+    d2 += `${k ? 'L' : 'M'} ${x(f).toFixed(1)} ${yd(rodDiff(f)).toFixed(1)} `;
+  }
+  root.append(svg('path', { d: d1, class: 'curve pwr' }), svg('path', { d: d2, class: 'curve rbmkup dashed' }));
+  const marker = svg('line', { y1: pad.t, y2: H - pad.b, class: 'marker' });
+  root.append(marker);
+  const el = h(
+    'div',
+    { className: 'sc-curve-wrap' },
+    root,
+    h('div', { className: 'sc-legend' }, h('span', { className: 'pwr' }, 'Integral worth, pcm (left)'), h('span', { className: 'rbmkup' }, 'Differential, pcm per % (right)')),
+  );
+  return {
+    el,
+    update() {
+      const f = ctx.num('RODS.INSERT') / 100;
+      marker.setAttribute('x1', String(x(f)));
+      marker.setAttribute('x2', String(x(f)));
     },
   };
 }

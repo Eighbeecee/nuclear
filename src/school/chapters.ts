@@ -1,5 +1,5 @@
 /**
- * Reactor school chapters (C5). Chapters 1–3 are written; the rest are
+ * Reactor school chapters (C5). Chapters 1–6 are written; the rest are
  * listed so the course can be seen whole, and open as they are written.
  *
  * Numbers quoted here are the simulators' own: β = 650 pcm in Unit 1's
@@ -238,11 +238,227 @@ Once critical, the operator lets the period settle at about a minute and power r
       { id: 'b3-rbmk', plant: 'rbmk', tutorial: 'tut-startup', screen: 'reactor', label: 'Unit 2: start-up (tutorial)', text: 'The Unit 2 start-up tutorial: the same approach with rod groups, watching the period. Done when the tutorial is complete.' },
     ],
   },
+  {
+    id: 'control',
+    number: 4,
+    title: 'Control: rods, boron and margins',
+    short: 'Control',
+    question: 'How do operators hold a reactor exactly critical, and how much margin do they keep?',
+    summary: 'Excess reactivity, control rods and their worth, soluble boron, and the margins that keep a reactor safe to stop.',
+    bench: 'rods',
+    cards: [
+      {
+        title: 'More fuel than it needs',
+        text: `A reactor is loaded with enough fuel to run for a year or more. Fresh, that fuel could make k well above 1: the core has *excess reactivity*, several thousand pcm of it.
+
+To hold the reactor exactly critical, something must soak up that excess, and give it back little by little as the fuel burns. That is *control*: putting absorbers into the core (boron, cadmium, hafnium) and taking them out.`,
+      },
+      {
+        title: 'Control rods and their worth',
+        diagram: 'rodworth',
+        text: `A control rod is a column of absorber that moves into the core. Its *worth* is the reactivity it takes away.
+
+A rod's worth is not even along its travel. Neutrons are most plentiful in the middle of the core, so the middle of the rod's travel is worth the most. Near the top and bottom it hardly matters. The worth against insertion is an *S-curve*.
+
+Operators read two things from it: the *integral* worth (all the reactivity of the rod inserted so far) and the *differential* worth (what the next step of insertion is worth).`,
+        deeper: `With a cosine-shaped flux along the core, a rod inserted a fraction f of the height has worth
+W(f) = W_total · (f − sin(2πf) / 2π),
+and the differential worth is dW/df = W_total · (1 − cos 2πf), largest at f = ½.`,
+      },
+      {
+        title: 'Soluble boron: Unit 1',
+        text: `Unit 1 also dissolves *boric acid* in its cooling water. Boron-10 is a strong neutron absorber, and in the water it reaches every part of the core evenly.
+
+- Each ppm of boron is worth about −10 pcm here.
+- At the start of a fuel cycle the water holds well over a thousand ppm. It is diluted step by step as the fuel burns, to near zero at the end.
+- Changing boron is slow (minutes to hours, through the chemical and volume control system), so it handles the slow changes: fuel burn-up and xenon.
+
+The rods handle the quick changes and the trip. Unit 1 has two *shutdown banks*, kept fully out and ready, and four *control banks* that move in an overlapping sequence.`,
+      },
+      {
+        title: 'Rods only: Unit 2',
+        text: `Unit 2 has no boron. Its 211 rods do all the work:
+
+- manual rods (RR), set by the operator;
+- automatic regulators (AR and LAR), which hold power, zone by zone;
+- short absorbers from below (USP), to shape the power along the core's height;
+- emergency rods (AZ), for shutdown.
+
+A core 12 metres across behaves like several loosely joined reactors, so the rods must also hold the power *even* across it. Holding a reactor critical with rods alone means that, at any moment, a good number of them must be partly in the core.`,
+      },
+      {
+        title: 'Margins',
+        text: `Control is also about what is kept in hand.
+
+- **Unit 1** keeps a *shutdown margin*: how far below critical the core would be with every rod in, even assuming the most valuable rod stuck out. It must stay above a limit at all times, and boron is adjusted to keep it.
+- **Unit 2** keeps an *operating reactivity margin* (ORM): the reactivity of the rods that are in the core, counted as an equivalent number of fully inserted manual rods. The limit is 30 rods in the upgraded core, and was 15 in 1986.
+
+The ORM matters twice over. Those rods are what AZ-5 can add most quickly, because they start in the core. And absorber near the fuel channels weakens the positive void effect (chapter 2). On the night of the accident the ORM had fallen to about half its limit.`,
+        deeper: `On the bench: net reactivity = excess − rod worth − boron worth. With the bank half in (500 pcm) and no other change, critical boron = (4000 − 500) / 10 = 350 ppm. Shutdown margin with every rod in (7000 pcm in Unit 1) = 7000 + 10 · ppm − 4000.`,
+      },
+    ],
+    checks: [
+      { id: 'c4-middle', kind: 'choice', text: 'Why is a control rod worth most in the middle of its travel?', options: ['It moves faster there', 'That is where the neutrons are most plentiful', 'The absorber is thicker in the middle'], answer: 1, explain: 'Worth follows the neutron population, which peaks in the middle of the core.' },
+      { id: 'c4-boron', kind: 'number', text: 'On the bench core (4000 pcm excess, −10 pcm/ppm), what boron makes it critical with bank D half in (500 pcm)?', answer: 350, tolerance: 5, unit: 'ppm', explain: '(4000 − 500) / 10 = 350 ppm.' },
+      {
+        id: 'c4-crit',
+        kind: 'bench',
+        text: 'On the bench: make the core critical (within ±25 pcm) with bank D between 40 % and 60 % inserted, and hold it.',
+        check: { all: [{ tag: 'RODS.CRIT', op: '==', value: true }, { tag: 'RODS.INSERT', op: '>=', value: 40 }, { tag: 'RODS.INSERT', op: '<=', value: 60 }] },
+        hold: 3,
+        explain: 'Boron sets the coarse balance; the bank, near the middle of its travel where its worth is greatest, trims it.',
+      },
+      { id: 'c4-orm', kind: 'choice', text: 'Unit 2’s ORM falls below its limit. What has been lost?', options: ['Fuel for the rest of the cycle', 'Rods already in the core: quick shutdown reactivity, and the absorber that tames the void effect', 'Boron'], answer: 1, explain: 'The ORM counts the rods in the core: they are both the fastest shutdown and a brake on the positive void effect.' },
+    ],
+    compare: [
+      { topic: 'Reactivity control', pwr: 'Rods for fast changes, soluble boron for slow ones', rbmk: 'Rods only: manual, automatic regulators, short absorbers, emergency' },
+      { topic: 'Shutdown', pwr: 'Every rod drops in by gravity in a couple of seconds', rbmk: 'AZ-5 drives every rod in: about 12 s (upgraded), 18 s (1986)' },
+      { topic: 'Margin kept', pwr: 'Shutdown margin (subcritical with every rod in)', rbmk: 'Operating reactivity margin: 30 rods (15 in 1986)' },
+    ],
+    bridges: [
+      { id: 'b4-pwr', plant: 'pwr', screen: 'reactor', focus: ['RX.RHO.RODS', 'RX.RHO.BORON'], label: 'Unit 1: rods and boron in the balance', text: 'On Unit 1’s Reactor screen, find the rods’ and the boron’s parts of the reactivity balance, and the bank positions. Withdraw a control bank a few steps and watch its worth change.' },
+      { id: 'b4-rbmk', plant: 'rbmk', tutorial: 'tut-orm', label: 'Unit 2: the ORM (tutorial)', text: 'The Unit 2 ORM tutorial: how the margin is measured, and why it falls after a power reduction. Done when the tutorial is complete.' },
+    ],
+  },
+  {
+    id: 'feedback',
+    number: 5,
+    title: 'Feedback: how the core answers back',
+    short: 'Feedback',
+    question: 'What does the core do by itself when its power or temperature changes?',
+    summary: 'Doppler, moderator and void feedback, the power coefficient, and why a positive one needs holding.',
+    bench: 'feedback',
+    cards: [
+      {
+        title: 'The core answers back',
+        text: `Change a core's power and its temperatures change: the fuel, the water, the amount of steam. Each of those changes the reactivity in turn. That is *feedback*.
+
+A *reactivity coefficient* says how much: pcm per kelvin of fuel temperature, per kelvin of water, per % of steam, or, adding everything up, pcm per % of power, the *power coefficient*.
+
+Negative feedback opposes a change; positive feedback amplifies it. Which one a reactor has decides its character more than anything else.`,
+        deeper: `A power coefficient α_P (pcm per % power) after a step of reactivity ρ: if α_P < 0 the power settles at ΔP = −ρ / α_P above where it started. If α_P > 0 there is no new balance: the power keeps rising until something (a regulator, a trip) stops it.`,
+      },
+      {
+        title: 'Doppler: the fuel’s own brake',
+        text: `When fuel heats up, its uranium-238 atoms jiggle faster. That smears out the narrow energies at which U-238 catches neutrons (the *resonances*), so more neutrons are caught on their way to being slowed down, and reactivity falls.
+
+This *Doppler* effect is negative in both units and acts within a second or two: as fast as the fuel heats. It is the first thing that holds a power surge, in any thermal reactor.`,
+      },
+      {
+        title: 'Water: Unit 1 corrects itself',
+        text: `In Unit 1 the water is the moderator. Warmer water is less dense and moderates less: the *moderator temperature coefficient* is negative, typically −10 to −40 pcm per kelvin. Steam, if it appeared, would be strongly negative (chapter 2).
+
+So Unit 1 follows its turbine by itself. Take more steam and the water returning to the core is cooler; cooler water adds reactivity; power rises to match. Let the water heat up and power falls back. Its power coefficient is negative at every power.`,
+      },
+      {
+        title: 'Steam: Unit 2',
+        text: `In Unit 2 more power makes more steam, and steam *adds* reactivity (chapter 2). Doppler and the hotter fuel push the other way. Which wins depends on the core and on the power:
+
+- In the **upgraded core** the void effect is small; the power coefficient is negative, about −6 pcm per %.
+- In the **1986 core** at full power Doppler just won (about −2 pcm per %). But at low power, with little steam and the fuel cool, the void effect won: about +1 to +2 pcm per % between 5 % and 60 % power. The less absorber in the core (a low ORM), the larger the void effect.`,
+      },
+      {
+        title: 'Holding a positive coefficient',
+        text: `A reactor with a positive power coefficient has no natural balance. Any small rise in power makes more steam, which raises the power further. Its regulators must catch every wander, and its operators must not let it run where that is hard: at low power, with few rods in.
+
+On the bench, three cores start at the same power and get the same small step of reactivity. Unit 1 settles a little higher; the upgraded core settles higher still; at low power the 1986 core keeps climbing until its protection trips it. That is the root of chapter 10's story.`,
+      },
+    ],
+    checks: [
+      { id: 'c5-doppler', kind: 'choice', text: 'The Doppler coefficient is…', options: ['negative in Unit 1, positive in Unit 2', 'negative in both units', 'positive in both units'], answer: 1, explain: 'Hotter fuel catches more neutrons in U-238 resonances: negative, in any uranium-fuelled thermal reactor.' },
+      { id: 'c5-settle', kind: 'number', text: 'A core with a power coefficient of −10 pcm per % gets +30 pcm. How many % does its power rise before it settles?', answer: 3, tolerance: 0.1, unit: '%', explain: 'ΔP = −ρ / α_P = 30 / 10 = 3 %.' },
+      {
+        id: 'c5-trip',
+        kind: 'bench',
+        text: 'On the bench, start at 20 % power and add a +20 pcm step. Watch the three cores until one of them trips.',
+        check: { all: [{ tag: 'FB.U286.TRIP', op: '==', value: true }, { tag: 'FB.P0', op: '==', value: 20 }] },
+        explain: 'At low power the 1986 core’s power coefficient is positive: the power keeps rising until its protection trips it. The other two settle.',
+      },
+      { id: 'c5-lowpower', kind: 'choice', text: 'Why was low power the dangerous place for the 1986 core?', options: ['The pumps were slow', 'There its power coefficient was positive, and more so with few rods in', 'The turbine was disconnected'], answer: 1, explain: 'At low power the void effect beat Doppler, and a low ORM made the void effect larger still.' },
+    ],
+    compare: [
+      { topic: 'Doppler', pwr: 'Negative, fast', rbmk: 'Negative, fast' },
+      { topic: 'Water and steam', pwr: 'Warmer water and steam take reactivity away', rbmk: 'Steam adds reactivity (positive void effect)' },
+      { topic: 'Power coefficient', pwr: 'Strongly negative at every power', rbmk: 'Upgraded core about −6 pcm/%; 1986 core about +2 pcm/% at low power, −2 at full' },
+    ],
+    bridges: [
+      { id: 'b5-rbmk', plant: 'rbmk', screen: 'reactor', focus: ['RX.RHO.VOID', 'RX.RHO.DOPPLER', 'CORE.DESIGN'], label: 'Unit 2: void and Doppler, both cores', text: 'On Unit 2’s Reactor screen, read the void and Doppler parts of the reactivity. Restart at low power with the 1986 core (Core panel) and watch how hard the regulators work to hold it.' },
+      { id: 'b5-pwr', plant: 'pwr', screen: 'reactor', focus: ['RX.MTC', 'RX.DTC'], label: 'Unit 1: its coefficients', text: 'On Unit 1’s Reactor screen, read the moderator temperature and Doppler coefficients. Change the turbine load a little and watch the reactor follow without touching the rods.' },
+    ],
+  },
+  {
+    id: 'heat',
+    number: 6,
+    title: 'Taking the heat away',
+    short: 'Heat removal',
+    question: 'How is the heat carried out of the fuel, and what limits it?',
+    summary: 'From fuel centre to coolant; pressurised and boiling coolant; subcooling and steam quality; the boiling crisis; flow and natural circulation.',
+    bench: 'channel',
+    cards: [
+      {
+        title: 'From the fuel to the water',
+        text: `The heat is made inside the fuel pellets. It must cross the pellet, a thin gas gap and the zirconium-alloy *cladding* before the water can carry it away. Each step costs temperature:
+
+- the fuel centre runs at around 1000 °C, hotter in the hottest rods;
+- the cladding surface sits only a few tens of degrees above the water;
+- the water is near 300 °C.
+
+Two limits follow: the fuel centre must stay well below its melting point (about 2800 °C), and the cladding must stay cool enough to stay strong and gas-tight.`,
+        deeper: `Coolant heat balance: Q = ṁ · Δh, so the enthalpy rise along a channel Δh = Q/ṁ grows with power and falls with flow. Fuel temperature rise is roughly proportional to the linear heat rate (kW per metre of rod).`,
+      },
+      {
+        title: 'Pressurised: Unit 1',
+        text: `Unit 1 keeps its water at 15.5 MPa, about 150 times atmospheric pressure. At that pressure water boils only at 345 °C. The coolant enters the core at about 292 °C and leaves at about 324 °C, still well short of boiling.
+
+The gap between the water's temperature and its boiling point is the *subcooling margin*, one of the first things a Unit 1 operator checks. The steam is made elsewhere, in the steam generators, from a second water circuit.`,
+      },
+      {
+        title: 'Boiling: Unit 2',
+        text: `Unit 2 runs at 7 MPa, where water boils at 286 °C. Water enters each channel at about 270 °C and boils on the way up: by the top, around 14 % of it by mass is steam (the *steam quality*). Drums above the core separate the steam, which goes straight to the turbines.
+
+Boiling carries a great deal of heat per kilogram (the latent heat), which is why a boiling reactor needs less flow for the same power, and why its steam quality, not its temperature, measures how hard a channel is working.`,
+      },
+      {
+        title: 'The boiling crisis',
+        text: `Boiling on the cladding is good for heat transfer, up to a point. Past a *critical heat flux* the bubbles merge into a film of vapour that insulates the surface, and the cladding temperature jumps by hundreds of degrees in seconds.
+
+- In a pressurised core it is called *departure from nucleate boiling* (DNB).
+- In a boiling channel the liquid film on the wall dries out: *dryout*.
+
+Both units are run with a margin to it, which shrinks with more power, less flow, less subcooling or more steam. The bench shows a simple version of that margin: keep it above 1.`,
+        deeper: `The bench's margin is illustrative: nominal margin × √flow × (subcooling factor) × (1 − quality/critical quality) ÷ power, scaled to 1.9 for Unit 1 and 1.5 for Unit 2 at nominal conditions. Real plants use measured correlations for their fuel.`,
+      },
+      {
+        title: 'Flow, and natural circulation',
+        text: `Pumps drive the flow: two reactor coolant pumps in Unit 1 (one per loop), eight main circulation pumps (six running, two on standby) in Unit 2. Lose flow at power and the margin to the boiling crisis collapses within seconds, which is why both units are protected against losing flow at power: Unit 1 trips, Unit 2 cuts its power.
+
+With the pumps stopped, water still moves: hot water rising from the core and cooler water falling back drive *natural circulation*. Both plants are built with their heat sinks (steam generators, drums) above the core so that natural circulation can carry away the decay heat after shutdown (chapter 9).`,
+      },
+    ],
+    checks: [
+      { id: 'c6-subcool', kind: 'number', text: 'At 15.5 MPa water boils at 345 °C. Unit 1’s coolant leaves the core at 324 °C. What is the subcooling margin?', answer: 21, tolerance: 1, unit: 'K', explain: '345 − 324 = 21 K below boiling.' },
+      { id: 'c6-margin', kind: 'choice', text: 'Which raises the margin to the boiling crisis?', options: ['More power', 'Less flow', 'More flow'], answer: 2, explain: 'More flow carries the heat away with less temperature rise and less steam: the margin grows.' },
+      {
+        id: 'c6-dryout',
+        kind: 'bench',
+        text: 'On the bench, choose Unit 2’s channel at 100 % power and lower the flow until the channel dries out.',
+        check: { all: [{ tag: 'CH.CRISIS', op: '==', value: true }, { tag: 'CH.TSAT', op: '<', value: 300 }, { tag: 'CH.POWER', op: '>=', value: 99 }, { tag: 'CH.POWER', op: '<=', value: 101 }] },
+        explain: 'Around 70 % flow the steam quality passes 23 % and the margin falls below 1: the cladding temperature leaps. This is why losing circulation pumps at power matters so much.',
+      },
+      { id: 'c6-pressure', kind: 'choice', text: 'Why does Unit 1’s coolant not boil in the core?', options: ['It flows too fast', 'At 15.5 MPa its boiling point (345 °C) is above the coolant temperature', 'Boron stops it boiling'], answer: 1, explain: 'High pressure raises the boiling point above the core outlet temperature.' },
+    ],
+    compare: [
+      { topic: 'Pressure and temperatures', pwr: '15.5 MPa; 292 °C in, 324 °C out; boils at 345 °C', rbmk: '7 MPa; 270 °C in; boils at 286 °C; about 14 % steam out' },
+      { topic: 'Where the steam is made', pwr: 'In steam generators, from a second circuit', rbmk: 'In the core; separated in drums; straight to the turbines' },
+      { topic: 'Heat-transfer limit', pwr: 'Departure from nucleate boiling (DNB)', rbmk: 'Dryout of the channel wall' },
+    ],
+    bridges: [
+      { id: 'b6-pwr', plant: 'pwr', screen: 'primary', focus: ['CORE.SUBCOOLING'], label: 'Unit 1: the subcooling margin', text: 'On Unit 1’s Primary screen, find the core exit subcooling margin. Lower the pressurizer pressure setpoint a little and watch the margin shrink.' },
+      { id: 'b6-rbmk', plant: 'rbmk', screen: 'circulation', focus: ['LOOP.1.QUALITY', 'LOOP.1.FLOW'], label: 'Unit 2: steam quality and flow', text: 'On Unit 2’s Circulation screen, read the outlet steam quality and the loop flow. Close one pump’s flow valve a little and watch the quality rise.' },
+    ],
+  },
   ...(
     [
-      [4, 'control', 'Control: rods, boron and margins', 'How do operators hold a reactor exactly critical, and how much margin do they keep?'],
-      [5, 'feedback', 'Feedback: how the core answers back', 'What does the core do by itself when its power or temperature changes?'],
-      [6, 'heat', 'Taking the heat away', 'How is the heat carried out of the fuel, and what limits it?'],
       [7, 'grid', 'From steam to the grid', 'How does heat become electricity, and how does a unit follow the grid?'],
       [8, 'poisons', 'Poisons: xenon and samarium', 'Why does a reactor fight back after a power change or a shutdown?'],
       [9, 'decay', 'Decay heat', 'Why does a shut-down reactor still need cooling?'],

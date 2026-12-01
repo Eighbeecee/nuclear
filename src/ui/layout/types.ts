@@ -64,7 +64,7 @@ export type Widget =
   | { kind: 'gridScenarios' }
   // Reactor school (C5)
   /** A part of a chapter: its reading cards, checks, comparison, bridges, or the course overview and bench diagrams. */
-  | { kind: 'school'; part: 'overview' | 'cards' | 'checks' | 'compare' | 'bridges' | 'modCurve'; chapter?: string }
+  | { kind: 'school'; part: 'overview' | 'cards' | 'checks' | 'compare' | 'bridges' | 'modCurve' | 'rodCurve'; chapter?: string }
   // Shared game widgets
   | { kind: 'scenario' }
   | { kind: 'scenarioList' }

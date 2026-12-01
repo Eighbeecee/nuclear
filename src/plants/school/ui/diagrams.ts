@@ -111,6 +111,22 @@ export function diagram(id: DiagramId): SVGSVGElement {
         circle(210, 116, 5, 'dg-neutron'),
         t(268, 120, 'delayed (β)'),
       );
+    case 'rodworth': {
+      const kids: El[] = [];
+      const x = (f: number) => 40 + f * 240;
+      const y = (w: number) => 150 - w * 125;
+      kids.push(svg('line', { x1: 40, y1: 150, x2: 290, y2: 150, class: 'dg-axis' }), svg('line', { x1: 40, y1: 150, x2: 40, y2: 15, class: 'dg-axis' }));
+      let d = '';
+      let dd = '';
+      for (let k = 0; k <= 40; k++) {
+        const f = k / 40;
+        d += `${k ? 'L' : 'M'} ${x(f).toFixed(1)} ${y(f - Math.sin(2 * Math.PI * f) / (2 * Math.PI)).toFixed(1)} `;
+        dd += `${k ? 'L' : 'M'} ${x(f).toFixed(1)} ${y((1 - Math.cos(2 * Math.PI * f)) / 2.2).toFixed(1)} `;
+      }
+      kids.push(svg('path', { d, class: 'dg-curve' }), svg('path', { d: dd, class: 'dg-curve dg-diff' }));
+      kids.push(t(165, 172, 'inserted (top → bottom)'), t(200, 40, 'integral worth'), t(110, 70, 'differential'));
+      return frame(310, 178, ...kids);
+    }
     case 'period': {
       const kids: El[] = [];
       const x = (s: number) => 30 + s * 2.4;

@@ -9,6 +9,7 @@ import { SCREENS as RBMK_SCREENS } from '../../src/plants/rbmk/ui/screens';
 import { DEFAULT_KINETICS } from '../../src/plants/pwr/sim/core/kinetics';
 import { condTags, evalCond } from '../../src/sim/procedures/evaluate';
 import { CHAIN_SOURCE, createSchoolModel, SCHOOL_TAGS, stablePeriod, type SchoolState } from '../../src/school/benches';
+import { BANK_WORTH, CHANNELS, channelState, rodDiff, rodWorth, SCHOOL2_TAGS } from '../../src/school/benches2';
 import { CHAPTERS } from '../../src/school/chapters';
 
 const PLANTS = {
@@ -28,8 +29,8 @@ describe('the course is sound', () => {
       expect(ch.checks.length).toBeGreaterThanOrEqual(2);
       expect(ch.compare.length).toBeGreaterThanOrEqual(2);
       expect(ch.bridges.length).toBeGreaterThanOrEqual(1);
-      expect(['chain', 'moderation', 'kinetics']).toContain(ch.bench);
-      const benchTags = new Set(SCHOOL_TAGS.map((t) => t.id));
+      expect(['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel']).toContain(ch.bench);
+      const benchTags = new Set([...SCHOOL_TAGS, ...SCHOOL2_TAGS].map((t) => t.id));
       const ids = new Set<string>();
       for (const q of ch.checks) {
         expect(ids.has(q.id), q.id).toBe(false);
@@ -130,3 +131,80 @@ describe('the benches', () => {
     expect(b.tags()['KIN.RUNAWAY']).toBe(false);
   });
 });
+
+const benchCheck = (chapter: string, id: string) => {
+  const q = CHAPTERS.find((c) => c.id === chapter)!.checks.find((c) => c.id === id)!;
+  if (q.kind !== 'bench') throw new Error('not a bench check');
+  return q.check;
+};
+
+describe('the stage 2 benches', () => {
+  it('rods: the S-curve, critical boron, the shutdown margin, and the chapter 4 bench check', () => {
+    expect(rodWorth(0)).toBe(0);
+    expect(rodWorth(1)).toBeCloseTo(BANK_WORTH, 6);
+    expect(rodWorth(0.5)).toBeCloseTo(BANK_WORTH / 2, 6);
+    expect(rodDiff(0.5)).toBeGreaterThan(rodDiff(0.1) * 5);
+    const b = bench();
+    b.e.setInput('RODS.INSERT.SET', 50);
+    b.e.setInput('RODS.BORON.SET', 350);
+    b.run(0.1);
+    const t = b.tags();
+    expect(Number(t['RODS.NET'])).toBeCloseTo(0, 6);
+    expect(evalCond(benchCheck('control', 'c4-crit'), t)).toBe(true);
+    expect(Number(t['RODS.SDM'])).toBeCloseTo(7000 + 3500 - 4000, 6);
+    b.e.setInput('RODS.BORON.SET', 300);
+    b.run(0.1);
+    expect(b.tags()['RODS.CRIT']).toBe(false);
+  });
+
+  it('feedback: at 20 % the 1986 core runs away and trips while the others settle; at full power it settles', () => {
+    const b = bench();
+    b.e.setInput('FB.POWER', 20);
+    b.e.setInput('FB.STEP.SET', 20);
+    b.run(0.1);
+    b.e.setInput('FB.ADD', true);
+    b.run(0.1);
+    b.e.setInput('FB.ADD', false);
+    b.run(150);
+    const t = b.tags();
+    expect(evalCond(benchCheck('feedback', 'c5-trip'), t)).toBe(true);
+    expect(Number(t['FB.U1.P'])).toBeCloseTo(20 + 20 / 14.5, 0);
+    expect(Number(t['FB.U2UP.P'])).toBeGreaterThan(21.5);
+    expect(Number(t['FB.U2UP.P'])).toBeLessThan(24);
+    expect(t['FB.U1.TRIP']).toBe(false);
+    // Full power: the 1986 core's coefficient is negative there.
+    b.e.setInput('FB.POWER', 100);
+    b.run(0.1);
+    b.e.setInput('FB.ADD', true);
+    b.run(0.1);
+    b.e.setInput('FB.ADD', false);
+    b.run(300);
+    const u = b.tags();
+    expect(u['FB.U286.TRIP']).toBe(false);
+    expect(Number(u['FB.U286.P'])).toBeGreaterThan(105);
+    expect(Number(u['FB.U286.P'])).toBeLessThan(115);
+  });
+
+  it('channel: nominal temperatures and margins, and the chapter 6 dryout check', () => {
+    const u1 = channelState(CHANNELS[0]!, 1, 1);
+    expect(u1.tout).toBeCloseTo(324.3, 1);
+    expect(u1.tsat).toBeCloseTo(345, 0);
+    expect(u1.subcool).toBeCloseTo(20.5, 0);
+    expect(u1.margin).toBeCloseTo(1.9, 6);
+    expect(u1.crisis).toBe(false);
+    const u2 = channelState(CHANNELS[1]!, 1, 1);
+    expect(u2.quality).toBeCloseTo(0.145, 3);
+    expect(u2.margin).toBeCloseTo(1.5, 6);
+    // More flow, more margin; more power, less.
+    expect(channelState(CHANNELS[0]!, 1, 1.2).margin).toBeGreaterThan(1.9);
+    expect(channelState(CHANNELS[0]!, 1.2, 1).margin).toBeLessThan(1.9);
+    const b = bench();
+    b.e.setInput('CH.TYPE', 1);
+    b.e.setInput('CH.POWER.SET', 100);
+    b.e.setInput('CH.FLOW.SET', 60);
+    b.run(0.1);
+    expect(evalCond(benchCheck('heat', 'c6-dryout'), b.tags())).toBe(true);
+    expect(Number(b.tags()['CH.CLAD'])).toBeGreaterThan(600);
+  });
+});
+

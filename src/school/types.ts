@@ -7,7 +7,7 @@
 import type { Cond } from '../sim/procedures/types';
 
 /** Diagrams the reading view can draw beside a card. */
-export type DiagramId = 'fission' | 'generations' | 'multiplication' | 'moderation' | 'lattices' | 'delayed' | 'period';
+export type DiagramId = 'fission' | 'generations' | 'multiplication' | 'moderation' | 'lattices' | 'delayed' | 'period' | 'rodworth';
 
 export interface Card {
   title: string;

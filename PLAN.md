@@ -445,7 +445,20 @@ A fourth entry on the opening screen, **Reactor school**, for someone who has ne
 - The opening screen has a card each for the grid and the school, and points first-time visitors to the school.
 - Tests: chapter content against the real plants' tags, screens and tutorials; every answer valid; each bench against the physics the text quotes (k^g growth, S/(1 − k), the void effects, the inhour period, the prompt runaway), including the bench checks themselves.
 
-**Next:** stage 2, chapters 4–6 (control, feedback, heat removal), with a rod-worth bench, a two-core feedback bench and a fuel-channel bench.
+**Stage 2 (chapters 4–6).**
+- **Chapter 4, Control: rods, boron and margins.** Bench (`rods`): Unit 1's control bank D (1000 pcm) on the cosine S-curve, with an integral and differential chart; boron at Unit 1's −10 pcm/ppm; a 4000 pcm excess; net reactivity, critical, and the shutdown margin with all 7000 pcm of rods in. Bridges: Unit 1's reactivity balance; Unit 2's ORM tutorial.
+- **Chapter 5, Feedback.** Bench (`feedback`): three cores on their own kinetics, each with a fast Doppler term and a slower moderator/void term.
+  - Coefficients: Unit 1 −14.5 pcm/%; Unit 2 upgraded −6; the 1986 core +2 at low power and −2 at full, from the operator guide.
+  - Result: at 20 % a +20 pcm step trips the 1986 core while the others settle; at full power it settles about 10 % higher.
+- **Chapter 6, Taking the heat away.** Bench (`channel`): one channel of either unit at its own pressure.
+  - Outlet temperature and quality from the IAPWS-97 tables.
+  - Cladding and fuel temperatures.
+  - An illustrative margin to the boiling crisis (1.9 and 1.5 at nominal), which falls with power and rises with flow.
+  - Unit 2's channel dries out near 70 % flow at full power.
+- Checking against the models corrected two claims: Unit 1 has two coolant pumps, and Unit 2 steps its power back on losing a pump rather than tripping.
+- Tests: each bench against the text and against its own check.
+
+**Next:** stage 3, chapters 7–9 (from steam to the grid, xenon and samarium, decay heat).
 
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).
