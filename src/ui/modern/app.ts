@@ -403,6 +403,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   mounted.get('instructor')!.tab.classList.add('sup-only');
   // The grid's own desk has none: each unit desk has its unit's station.
   if (plant().noInstructor) mounted.get('instructor')!.tab.hidden = true;
+  if (plant().noDebug) mounted.get('debug')!.tab.hidden = true;
   mounted.get('debug')!.tab.classList.add('sup-only');
   tabs.append(spanBox);
 

@@ -27,4 +27,5 @@ export const SCHOOL: PlantDef = {
   widgetRefs: () => undefined,
   noInstructor: true,
   noSidebar: true,
+  noDebug: true,
 };

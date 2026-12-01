@@ -25,7 +25,8 @@ export type Widget =
   | { kind: 'slider'; input: string; label?: string; readback?: string }
   /** Push button. Momentary inputs are held while pressed. */
   | { kind: 'button'; input: string; label?: string; style?: 'danger' | 'primary' | 'normal' }
-  | { kind: 'trend'; title: string; pens: Pen[]; unit?: string; min?: number; max?: number; log?: boolean; height?: number }
+  /** `span` (s) fixes this trend's time span; otherwise it follows the window's trend span. */
+  | { kind: 'trend'; title: string; pens: Pen[]; unit?: string; min?: number; max?: number; log?: boolean; height?: number; span?: number }
   /**
    * Plant widgets with bespoke rendering, drawn by the plant (PlantDef). Both
    * plants have a `mimic` and an `axialShape`, each its own.

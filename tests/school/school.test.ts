@@ -10,6 +10,7 @@ import { DEFAULT_KINETICS } from '../../src/plants/pwr/sim/core/kinetics';
 import { condTags, evalCond } from '../../src/sim/procedures/evaluate';
 import { CHAIN_SOURCE, createSchoolModel, SCHOOL_TAGS, stablePeriod, type SchoolState } from '../../src/school/benches';
 import { BANK_WORTH, CHANNELS, channelState, rodDiff, rodWorth, SCHOOL2_TAGS } from '../../src/school/benches2';
+import { decayFraction, droopSettle, SCHOOL3_TAGS, XE_SPEED } from '../../src/school/benches3';
 import { CHAPTERS } from '../../src/school/chapters';
 
 const PLANTS = {
@@ -29,8 +30,8 @@ describe('the course is sound', () => {
       expect(ch.checks.length).toBeGreaterThanOrEqual(2);
       expect(ch.compare.length).toBeGreaterThanOrEqual(2);
       expect(ch.bridges.length).toBeGreaterThanOrEqual(1);
-      expect(['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel']).toContain(ch.bench);
-      const benchTags = new Set([...SCHOOL_TAGS, ...SCHOOL2_TAGS].map((t) => t.id));
+      expect(['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel', 'droop', 'xenon', 'decay']).toContain(ch.bench);
+      const benchTags = new Set([...SCHOOL_TAGS, ...SCHOOL2_TAGS, ...SCHOOL3_TAGS].map((t) => t.id));
       const ids = new Set<string>();
       for (const q of ch.checks) {
         expect(ids.has(q.id), q.id).toBe(false);
@@ -205,6 +206,70 @@ describe('the stage 2 benches', () => {
     b.run(0.1);
     expect(evalCond(benchCheck('heat', 'c6-dryout'), b.tags())).toBe(true);
     expect(Number(b.tags()['CH.CLAD'])).toBeGreaterThan(600);
+  });
+});
+
+describe('the stage 3 benches', () => {
+  it('droop: the settled deviation matches the formula, with and without governors, and the chapter 7 check', () => {
+    expect(droopSettle(100, 0.05)).toBeCloseTo(-0.12, 2);
+    expect(droopSettle(100, 0)).toBeLessThan(-2);
+    const b = bench();
+    b.e.setInput('CY.STEP.SET', 100);
+    b.run(60);
+    const t = b.tags();
+    expect(Number(t['CY.FREQ'])).toBeCloseTo(50 + droopSettle(100, 0.05), 2);
+    expect(evalCond(benchCheck('grid', 'c7-droop'), t)).toBe(true);
+    // Each unit shares the step in proportion to its rating, and needs three times as much heat.
+    const d1 = Number(t['CY.U1.MWE']) - 800;
+    const d2 = Number(t['CY.U2.MWE']) - 780;
+    expect(d1 / d2).toBeCloseTo(1000 / 971, 1);
+    expect(Number(t['CY.U1.MWT']) / Number(t['CY.U1.MWE'])).toBeCloseTo(1 / 0.332, 3);
+  });
+
+  it('xenon: after a shutdown it peaks around 8–11 hours at about twice its operating worth, with an iodine pit', () => {
+    const b = bench();
+    b.e.setInput('XE.POWER.SET', 0);
+    let peak = 0;
+    let peakH = 0;
+    let pitStart: number | undefined;
+    let pitEnd: number | undefined;
+    for (let k = 0; k < (72 * 3600) / XE_SPEED / 0.5; k++) {
+      b.run(0.5);
+      const t = b.tags();
+      const h = Number(t['XE.HOURS']);
+      const w = -Number(t['XE.WORTH']);
+      if (w > peak) {
+        peak = w;
+        peakH = h;
+      }
+      if (!t['XE.CANSTART'] && pitStart === undefined) pitStart = h;
+      if (t['XE.CANSTART'] && pitStart !== undefined && pitEnd === undefined) pitEnd = h;
+      if (pitStart !== undefined && pitEnd === undefined && k % 20 === 0) expect(evalCond(benchCheck('poisons', 'c8-pit'), t)).toBe(true);
+    }
+    expect(peakH).toBeGreaterThan(7);
+    expect(peakH).toBeLessThan(12);
+    expect(peak / 2700).toBeGreaterThan(1.6);
+    expect(peak / 2700).toBeLessThan(2.2);
+    expect(pitStart).toBeDefined();
+    expect(pitEnd! - pitStart!).toBeGreaterThan(4);
+    // Samarium rises after the shutdown and stays.
+    expect(-Number(b.tags()['XE.SM'])).toBeGreaterThan(780);
+  });
+
+  it('decay heat: the figures quoted in chapter 9, and the chapter 9 check', () => {
+    expect(decayFraction(60) * 100).toBeCloseTo(2.5, 0);
+    expect(decayFraction(3600) * 100).toBeCloseTo(1.0, 1);
+    expect(decayFraction(86400) * 100).toBeCloseTo(0.45, 1);
+    expect(decayFraction(7 * 86400) * 100).toBeCloseTo(0.24, 1);
+    const b = bench();
+    b.e.setInput('DH.SPEED', 3600);
+    b.run(1);
+    const t1 = b.tags();
+    expect(Number(t1['DH.MW1'])).toBeCloseTo(30, -1);
+    expect(Number(t1['DH.HEATUP'])).toBeCloseTo(23, -1);
+    expect(Number(t1['DH.BOILOFF'])).toBeCloseTo(5.2, 0);
+    b.run(24);
+    expect(evalCond(benchCheck('decay', 'c9-day'), b.tags())).toBe(true);
   });
 });
 

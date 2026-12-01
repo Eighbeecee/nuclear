@@ -1,5 +1,5 @@
 /**
- * Reactor school chapters (C5). Chapters 1–6 are written; the rest are
+ * Reactor school chapters (C5). Chapters 1–9 are written; the rest are
  * listed so the course can be seen whole, and open as they are written.
  *
  * Numbers quoted here are the simulators' own: β = 650 pcm in Unit 1's
@@ -457,11 +457,230 @@ With the pumps stopped, water still moves: hot water rising from the core and co
       { id: 'b6-rbmk', plant: 'rbmk', screen: 'circulation', focus: ['LOOP.1.QUALITY', 'LOOP.1.FLOW'], label: 'Unit 2: steam quality and flow', text: 'On Unit 2’s Circulation screen, read the outlet steam quality and the loop flow. Close one pump’s flow valve a little and watch the quality rise.' },
     ],
   },
+  {
+    id: 'grid',
+    number: 7,
+    title: 'From steam to the grid',
+    short: 'To the grid',
+    question: 'How does heat become electricity, and how does a unit follow the grid?',
+    summary: 'The steam cycle, efficiency, the grid’s frequency, governors and droop, and following load.',
+    bench: 'droop',
+    cards: [
+      {
+        title: 'Heat into work',
+        text: `A nuclear plant is a steam plant: the reactor is its boiler. Steam spins a turbine, the turbine turns a generator, and the spent steam is condensed back to water in a *condenser*, cooled by a river, the sea or cooling towers, and pumped back to be heated again.
+
+- **Unit 1** makes its steam in two steam generators, at about 6.8 MPa, from a second water circuit that never touches the core.
+- **Unit 2** sends steam from its drums straight to two turbines (a *direct cycle*), so its turbine hall is part of the radioactive circuit.`,
+      },
+      {
+        title: 'Why only a third',
+        text: `Unit 1 makes about 996 MW of electricity from 3000 MW of heat: an *efficiency* of about 33 %. Unit 2 makes about 971 MW from 3200 MW, about 30 %. The rest, around two thirds, leaves through the condenser as warm water.
+
+This is not waste through carelessness. A heat engine can only turn part of its heat into work, and the cooler its steam compared with its condenser, the smaller that part. Water-cooled reactors make relatively cool steam (under 300 °C), so their efficiency is lower than a coal or gas plant's.`,
+        deeper: `The upper limit is the Carnot efficiency, 1 − T_cold/T_hot in kelvin. With steam at about 285 °C (558 K) and a condenser at about 35 °C (308 K): 1 − 308/558 ≈ 45 %. Real cycles reach about three quarters of that.`,
+      },
+      {
+        title: 'One machine the size of a country',
+        text: `Every generator on a grid turns in step, at the grid's *frequency*: 50 Hz in Europe and most of Asia, 60 Hz in the Americas. That is why Unit 1's turbine turns at 1800 rpm and Unit 2's at 3000 rpm: each is matched to its grid.
+
+If customers suddenly use more power than the generators make, the difference is drawn from the spinning machines themselves. They slow down, and the frequency falls. Frequency is the grid's balance meter, read everywhere at once.`,
+      },
+      {
+        title: 'Governors and droop',
+        diagram: 'droop',
+        text: `Each turbine's *governor* answers a frequency change by opening or closing its steam valves. With a *droop* of 5 %, a 5 % fall in frequency (2.5 Hz at 50 Hz) would open the valves by the unit's whole rating; a 0.1 Hz fall opens them by 4 %.
+
+Every unit with a governor shares the load change in proportion to its size, within seconds. The frequency then settles a little low. The grid's control centre (this chapter's bridge) brings it back by raising the units' setpoints: this is *automatic generation control*.
+
+In the real plants, Unit 1's governor does this. Unit 2 usually runs its turbines on *pressure* control (the turbines take whatever steam the reactor makes), so it hardly answers frequency at all. The bench gives both units a governor to show the principle.`,
+        deeper: `In steady state a load step ΔP is shared by the governors (Σ rating/R) and the load's own damping (D · load):
+Δf/f₀ = −ΔP / (Σ Pᵣ/R + D · P_L).
+On the bench, +100 MW with 5 % droop settles about 0.12 Hz low; with no governors it would sag over 2 Hz.`,
+      },
+      {
+        title: 'Following the load, reactor and all',
+        text: `A turbine that takes more steam needs a reactor that makes more heat.
+
+- **Unit 1** follows by itself: more steam cools the water returning to the core; the negative moderator coefficient adds reactivity; the rods trim the average temperature back to its programme.
+- **Unit 2** is driven the other way round: the operator (or the regulator) raises the reactor power setpoint, and the turbines take the extra steam to hold the pressure.
+
+Either way, each MW of electricity needs about three MW of heat from the core.`,
+      },
+    ],
+    checks: [
+      { id: 'c7-eff', kind: 'number', text: 'Unit 1 makes 996 MW of electricity from 3000 MW of heat. What is its efficiency, in %?', answer: 33.2, tolerance: 0.5, unit: '%', explain: '996 / 3000 = 0.332, about 33 %.' },
+      { id: 'c7-freq', kind: 'choice', text: 'Customers suddenly use more power than the generators make. What happens first?', options: ['The voltage rises', 'The machines slow down and the frequency falls', 'Nothing until a dispatcher acts'], answer: 1, explain: 'The difference comes from the spinning machines’ energy, so they slow: frequency falls.' },
+      {
+        id: 'c7-droop',
+        kind: 'bench',
+        text: 'On the bench, with 5 % droop, add 100 MW of load and let the frequency settle.',
+        check: { all: [{ tag: 'CY.DROOPV', op: '==', value: 5 }, { tag: 'CY.LOAD', op: '>=', value: 1670 }, { tag: 'CY.DEV', op: '<=', value: -0.1 }, { tag: 'CY.DEV', op: '>=', value: -0.14 }] },
+        hold: 5,
+        explain: 'About 0.12 Hz low: both governors share the 100 MW. Now set droop to Off and start again: without governors only the load’s own damping holds it, over 2 Hz down.',
+      },
+      { id: 'c7-droopdef', kind: 'choice', text: 'A unit has 5 % droop. The frequency falls by 1 %. Its governor raises output by…', options: ['1 % of its rating', '5 % of its rating', '20 % of its rating'], answer: 2, explain: 'A 5 % fall would mean 100 %; a 1 % fall is a fifth of that: 20 %.' },
+    ],
+    compare: [
+      { topic: 'Steam', pwr: 'Made in steam generators from a second circuit (about 6.8 MPa)', rbmk: 'Made in the core, separated in drums, sent straight to the turbines' },
+      { topic: 'Turbines and grid', pwr: 'One turbine, 1800 rpm, 60 Hz', rbmk: 'Two turbines, 3000 rpm, 50 Hz' },
+      { topic: 'Efficiency', pwr: 'About 33 %', rbmk: 'About 30 %' },
+      { topic: 'Answer to frequency', pwr: 'Turbine governor with droop; the reactor follows', rbmk: 'Turbines usually on pressure control: little direct answer' },
+    ],
+    bridges: [
+      { id: 'b7-grid', plant: 'grid', tutorial: 'dispatcher-basics', label: 'The grid: the dispatcher’s job (tutorial)', text: 'The grid control centre’s tutorial: both units on one grid, with frequency, governors, AGC and orders to the units. Done when the tutorial is complete.' },
+      { id: 'b7-pwr', plant: 'pwr', screen: 'secondary', focus: ['GEN.MWE'], label: 'Unit 1: load and the reactor', text: 'On Unit 1’s Secondary screen, change the turbine load setpoint by 50 MW and watch the reactor follow on its own.' },
+    ],
+  },
+  {
+    id: 'poisons',
+    number: 8,
+    title: 'Poisons: xenon and samarium',
+    short: 'Xenon',
+    question: 'Why does a reactor fight back after a power change or a shutdown?',
+    summary: 'Fission products that absorb neutrons; xenon after a power change; the iodine pit; samarium; xenon across a large core.',
+    bench: 'xenon',
+    cards: [
+      {
+        title: 'Ash that absorbs neutrons',
+        text: `Fission leaves fragments behind, hundreds of different nuclei. A few of them are fierce neutron absorbers, and as they build up in the fuel they take reactivity away. Two matter to an operator: *xenon-135* and *samarium-149*.
+
+Xenon-135 is the strongest absorber known: a neutron passing near it is millions of times more likely to be caught than by uranium-238. At full power it holds about 2700 pcm of Unit 1's reactivity.`,
+      },
+      {
+        title: 'Where xenon comes from, and where it goes',
+        diagram: 'xenon',
+        text: `Very little xenon comes straight from fission. Most comes from *iodine-135*, which fission makes plentifully and which decays into xenon with a half-life of about 6.6 hours.
+
+Xenon is removed two ways: it decays itself (half-life about 9.2 hours), and at power it is *burned*, turned into harmless xenon-136 by catching a neutron. At full power the burning dominates.
+
+So xenon's level is a race between iodine feeding it and neutrons burning it. Change the power, and the race takes hours to settle.`,
+        deeper: `dI/dt = γ_I F − λ_I I
+dXe/dt = γ_Xe F + λ_I I − λ_Xe Xe − σφ F Xe
+with F the fission rate, λ the decay constants (I: 6.6 h, Xe: 9.2 h half-lives) and σφ the burn-out rate at full power. The bench uses Unit 1's own equations and data.`,
+      },
+      {
+        title: 'After a shutdown: the iodine pit',
+        text: `Shut the reactor down and the burning stops at once, but the iodine already made keeps decaying into xenon for hours. Xenon climbs to a peak around 8 to 11 hours after a shutdown from full power, at about twice its operating level, then decays away over two or three days.
+
+If the extra xenon is more than the reactivity the operators have in hand, the reactor *cannot be restarted* until it decays: the *iodine pit* (or xenon dead time). It is worst late in a fuel cycle, when little excess is left.
+
+Restart early, before the peak, and the climbing xenon must be chased with rods or boron as power comes up.`,
+      },
+      {
+        title: 'After a power cut: the ORM falls',
+        text: `Lower the power and the same happens, more gently: less burning, so xenon rises for several hours before settling at its new, lower level. The operators must withdraw rods (or dilute boron) to hold power while it rises.
+
+In Unit 2 that withdrawal comes straight out of the *operating reactivity margin* (chapter 4). On 25 April 1986 the reactor was held at half power for about nine hours, then lowered further for the test. Xenon built up, the operators pulled rods to fight it, and the ORM fell far below its limit: the core was left with few rods in, a strong positive void effect, and little to stop it.`,
+      },
+      {
+        title: 'Samarium, and xenon across a big core',
+        text: `*Samarium-149* comes from promethium-149 (half-life about 53 hours), and it is stable: it is only removed by burning at power. It settles at a level that does not depend on the power. After a shutdown it rises by a few hundred pcm and stays there until the reactor runs again.
+
+Xenon can also move *around* a large core. If one region runs a little hotter, it burns its xenon faster, which makes it hotter still, while the cooler region gathers xenon. The power can slosh from end to end over a day or so: a *xenon oscillation*. Unit 1 watches it along the core's height (axial offset). Unit 2, 12 metres across, watches it zone by zone, and its local regulators hold it.`,
+      },
+    ],
+    checks: [
+      { id: 'c8-why', kind: 'choice', text: 'Why does xenon rise after a shutdown?', options: ['Fission makes more of it at low power', 'Iodine keeps decaying into it, and nothing burns it any more', 'The coolant cools down'], answer: 1, explain: 'Iodine-135 made at power keeps feeding xenon, and without neutrons nothing burns it.' },
+      { id: 'c8-peak', kind: 'choice', text: 'About when does xenon peak after a shutdown from full power?', options: ['Within an hour', 'About 8 to 11 hours later', 'After a week'], answer: 1, explain: 'Iodine (6.6 h) feeds xenon faster than it decays (9.2 h) for most of a day; the peak comes around 8–11 hours.' },
+      {
+        id: 'c8-pit',
+        kind: 'bench',
+        text: 'On the bench, start steady at full power, then shut the reactor down (power 0 %) and run the clock until a restart is no longer possible.',
+        check: { all: [{ tag: 'XE.CANSTART', op: '==', value: false }, { tag: 'XE.POWER', op: '==', value: 0 }] },
+        explain: 'A few hours after the shutdown the extra xenon outweighs the reactivity in hand: the iodine pit. Keep the clock running: it opens again after half a day or so.',
+      },
+      { id: 'c8-orm', kind: 'choice', text: 'Unit 2’s power is lowered and held there. What happens to its ORM over the next hours?', options: ['It rises, as xenon burns away', 'It falls, as rods are withdrawn to fight the rising xenon', 'It does not change'], answer: 1, explain: 'Xenon rises after a power cut; holding power means pulling rods, which is the margin.' },
+    ],
+    compare: [
+      { topic: 'Xenon at full power', pwr: 'About 2700 pcm', rbmk: 'Several thousand pcm; read through the ORM' },
+      { topic: 'Fighting xenon', pwr: 'Boron dilution and rods', rbmk: 'Rods only: the ORM falls' },
+      { topic: 'Xenon moving in the core', pwr: 'Axial oscillations; axial offset kept in a band', rbmk: 'Zone-to-zone oscillations; local automatic regulators' },
+    ],
+    bridges: [
+      { id: 'b8-rbmk', plant: 'rbmk', tutorial: 'tut-orm', label: 'Unit 2: xenon and the ORM (tutorial)', text: 'The Unit 2 ORM tutorial: lower the power and watch the margin fall as xenon builds. Done when the tutorial is complete.' },
+      { id: 'b8-pwr', plant: 'pwr', screen: 'reactor', focus: ['RX.RHO.XENON', 'RX.XENON.REL'], label: 'Unit 1: xenon in the balance', text: 'On Unit 1’s Reactor screen, find xenon in the reactivity balance. Lower the turbine load by a fifth, speed time up, and watch xenon rise for hours before it settles.' },
+    ],
+  },
+  {
+    id: 'decay',
+    number: 9,
+    title: 'Decay heat',
+    short: 'Decay heat',
+    question: 'Why does a shut-down reactor still need cooling?',
+    summary: 'Radioactive fission products keep heating the fuel after shutdown: how much, for how long, and how both units remove it.',
+    bench: 'decay',
+    cards: [
+      {
+        title: 'The fire you cannot put out',
+        text: `Stopping the chain reaction stops fission within seconds. It does not stop the heat.
+
+The fission fragments are radioactive, and their decay releases energy, around 6 % of the reactor's power while it runs. After shutdown that *decay heat* carries on, falling as the short-lived fragments die away, but never stopping all at once.`,
+      },
+      {
+        title: 'How much, and for how long',
+        diagram: 'decay',
+        text: `After a shutdown from long running at full power:
+
+- after a minute, about 2.5 % of full power;
+- after an hour, about 1 %;
+- after a day, about 0.45 %;
+- after a week, about 0.25 %.
+
+That sounds small. But 1 % of Unit 1's 3000 MW is 30 MW an hour after shutdown: as much as ten thousand electric kettles, all switched on, in one pressure vessel.`,
+        deeper: `The bench uses the plants' eight decay-heat groups, D = Σ aₖ e^(−λₖ t), fitted to the Way–Wigner curve P/P₀ ≈ 0.066 · t^(−0.2) for long operation. The groups are good to about a month; real decay heat continues for years at lower levels.`,
+      },
+      {
+        title: 'Unit 1: where the heat goes',
+        text: `In Unit 1 the decay heat goes to the steam generators, by forced or natural circulation.
+
+- The steam is dumped to the condenser, or to the air through relief valves.
+- The steam generators are kept fed by the *auxiliary feedwater* pumps.
+- Once the plant is cooler and depressurised, the *residual heat removal* system takes over.
+
+If the steam generators can no longer take the heat (chapter 10), the emergency procedures restore a *heat sink* before anything else.`,
+      },
+      {
+        title: 'Unit 2: where the heat goes',
+        text: `In Unit 2 the decay heat boils water in the channels as it does at power, but far less of it.
+
+- The steam goes to the condenser through the BRU-K valves, or to the air through the BRU-A valves.
+- The drums are kept fed, by the *emergency feed* pumps if the main ones are lost.
+- Circulation carries on by the pumps or by natural circulation.
+
+The *emergency core cooling* system can flood the channels directly. In both units the long-term goal is the same: cool, and keep cool, for days.`,
+      },
+      {
+        title: 'When cooling is lost',
+        text: `The serious accidents at water reactors have come from decay heat with nowhere to go. In 1979 at Three Mile Island a stuck relief valve let the coolant out while operators, misreading the plant, cut back the cooling water: much of the core melted. In 2011 at Fukushima Daiichi the reactors shut down safely in the earthquake, but the tsunami took away the power for cooling, and three cores melted in the days that followed.
+
+The bench shows the scale: an hour after shutdown, Unit 1's decay heat would bring 250 tonnes of water from 60 °C to boiling in about 23 minutes, and boil it all away in about five hours. Every hour of cooling buys time: a week later the same water lasts about a day.`,
+      },
+    ],
+    checks: [
+      { id: 'c9-mw', kind: 'number', text: 'An hour after shutdown decay heat is about 1 % of full power. How many MW is that for Unit 1 (3000 MW)?', answer: 30, tolerance: 2, unit: 'MW', explain: '1 % of 3000 MW = 30 MW.' },
+      { id: 'c9-why', kind: 'choice', text: 'Why can’t cooling stop when the chain reaction does?', options: ['The coolant stays hot', 'Radioactive fission products keep releasing heat', 'The control rods heat up'], answer: 1, explain: 'Decay heat from the fission products continues: about 1 % after an hour.' },
+      {
+        id: 'c9-day',
+        kind: 'bench',
+        text: 'On the bench, run the clock to one day after shutdown (set the clock to 1 s = 1 h).',
+        check: { tag: 'DH.HOURS', op: '>=', value: 24 },
+        explain: 'About 0.45 %: 13.5 MW in Unit 1, still enough to boil off 250 tonnes of water in about half a day.',
+      },
+      { id: 'c9-sink', kind: 'choice', text: 'Unit 1’s turbine has tripped. Where does the decay heat go?', options: ['Into the turbine', 'Steam generators fed by auxiliary feedwater, dumping steam to the condenser or the air', 'Nowhere: it is too small to matter'], answer: 1, explain: 'The steam generators remain the heat sink, fed by auxiliary feedwater, with the steam dumped.' },
+    ],
+    compare: [
+      { topic: 'A minute after shutdown', pwr: 'About 77 MW (2.5 % of 3000)', rbmk: 'About 82 MW (2.5 % of 3200)' },
+      { topic: 'Heat sink after a trip', pwr: 'Steam generators: auxiliary feedwater, steam dumps or relief valves', rbmk: 'Drums and channels: emergency feed, BRU-K or BRU-A' },
+      { topic: 'Long term', pwr: 'Residual heat removal system', rbmk: 'Cooldown circuit; emergency core cooling if needed' },
+    ],
+    bridges: [
+      { id: 'b9-pwr', plant: 'pwr', tutorial: 'tut-shutdown', label: 'Unit 1: shutdown and cooldown (tutorial)', text: 'The Unit 1 shutdown tutorial: bring the reactor down and keep removing the decay heat. Done when the tutorial is complete.' },
+      { id: 'b9-rbmk', plant: 'rbmk', screen: 'reactor', focus: ['CORE.DECAY_HEAT.MW'], label: 'Unit 2: decay heat after a trip', text: 'On Unit 2, press AZ-5 at full power and watch the decay heat on the Reactor screen fall over the following hour, while emergency feed keeps the drums supplied.' },
+    ],
+  },
   ...(
     [
-      [7, 'grid', 'From steam to the grid', 'How does heat become electricity, and how does a unit follow the grid?'],
-      [8, 'poisons', 'Poisons: xenon and samarium', 'Why does a reactor fight back after a power change or a shutdown?'],
-      [9, 'decay', 'Decay heat', 'Why does a shut-down reactor still need cooling?'],
       [10, 'safety', 'Safety: defence in depth, and 1986', 'How are the barriers kept, and what went wrong at Unit 4?'],
       [11, 'operator', 'At the controls', 'How does an operator run a plant, from a full shift to the final check?'],
     ] as const

@@ -20,6 +20,7 @@ import { DEFAULT_KINETICS, inhourOmega, kineticsEquilibrium, stepKinetics, type 
 import { BETA_EFF as RBMK_BETA, BETA_I as RBMK_BETA_I, DELAYED_LAMBDA as RBMK_LAMBDA, LAMBDA_PROMPT as RBMK_GEN_TIME } from '../plants/rbmk/sim/params';
 import { DESIGNS } from '../plants/rbmk/sim/params';
 import { newSchool2, readSchool2, SCHOOL2_INPUTS, SCHOOL2_TAGS, stepSchool2, type School2State } from './benches2';
+import { newSchool3, readSchool3, SCHOOL3_INPUTS, SCHOOL3_TAGS, stepSchool3, type School3State } from './benches3';
 
 export const SCHOOL_MODEL_ID = 'school-benches';
 
@@ -38,7 +39,7 @@ const kineticsFor = (fuel: number): KineticsParams => (fuel === 1 ? UNIT2_KINETI
 /** Above this relative power the kinetics bench stops: the point of the lesson has been made. */
 const KIN_MAX = 1e6;
 
-export interface SchoolState extends Partial<School2State> {
+export interface SchoolState extends Partial<School2State>, Partial<School3State> {
   /** The controls as of the last step (`read` has no inputs of its own). */
   ctl: { k: number; void: number; rho: number };
   chain: { n: number; gen: number; timer: number; prevReset: boolean };
@@ -112,6 +113,7 @@ function newState(): SchoolState {
     chain: { n: CHAIN_START, gen: 0, timer: 0, prevReset: false },
     kin: { k: kineticsEquilibrium(1), fuel: 0, delayed: true, runaway: false, prevReset: false },
     ...newSchool2(),
+    ...newSchool3(),
   };
 }
 
@@ -120,8 +122,8 @@ export function createSchoolModel(): PlantModel<SchoolState> {
     id: SCHOOL_MODEL_ID,
     name: 'Reactor school',
     dt: 0.05,
-    tags: [...SCHOOL_TAGS, ...SCHOOL2_TAGS],
-    inputs: [...SCHOOL_INPUTS, ...SCHOOL2_INPUTS],
+    tags: [...SCHOOL_TAGS, ...SCHOOL2_TAGS, ...SCHOOL3_TAGS],
+    inputs: [...SCHOOL_INPUTS, ...SCHOOL2_INPUTS, ...SCHOOL3_INPUTS],
     initialConditions: ['cold-shutdown'],
     defaultInitialCondition: 'cold-shutdown',
     init: () => newState(),
@@ -132,17 +134,20 @@ export function createSchoolModel(): PlantModel<SchoolState> {
       // Saves from before stage 2 lack these benches.
       if (!s.feedback || !s.ctl2) Object.assign(s, newSchool2());
       stepSchool2(s as SchoolState & School2State, inputs, dt);
+      if (!s.droop || !s.xenon || !s.decay || !s.ctl3) Object.assign(s, newSchool3());
+      stepSchool3(s as SchoolState & School3State, inputs, dt);
     },
     read(s, out) {
       readSchool(s, out);
       readSchool2((s.feedback && s.ctl2 ? s : { ...s, ...newSchool2() }) as School2State, out);
+      readSchool3((s.droop && s.xenon && s.decay && s.ctl3 ? s : { ...s, ...newSchool3() }) as School3State, out);
     },
     command(s, _inputs, name) {
       if (name === 'chain.reset') return void (s.chain = newState().chain);
       if (name === 'kin.reset') return void (s.kin = { ...newState().kin, fuel: s.kin.fuel });
       throw new Error(`Unknown command: ${name}`);
     },
-    extras: () => ({ benches: ['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel'] }),
+    extras: () => ({ benches: ['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel', 'droop', 'xenon', 'decay'] }),
   };
 }
 

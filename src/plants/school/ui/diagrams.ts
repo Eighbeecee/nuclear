@@ -127,6 +127,49 @@ export function diagram(id: DiagramId): SVGSVGElement {
       kids.push(t(165, 172, 'inserted (top → bottom)'), t(200, 40, 'integral worth'), t(110, 70, 'differential'));
       return frame(310, 178, ...kids);
     }
+    case 'droop': {
+      const kids: El[] = [];
+      kids.push(svg('line', { x1: 40, y1: 150, x2: 290, y2: 150, class: 'dg-axis' }), svg('line', { x1: 40, y1: 150, x2: 40, y2: 15, class: 'dg-axis' }));
+      kids.push(svg('line', { x1: 40, y1: 40, x2: 280, y2: 140, class: 'dg-curve' }));
+      kids.push(svg('line', { x1: 40, y1: 40, x2: 280, y2: 40, class: 'dg-crit' }), t(250, 34, 'nominal frequency'));
+      kids.push(svg('circle', { cx: 160, cy: 90, r: 4, class: 'dg-neutron' }), svg('line', { x1: 160, y1: 90, x2: 160, y2: 150, class: 'dg-n dg-slow' }), svg('line', { x1: 40, y1: 90, x2: 160, y2: 90, class: 'dg-n dg-slow' }));
+      kids.push(t(165, 172, 'unit output →'), t(24, 95, 'f'), t(205, 82, 'lower f, more output'));
+      return frame(310, 178, ...kids);
+    }
+    case 'xenon':
+      return frame(
+        320,
+        130,
+        t(40, 20, 'fission'),
+        arrow(40, 28, 40, 52),
+        circle(40, 70, 16, 'dg-u'),
+        t(40, 74, 'I-135'),
+        arrow(58, 70, 130, 70),
+        t(94, 62, '6.6 h'),
+        circle(150, 70, 18, 'dg-frag-c'),
+        t(150, 74, 'Xe-135'),
+        arrow(168, 60, 240, 30),
+        t(270, 28, 'decay (9.2 h)'),
+        arrow(168, 80, 240, 110),
+        t(272, 118, 'burned at power'),
+        arrow(80, 30, 136, 54, 'dg-n dg-slow'),
+        t(104, 26, 'a little directly'),
+      );
+    case 'decay': {
+      const kids: El[] = [];
+      const x = (s: number) => 40 + (Math.log10(s) / 6) * 250;
+      const y = (pct: number) => 150 - (pct / 6.5) * 130;
+      kids.push(svg('line', { x1: 40, y1: 150, x2: 295, y2: 150, class: 'dg-axis' }), svg('line', { x1: 40, y1: 150, x2: 40, y2: 15, class: 'dg-axis' }));
+      let d = '';
+      for (let k = 0; k <= 60; k++) {
+        const s = 10 ** (k / 10);
+        d += `${k ? 'L' : 'M'} ${x(s).toFixed(1)} ${y(6.6 * s ** -0.2 * 0.9).toFixed(1)} `;
+      }
+      kids.push(svg('path', { d, class: 'dg-curve' }));
+      for (const [s, label] of [[1, '1 s'], [60, '1 min'], [3600, '1 h'], [86400, '1 day']] as const) kids.push(t(x(s), 164, label));
+      kids.push(t(70, 24, '% of full power'), t(180, 178, 'time after shutdown (log)'));
+      return frame(310, 182, ...kids);
+    }
     case 'period': {
       const kids: El[] = [];
       const x = (s: number) => 30 + s * 2.4;

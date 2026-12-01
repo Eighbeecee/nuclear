@@ -458,7 +458,24 @@ A fourth entry on the opening screen, **Reactor school**, for someone who has ne
 - Checking against the models corrected two claims: Unit 1 has two coolant pumps, and Unit 2 steps its power back on losing a pump rather than tripping.
 - Tests: each bench against the text and against its own check.
 
-**Next:** stage 3, chapters 7–9 (from steam to the grid, xenon and samarium, decay heat).
+**Stage 3 (chapters 7–9).**
+- **Chapter 7, From steam to the grid.** Bench (`droop`): both units on a small grid of their own, with their rotating energy, governors with a lag, load damping, and droop off, 5 % or 4 %.
+  - A +100 MW load step settles 0.12 Hz low at 5 % droop, and over 2 Hz low without governors.
+  - The heat each unit needs comes from its efficiency (33 % and 30 %).
+  - The text says plainly that Unit 2 normally runs its turbines on pressure control and gives little primary response.
+  - Bridges: the grid's tutorial, and Unit 1 following its load.
+- **Chapter 8, Poisons.** Bench (`xenon`): Unit 1's own poison equations at 1 s = 10 min, with a restart reserve.
+  - After a shutdown from full power xenon peaks at about 8–11 h at about twice its operating worth.
+  - The iodine pit lasts several hours.
+  - Samarium rises and stays.
+  - The ORM and April 1986 are told through xenon.
+- **Chapter 9, Decay heat.** Bench (`decay`): the plants' eight decay-heat groups, with a clock from 1 s = 1 s to 1 s = 1 day, stopping at 30 days where the groups are still sound.
+  - Shows % and MW for each unit, and the time to heat and to boil off 250 t of water.
+  - Three Mile Island and Fukushima are given as decay heat with nowhere to go.
+- Shell: a trend can fix its own span (`span` on the trend widget). Short spans are labelled in seconds. Tabs wrap instead of running off the screen. A plant can drop the Debug tab.
+- Tests: each bench against the figures quoted in the text, and against its own check. The validator caught a bridge naming a Unit 2 tag that does not exist.
+
+**Next:** stage 4, chapters 10–11: safety and the 1986 replay with its narrated text, the guided first shift, and the scored final check.
 
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).

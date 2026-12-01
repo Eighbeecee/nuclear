@@ -81,17 +81,21 @@ The procedures are written for these simulators, in the style of real ones; none
   - *Boil the coolant* compares the void effect of Unit 1 and both of Unit 2's cores.
   - *Point kinetics* uses either unit's delayed-neutron data, and the delayed neutrons can be switched off.
   - *Rods and boron*, *three cores, one step* and *one fuel channel* go with chapters 4–6.
+  - *Two units, one grid*, *xenon* and *after the shutdown* go with chapters 7–9.
 - **Checks:** choice, number and bench questions, marked done when right, with as many tries as you like. (Only the final check of the course will be scored.)
 - **Two answers:** the chapter's comparison of the two plants.
 - **Try it on the plant:** opens Unit 1 or Unit 2 in a new window at the right screen, with the instruments highlighted, or starts the matching tutorial. A tutorial counts as done when you complete it there.
 
-Progress is kept in your browser. Chapters 1–6 are written:
+Progress is kept in your browser. Chapters 1–9 are written:
 1. Fission and the chain reaction.
 2. Moderation.
 3. Delayed neutrons and the reactor period.
 4. Control: rods, boron and margins. Bench: a rod bank's S-shaped worth curve, boron and the shutdown margin.
 5. Feedback. Bench: three cores (Unit 1, Unit 2 upgraded, Unit 2 1986) given the same step of reactivity.
 6. Taking the heat away. Bench: one fuel channel of either unit, with power and flow, against the boiling crisis.
+7. From steam to the grid. Bench: both units on a small grid, a load step, and governor droop.
+8. Poisons: xenon and samarium. Bench: the plant's iodine, xenon and samarium equations, fast, showing the iodine pit after a shutdown.
+9. Decay heat. Bench: decay heat after a shutdown, in MW for each unit, and what it would do to 250 t of water.
 
 The rest of the course is listed, and opens as it is written; see [PLAN.md](PLAN.md#c5-reactor-school).
 

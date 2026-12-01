@@ -32,4 +32,6 @@ export interface PlantDef {
   noInstructor?: boolean;
   /** No alarm and event-log sidebar (the school's reading view). */
   noSidebar?: boolean;
+  /** No developer Debug tab (the school). */
+  noDebug?: boolean;
 }
