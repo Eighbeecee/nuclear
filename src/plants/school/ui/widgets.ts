@@ -143,12 +143,14 @@ No physics is assumed. The mathematics is there for those who want it: switch on
 
 // ---------------------------------------------------------------- cards
 
+/**
+ * A chapter's cards. Every card is built at once and stacked in the same
+ * place, only the current one visible, so the reader is as tall as the
+ * chapter's tallest card (with or without *deeper*): the buttons and the
+ * panels below never move as the reader turns the cards.
+ */
 function cards(ch: Chapter): Rendered {
   let i = Math.max(0, Math.min(ch.cards.length - 1, chapterProgress(loadProgress(), ch.id).read.length ? firstUnread(ch) : 0));
-  const head = h('div', { className: 'sc-card-head' });
-  const body = h('div', { className: 'sc-card-body' });
-  const art = h('div', { className: 'sc-diagram' });
-  const deeperBox = h('div', { className: 'sc-deeper-text' });
   const deeperToggle = h('input', { type: 'checkbox' });
   deeperToggle.onchange = () => setDeeper(deeperToggle.checked);
   const dots = h('div', { className: 'sc-dots' });
@@ -160,17 +162,29 @@ function cards(ch: Chapter): Rendered {
     i = Math.max(0, Math.min(ch.cards.length - 1, n));
     render();
   };
+  const layers = ch.cards.map((card) => {
+    const deeperBox = h('div', { className: 'sc-deeper-text' }, ...(card.deeper ? [h('b', {}, 'Deeper'), richText(card.deeper)] : []));
+    const el = h(
+      'div',
+      { className: 'sc-layer' },
+      h('div', { className: 'sc-card-head' }, h('span', { className: 'sc-q' }, `Chapter ${ch.number}: ${ch.question}`), h('h3', {}, card.title)),
+      h('div', { className: 'sc-card' }, h('div', { className: 'sc-card-body' }, richText(card.text)), ...(card.diagram ? [h('div', { className: 'sc-diagram' }, diagram(card.diagram))] : [])),
+      deeperBox,
+    );
+    return { el, deeperBox, hasDeeper: Boolean(card.deeper) };
+  });
+  const showDeeper = (on: boolean) => {
+    deeperToggle.checked = on;
+    for (const l of layers) l.deeperBox.hidden = !(on && l.hasDeeper);
+  };
   function render(): void {
-    const card = ch.cards[i]!;
     const p = loadProgress();
-    deeperToggle.checked = p.deeper;
+    showDeeper(p.deeper);
     if (!chapterProgress(p, ch.id).read.includes(i)) updateChapter(ch.id, (c) => c.read.push(i));
-    head.replaceChildren(h('span', { className: 'sc-q' }, `Chapter ${ch.number}: ${ch.question}`), h('h3', {}, card.title));
-    body.replaceChildren(richText(card.text));
-    art.replaceChildren(...(card.diagram ? [diagram(card.diagram)] : []));
-    art.hidden = !card.diagram;
-    deeperBox.replaceChildren(...(card.deeper ? [h('b', {}, 'Deeper'), richText(card.deeper)] : []));
-    deeperBox.hidden = !(p.deeper && card.deeper);
+    layers.forEach((l, k) => {
+      l.el.classList.toggle('on', k === i);
+      l.el.setAttribute('aria-hidden', String(k !== i));
+    });
     const read = chapterProgress(loadProgress(), ch.id).read;
     dots.replaceChildren(
       ...ch.cards.map((c, k) => {
@@ -183,18 +197,12 @@ function cards(ch: Chapter): Rendered {
     next.textContent = i === ch.cards.length - 1 ? 'Now try the checks ↓' : 'Next ›';
     next.disabled = i === ch.cards.length - 1;
   }
-  onProgress(() => {
-    const p = loadProgress();
-    deeperToggle.checked = p.deeper;
-    deeperBox.hidden = !(p.deeper && ch.cards[i]?.deeper);
-  });
+  onProgress(() => showDeeper(loadProgress().deeper));
   render();
   const el = h(
     'div',
     { className: 'sc-cards' },
-    head,
-    h('div', { className: 'sc-card' }, body, art),
-    deeperBox,
+    h('div', { className: 'sc-stack' }, ...layers.map((l) => l.el)),
     h('div', { className: 'sc-card-nav' }, prev, dots, next),
     h('label', { className: 'sc-deeper small' }, deeperToggle, 'Deeper: show the mathematics'),
   );

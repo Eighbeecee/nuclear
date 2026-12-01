@@ -598,3 +598,5 @@
 .theme-retro .rw-dial-svg { max-width: 128px; }
 .theme-retro .rw-dial, .theme-retro .rw-counter, .theme-retro .rw-toggle, .theme-retro .rw-rotary, .theme-retro .rw-button, .theme-retro .rw-lamp { gap: 3px; }
 .theme-retro .rw-plate { padding: 2px 5px; }
+/* Links styled as text, not as panel buttons (the tutorials' chapter links). */
+.theme-retro .w-btn.link, .theme-retro .w-btn.link:hover, .theme-retro .w-btn.link:active { background: none; border: none; box-shadow: none; padding: 0; min-height: 0; color: #1d4f91; text-decoration: underline; text-transform: none; letter-spacing: 0; font: inherit; transform: none; }

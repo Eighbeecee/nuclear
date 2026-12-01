@@ -5,16 +5,20 @@ import { svg } from '../../../ui/dom';
 type El = SVGElement;
 const t = (x: number, y: number, s: string, cls = '') => svg('text', { x, y, class: `dg-t ${cls}`, 'text-anchor': 'middle' }, s);
 const circle = (cx: number, cy: number, r: number, cls: string) => svg('circle', { cx, cy, r, class: cls });
-const arrow = (x1: number, y1: number, x2: number, y2: number, cls = 'dg-n') => svg('line', { x1, y1, x2, y2, class: cls, 'marker-end': 'url(#dg-arrow)' });
+/** Each drawing has its own arrowhead, so a hidden copy elsewhere on the page never hides its arrows. */
+let arrowId = 'dg-arrow-0';
+let drawings = 0;
+const arrow = (x1: number, y1: number, x2: number, y2: number, cls = 'dg-n') => svg('line', { x1, y1, x2, y2, class: cls, 'marker-end': `url(#${arrowId})` });
 
 function frame(w: number, h: number, ...kids: El[]): SVGSVGElement {
   const root = svg('svg', { viewBox: `0 0 ${w} ${h}`, class: 'sc-dg' });
-  const defs = svg('defs', {}, svg('marker', { id: 'dg-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }, svg('path', { d: 'M 0 0 L 10 5 L 0 10 z', class: 'dg-head' })));
+  const defs = svg('defs', {}, svg('marker', { id: arrowId, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }, svg('path', { d: 'M 0 0 L 10 5 L 0 10 z', class: 'dg-head' })));
   root.append(defs, ...kids);
   return root;
 }
 
 export function diagram(id: DiagramId): SVGSVGElement {
+  arrowId = `dg-arrow-${++drawings}`;
   switch (id) {
     case 'fission':
       return frame(
