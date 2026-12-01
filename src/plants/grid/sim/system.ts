@@ -307,7 +307,7 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
         const def = GRID_TUTORIALS.find((d) => d.id === (args as { id?: string } | undefined)?.id);
         if (!def) throw new Error(`Unknown tutorial: ${String((args as { id?: string } | undefined)?.id)}`);
         const { state, inputs: inp } = build({ u1: def.ic, u2: def.ic });
-        def.setup?.(state);
+        def.setup?.(state, inp);
         state.game = { tutorial: newTutorialRun(tutorialDefs, def.id) };
         ctx.emit({ kind: 'message', text: `Tutorial started: ${def.title}`, source: 'sys' });
         return { restart: { state, inputs: inp, initialCondition: def.ic } };

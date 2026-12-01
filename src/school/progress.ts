@@ -14,12 +14,20 @@ export interface ChapterProgress {
   bridges: string[];
 }
 
+/** The final check: answers given once each, the name for the certificate, and when it was passed. */
+export interface FinalProgress {
+  answers: Record<string, number>;
+  name: string;
+  passedAt?: string;
+}
+
 export interface Progress {
   deeper: boolean;
   chapters: Record<string, ChapterProgress>;
+  final: FinalProgress;
 }
 
-const empty = (): Progress => ({ deeper: false, chapters: {} });
+const empty = (): Progress => ({ deeper: false, chapters: {}, final: { answers: {}, name: '' } });
 
 export function loadProgress(): Progress {
   try {
@@ -55,6 +63,15 @@ export function updateChapter(id: string, fn: (c: ChapterProgress) => void): voi
   save(p);
 }
 
+/** Change the final check's progress and save. */
+export function updateFinal(fn: (f: FinalProgress) => void): void {
+  const p = loadProgress();
+  const f = { ...empty().final, ...p.final };
+  fn(f);
+  p.final = f;
+  save(p);
+}
+
 export function setDeeper(on: boolean): void {
   const p = loadProgress();
   p.deeper = on;
@@ -70,7 +87,7 @@ export function tutorialsDone(storage: string): Set<string> {
   }
 }
 
-const STORAGE: Record<string, string> = { pwr: 'unit1', rbmk: 'unit2', grid: 'grid' };
+export const STORAGE: Record<string, string> = { pwr: 'unit1', rbmk: 'unit2', grid: 'grid' };
 
 /** Whether a bridge is done: marked by hand, or its tutorial completed on the plant. */
 export function bridgeDone(c: ChapterProgress, b: Chapter['bridges'][number]): boolean {

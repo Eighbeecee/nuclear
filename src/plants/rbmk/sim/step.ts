@@ -2,6 +2,7 @@
 import { stepAnnunciator } from '../../../control/annunciator';
 import type { InputValues, StepContext } from '../../../engine/types';
 import { stepGame } from '../../../sim/game/game';
+import { tutorialInputs } from '../../../sim/game/tutorial';
 import { autoDispatchSetpoint } from '../../../sim/game/grid';
 import { setpointForMWe } from './grid';
 import { ECCS_FLOW, ECCS_TEMP, MCP_PER_HALF, MCP_POWER_MW, TG_COUNT, TG_RATED_RPM } from './params';
@@ -29,7 +30,9 @@ const DISPATCH_TRIM_TIME = 120;
 
 const REGULATOR_ROD = RODS.map((r) => r.kind === 'AR' || r.kind === 'LAR');
 
-export function stepPlant(s: Unit2State, inputs: Readonly<InputValues>, dt: number, ctx: StepContext): void {
+export function stepPlant(s: Unit2State, operatorInputs: Readonly<InputValues>, dt: number, ctx: StepContext): void {
+  // A replay presses its own buttons.
+  const inputs = tutorialInputs(GAME, s, operatorInputs);
   const c = s.core;
   // A destroyed core ends the run: nothing more happens.
   if (s.damage.destroyed) {

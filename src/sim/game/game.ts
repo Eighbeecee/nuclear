@@ -139,7 +139,7 @@ export function gameCommand<S>(defs: GameDefs<S>, s: S, name: string, args: unkn
       const def = defs.tutorials.find((t) => t.id === a.id);
       if (!def) throw new Error(`Unknown tutorial: ${a.id}`);
       const { state, inputs } = defs.init(def.ic);
-      def.setup?.(state);
+      def.setup?.(state, inputs);
       defs.game(state).tutorial = newTutorialRun(defs, def.id);
       say(`Tutorial started: ${def.title}`);
       return { handled: true, result: { restart: { state, inputs, initialCondition: def.ic } } };

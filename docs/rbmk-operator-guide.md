@@ -4,6 +4,8 @@ Unit 2 is an RBMK-1000: a graphite-moderated, boiling-water channel reactor of 3
 
 The sandbox, grid mode and tutorials start with the **upgraded core** (post-1986). The **Core** panel on the Reactor screen rebuilds the plant with the **1986 core** instead, or back again. It restarts at the current starting state, and later restarts keep the choice. The scenarios choose their own core; the 26 April 1986 test uses the 1986 core.
 
+The **26 April 1986 replay** (Learn & scenarios, with the tutorials) plays the last minute of Unit 4 with the 1986 core. It trips the turbine and presses AZ-5 itself, and a narration in the tutorial panel explains each moment. Reactor school's chapter 10 covers the same night, layer by layer.
+
 ## The plant in one paragraph
 
 Water enters 1661 fuel channels at the bottom of the core and boils on the way up. Each half of the core has its own loop: the steam–water mixture rises to two drum separators, the steam goes to a common header and the turbines, and the water returns down the downcomers to four main circulation pumps (three running, one standby) and back to the channels. Feedwater replaces the steam. 211 control rods enter from the top (manual RR, automatic AR and LAR, emergency AZ) or from below (short absorbers, USP). There are no steam generators and no boron: rods, xenon, and the coolant's own void are the reactivity.

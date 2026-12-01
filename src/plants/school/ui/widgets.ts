@@ -8,8 +8,9 @@
  */
 import { evalCond } from '../../../sim/procedures/evaluate';
 import { CHAPTERS, chapterById } from '../../../school/chapters';
-import { bridgeDone, chapterProgress, chapterStatus, loadProgress, PROGRESS_EVENT, setDeeper, updateChapter } from '../../../school/progress';
-import type { Chapter, Question } from '../../../school/types';
+import { answerRight, finalScore } from '../../../school/final';
+import { bridgeDone, chapterProgress, chapterStatus, loadProgress, PROGRESS_EVENT, setDeeper, STORAGE, tutorialsDone, updateChapter, updateFinal } from '../../../school/progress';
+import type { Bridge, Chapter, FinalCheck, Question } from '../../../school/types';
 import { voidReactivity } from '../../../school/benches';
 import { BANK_WORTH, rodDiff, rodWorth } from '../../../school/benches2';
 import type { UiContext } from '../../../ui/context';
@@ -61,6 +62,10 @@ export function schoolWidget(w: Widget, ctx: UiContext): Rendered | undefined {
       return ch ? compare(ch) : undefined;
     case 'bridges':
       return ch ? bridges(ch) : undefined;
+    case 'final':
+      return ch?.final ? finalCheck(ch.final) : undefined;
+    case 'certificate':
+      return ch?.final ? certificate(ch.final) : undefined;
     case 'modCurve':
       return modCurve(ctx);
     case 'rodCurve':
@@ -96,8 +101,33 @@ function overview(ctx: UiContext): Rendered {
       }),
     );
   };
-  onProgress(render);
+  const finalRow = h('div', { className: 'sc-final-row' });
+  const renderFinal = () => {
+    const f = CHAPTERS.find((c) => c.final)?.final;
+    if (!f) return;
+    const p = loadProgress();
+    const sc = finalScore(f, p.final.answers, (id) => taskDone(f, id));
+    const go = h('button', { type: 'button', className: 'w-btn primary' }, sc.passed ? 'See the certificate' : sc.answered ? 'Continue' : 'Take it');
+    go.onclick = () => ctx.show('final');
+    finalRow.className = `sc-final-row${sc.passed ? ' done' : ''}`;
+    finalRow.replaceChildren(
+      h('span', { className: 'sc-num' }, sc.passed ? '✓' : '★'),
+      h(
+        'div',
+        { className: 'sc-ch-body' },
+        h('b', {}, 'Final check'),
+        h('span', {}, 'Questions from every chapter, answered once each, and four tasks on the plants. Scored, with a certificate.'),
+        h('small', {}, sc.passed ? `Passed: ${sc.points} of ${sc.max} points` : `${sc.answered}/${f.questions.length} questions · ${sc.tasksDone}/${f.tasks.length} plant tasks · ${sc.points} of ${sc.max} points so far (${sc.needed} to pass)`),
+      ),
+      go,
+    );
+  };
+  onProgress(() => {
+    render();
+    renderFinal();
+  });
   render();
+  renderFinal();
   const el = h(
     'div',
     { className: 'sc-overview' },
@@ -106,6 +136,7 @@ function overview(ctx: UiContext): Rendered {
 No physics is assumed. The mathematics is there for those who want it: switch on *deeper*.`),
     h('label', { className: 'sc-deeper' }, deeper, h('span', {}, h('b', {}, 'Deeper: '), 'show the mathematics on every card')),
     list,
+    finalRow,
   );
   return { el, update() {} };
 }
@@ -281,15 +312,7 @@ function bridges(ch: Chapter): Rendered {
       ...ch.bridges.map((b) => {
         const done = bridgeDone(c, b);
         const open = h('button', { type: 'button', className: 'w-btn primary' }, b.tutorial ? 'Open and start the tutorial' : 'Open the plant');
-        open.onclick = () => {
-          const url = new URL(location.href);
-          url.search = '';
-          url.searchParams.set('plant', b.plant);
-          if (b.screen) url.searchParams.set('screen', b.screen);
-          if (b.focus?.length) url.searchParams.set('focus', b.focus.join(','));
-          if (b.tutorial) url.searchParams.set('tutorial', b.tutorial);
-          window.open(url.toString(), `school-${b.id}`, 'popup,width=1400,height=900');
-        };
+        open.onclick = () => openBridge(b);
         const mark = h('button', { type: 'button', className: 'w-btn' }, done ? 'Mark not done' : 'I’ve done it');
         mark.onclick = () =>
           updateChapter(ch.id, (x) => {
@@ -307,6 +330,188 @@ function bridges(ch: Chapter): Rendered {
   onProgress(render);
   render();
   return { el: h('div', {}, h('p', { className: 'w-note' }, 'Each opens in a new window. A tutorial counts as done when you complete it there.'), box), update() {} };
+}
+
+/** Open a plant in a new window at a bridge's screen, focus and tutorial. */
+function openBridge(b: Bridge): void {
+  const url = new URL(location.href);
+  url.search = '';
+  url.searchParams.set('plant', b.plant);
+  if (b.screen) url.searchParams.set('screen', b.screen);
+  if (b.focus?.length) url.searchParams.set('focus', b.focus.join(','));
+  if (b.tutorial) url.searchParams.set('tutorial', b.tutorial);
+  window.open(url.toString(), `school-${b.id}`, 'popup,width=1400,height=900');
+}
+
+// ---------------------------------------------------------------- final check
+
+/** A final-check task is done only when its tutorial has been completed on the plant. */
+function taskDone(f: FinalCheck, id: string): boolean {
+  const t = f.tasks.find((x) => x.id === id);
+  return Boolean(t?.tutorial && tutorialsDone(STORAGE[t.plant] ?? t.plant).has(t.tutorial));
+}
+
+function finalCheck(f: FinalCheck): Rendered {
+  const score = h('div', { className: 'sc-score' });
+  const qbox = h('ol', { className: 'sc-final-qs' });
+  const tbox = h('div', { className: 'sc-final-tasks' });
+  const result = h('div', { className: 'sc-final-result' });
+  const again = h('button', { type: 'button', className: 'w-btn' }, 'Start the questions again');
+  again.onclick = () => {
+    if (confirm('Clear your answers and take the questions again? Completed plant tasks still count.')) updateFinal((x) => (x.answers = {}));
+  };
+
+  // Questions keep their inputs between renders, so a half-typed answer survives a progress event.
+  const items = f.questions.map((q) => {
+    const li = h('li', { className: 'sc-question' });
+    const text = h('div', { className: 'sc-q-text' }, h('span', { className: 'sc-tick' }), q.text);
+    const controls = h('div', { className: 'sc-answer' });
+    const feedback = h('div', { className: 'sc-feedback' });
+    let read: () => number | undefined;
+    if (q.kind === 'choice') {
+      const radios = q.options.map((o, k) => {
+        const r = h('input', { type: 'radio', name: `final-${q.id}`, value: String(k) });
+        controls.append(h('label', { className: 'sc-option' }, r, o));
+        return r;
+      });
+      read = () => {
+        const k = radios.findIndex((r) => r.checked);
+        return k < 0 ? undefined : k;
+      };
+    } else {
+      const input = h('input', { type: 'number', className: 'sc-num', step: 'any' });
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') submit();
+      });
+      controls.append(input, q.unit ? h('span', {}, ` ${q.unit} `) : '');
+      read = () => (input.value === '' || !Number.isFinite(Number(input.value)) ? undefined : Number(input.value));
+    }
+    const btn = h('button', { type: 'button', className: 'w-btn' }, 'Answer');
+    const submit = () => {
+      const v = read();
+      if (v === undefined) {
+        feedback.textContent = q.kind === 'choice' ? 'Choose an answer first.' : 'Enter a number.';
+        feedback.className = 'sc-feedback bad';
+        return;
+      }
+      updateFinal((x) => {
+        if (!(q.id in x.answers)) x.answers[q.id] = v;
+      });
+    };
+    btn.onclick = submit;
+    controls.append(btn);
+    li.append(text, controls, feedback);
+    const render = (answers: Record<string, number>) => {
+      const given = answers[q.id];
+      const answered = given !== undefined;
+      li.classList.toggle('done', answered && answerRight(f, q.id, given));
+      li.classList.toggle('wrong', answered && !answerRight(f, q.id, given));
+      for (const el of controls.querySelectorAll('input, button')) (el as HTMLInputElement).disabled = answered;
+      if (answered) {
+        const right = answerRight(f, q.id, given);
+        const yours = q.kind === 'choice' ? q.options[given] : `${given}${q.unit ? ` ${q.unit}` : ''}`;
+        feedback.replaceChildren(h('b', {}, right ? '✓ Right. ' : `✗ Your answer: ${yours}. `), q.explain);
+        feedback.className = `sc-feedback ${right ? 'ok' : 'bad'}`;
+        controls.querySelectorAll<HTMLInputElement>('input').forEach((r, k) => (r.type === 'radio' ? (r.checked = k === given) : (r.value = String(given))));
+      } else if (feedback.className.includes('ok') || feedback.textContent?.startsWith('✗')) {
+        feedback.replaceChildren();
+        feedback.className = 'sc-feedback';
+        controls.querySelectorAll<HTMLInputElement>('input').forEach((r) => (r.type === 'radio' ? (r.checked = false) : (r.value = '')));
+      }
+    };
+    qbox.append(li);
+    return render;
+  });
+
+  const render = () => {
+    const p = loadProgress();
+    const sc = finalScore(f, p.final.answers, (id) => taskDone(f, id));
+    if (sc.passed && !p.final.passedAt) {
+      updateFinal((x) => (x.passedAt = new Date().toISOString()));
+      return;
+    }
+    score.replaceChildren(
+      h('b', {}, `${sc.points} of ${sc.max} points`),
+      h('span', {}, ` · ${sc.needed} to pass · questions ${sc.right}/${sc.answered} right (${sc.answered} of ${f.questions.length} answered) · plant tasks ${sc.tasksDone} of ${f.tasks.length}, ${f.taskPoints} points each`),
+    );
+    for (const r of items) r(p.final.answers);
+    tbox.replaceChildren(
+      ...f.tasks.map((t) => {
+        const done = taskDone(f, t.id);
+        const open = h('button', { type: 'button', className: 'w-btn primary' }, done ? 'Open again' : 'Open and start');
+        open.onclick = () => openBridge(t);
+        return h('div', { className: `sc-bridge${done ? ' done' : ''}` }, h('div', {}, h('b', {}, `${done ? '✓ ' : ''}${t.label}`), richText(t.text)), h('div', { className: 'sc-bridge-btns' }, open));
+      }),
+    );
+    if (!sc.finished) {
+      result.className = 'sc-final-result';
+      result.textContent = `Answer every question to finish. Each is answered once: think before you press Answer.`;
+    } else if (sc.passed) {
+      result.className = 'sc-final-result ok';
+      result.replaceChildren(h('b', {}, `Passed with ${sc.points} of ${sc.max}. `), 'Your certificate is beside this. ', again);
+    } else {
+      const short = sc.needed - sc.points;
+      result.className = 'sc-final-result bad';
+      result.replaceChildren(
+        h('b', {}, `${sc.points} of ${sc.max}: ${short} short of the pass mark. `),
+        sc.tasksDone < f.tasks.length ? `Each plant task you complete adds ${f.taskPoints}. ` : '',
+        'Read the explanations, review the chapters, and try again. ',
+        again,
+      );
+    }
+    again.hidden = sc.answered === 0;
+  };
+  onProgress(render);
+  render();
+  const el = h(
+    'div',
+    { className: 'sc-final' },
+    richText(`The course’s one scored check. Each question is worth a point and is answered *once*; each task on the plants is worth ${f.taskPoints} and counts when its tutorial is completed there. ${Math.round(f.pass * 100)} % passes.`),
+    score,
+    h('h4', {}, 'Questions'),
+    qbox,
+    h('h4', {}, 'Tasks on the plants'),
+    tbox,
+    result,
+  );
+  return { el, update() {} };
+}
+
+function certificate(f: FinalCheck): Rendered {
+  const box = h('div', { className: 'sc-cert-box' });
+  const name = h('input', { type: 'text', className: 'sc-cert-name-input', placeholder: 'Your name', maxLength: 60 });
+  name.addEventListener('keydown', (e) => e.stopPropagation());
+  name.onchange = () => updateFinal((x) => (x.name = name.value.trim()));
+  const print = h('button', { type: 'button', className: 'w-btn primary' }, 'Print');
+  print.onclick = () => window.print();
+  const render = () => {
+    const p = loadProgress();
+    const sc = finalScore(f, p.final.answers, (id) => taskDone(f, id));
+    if (document.activeElement !== name) name.value = p.final.name;
+    if (!sc.passed) {
+      box.replaceChildren(h('p', { className: 'w-note' }, `Pass the final check (${sc.needed} of ${sc.max} points) to earn the certificate.`));
+      return;
+    }
+    const when = p.final.passedAt ? new Date(p.final.passedAt) : new Date();
+    const chapters = CHAPTERS.filter((c) => !c.coming);
+    box.replaceChildren(
+      h(
+        'div',
+        { className: 'sc-certificate' },
+        h('div', { className: 'sc-cert-org' }, 'Reactor school'),
+        h('div', { className: 'sc-cert-title' }, 'Certificate of completion'),
+        h('div', { className: 'sc-cert-name' }, p.final.name || 'Your name here'),
+        h('p', {}, `has completed the course in reactor physics and operation on Unit 1 (a pressurised water reactor) and Unit 2 (an RBMK), and passed its final check with ${sc.points} of ${sc.max} points.`),
+        h('ol', { className: 'sc-cert-chapters' }, ...chapters.map((c) => h('li', { className: chapterStatus(c, p).done ? 'done' : '' }, c.title))),
+        h('div', { className: 'sc-cert-date' }, when.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })),
+      ),
+      h('div', { className: 'sc-cert-tools' }, h('label', {}, 'Name on the certificate ', name), print),
+    );
+  };
+  onProgress(render);
+  render();
+  return { el: box, update() {} };
 }
 
 // ---------------------------------------------------------------- moderation bench chart

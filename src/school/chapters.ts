@@ -1,6 +1,6 @@
 /**
- * Reactor school chapters (C5). Chapters 1–9 are written; the rest are
- * listed so the course can be seen whole, and open as they are written.
+ * Reactor school chapters (C5): eleven chapters, the last with the
+ * course's final check.
  *
  * Numbers quoted here are the simulators' own: β = 650 pcm in Unit 1's
  * fuel and 480 pcm in Unit 2's (the plants' kinetics data), the void effects
@@ -679,12 +679,217 @@ The bench shows the scale: an hour after shutdown, Unit 1's decay heat would bri
       { id: 'b9-rbmk', plant: 'rbmk', screen: 'reactor', focus: ['CORE.DECAY_HEAT.MW'], label: 'Unit 2: decay heat after a trip', text: 'On Unit 2, press AZ-5 at full power and watch the decay heat on the Reactor screen fall over the following hour, while emergency feed keeps the drums supplied.' },
     ],
   },
-  ...(
-    [
-      [10, 'safety', 'Safety: defence in depth, and 1986', 'How are the barriers kept, and what went wrong at Unit 4?'],
-      [11, 'operator', 'At the controls', 'How does an operator run a plant, from a full shift to the final check?'],
-    ] as const
-  ).map(([number, id, title, question]) => ({ id, number, title, question, summary: '', coming: true, cards: [], checks: [], compare: [], bridges: [] }) satisfies Chapter),
+  {
+    id: 'safety',
+    number: 10,
+    title: 'Safety: defence in depth, and 1986',
+    short: 'Safety',
+    question: 'How are the barriers kept, and what went wrong at Unit 4?',
+    summary: 'The three safety functions, the barriers, the layers of defence in depth, trips and emergency cooling, and the night they all failed together.',
+    cards: [
+      {
+        title: 'What must never escape',
+        text: `Everything so far has been about making heat. Safety is about one thing: keeping the radioactivity that the heat leaves behind inside the plant. A core that has run for a year holds an enormous inventory of fission products, and their decay heat (chapter 9) never stops.
+
+Three *fundamental safety functions* keep it in, on both units and every reactor:
+
+- *Control the reactivity*: be able to shut the chain reaction down and keep it down.
+- *Cool the fuel*: remove the heat, including the decay heat, at all times.
+- *Confine the radioactivity*: keep the barriers between the fuel and the outside whole.
+
+Every safety system on the two plants serves one of these three.`,
+      },
+      {
+        title: 'The barriers',
+        text: `Between the fission products and the outside stand barriers, one inside the other.
+
+- *The fuel pellet* itself holds most of the fission products in its ceramic.
+- *The cladding*, the metal tube around the pellets. Chapter 6’s boiling crisis threatens it.
+- *The coolant boundary*. In Unit 1, the steel vessel and loops at 15.5 MPa. In Unit 2, some 1600 pressure tubes, the drums and the pipework.
+- *The containment*. Unit 1 sits in a steel-lined concrete building, built to hold the steam of the worst pipe break. Unit 2 has sealed compartments around its lower pipework, but nothing over the reactor that could hold a large release.
+
+A barrier lost is a barrier fewer. The aim is never to lose even the first.`,
+      },
+      {
+        title: 'Defence in depth',
+        text: `No single thing is trusted to keep the plant safe. Instead there are layers, each meant to work even if the one before has failed:
+
+- *Prevent*: a sound design with margins, and operating rules that keep the plant inside them.
+- *Control deviations*: alarms, regulators and limits (Unit 2’s ORM is one) that catch a drift early.
+- *Safety systems*: automatic trips and emergency cooling, for when control is lost.
+- *Mitigate*: the containment, for when the fuel is damaged anyway.
+- *Emergency response*: sheltering and evacuating people outside, if all else fails.
+
+The strength of the idea is that the layers are *independent*: one decision, one fault or one mistake should not be able to defeat more than one of them.`,
+        deeper: `If three independent layers each fail one time in 100 when called upon, all three fail together one time in 100³ = 1 000 000. That multiplication only holds if the failures are independent. A *common cause*, such as one decision that weakens several layers at once, collapses the product back towards 1 in 100. That is what happened on 26 April 1986.`,
+      },
+      {
+        title: 'Trips and setpoints',
+        text: `The protection system watches the plant’s vital measurements and shuts the reactor down by itself when one crosses its *setpoint*: power too high, the period too short, pressure or level out of range, coolant flow lost. It is built to fail safe: lose its power, and the rods go in.
+
+The two units shut down differently. Unit 1’s rods hang on electromagnets: cut the current, and they drop into the core by gravity in about two seconds. Unit 2’s rods are driven in by their motors on AZ-5. That took about 18 seconds in 1986, and 12 since the upgrades.
+
+Some trips are not needed at every power, and are blocked by *permissives* as the plant starts up (Unit 1’s P-6 to P-11 on its Protection screen). Blocking a trip that *is* needed is another matter.`,
+        deeper: `A setpoint sits short of the real safety limit by the sum of the instrument’s error, the overshoot during the trip’s own delay, and a margin. A trip that takes 12–18 s to bite, as AZ-5 does, needs a much wider gap than one that bites in 2 s.`,
+      },
+      {
+        title: 'After a trip: emergency cooling and the critical safety functions',
+        text: `Once the reactor is shut down, the decay heat still has to go somewhere. *Emergency core cooling* injects water if the coolant is being lost: Unit 1’s safety injection pumps and accumulators, Unit 2’s ECCS into the channel headers. Auxiliary or emergency feed keeps the heat sink supplied (chapter 9).
+
+Unit 1’s operators then check the *critical safety functions* in a fixed order: subcriticality, core cooling, heat sink, coolant boundary integrity, containment, and inventory. Each shows green, yellow, orange or red, and a red one sends them straight to its own recovery procedure, whatever else is happening.`,
+      },
+      {
+        title: 'Two answers to one question',
+        text: `When something goes wrong, what does the reactor do by itself?
+
+Unit 1 answers with physics. Its feedback is negative (chapter 5): more heat or more steam means less moderation and less power. Lose the flow, and the reactor’s power falls before any system acts.
+
+Unit 2 in 1986 answered with rules and systems. Its void effect was positive, more so at low power and with few rods in. Its safety rested on keeping enough rods in the core (the ORM), and on the protection system acting in time. Both depended on people following the rules.
+
+The upgrades moved Unit 2 towards Unit 1’s answer: more absorbers and richer fuel to shrink the void effect, a minimum margin of 30 rods, a faster AZ-5, and rods with no water below their displacers.`,
+      },
+      {
+        title: 'April 1986, layer by layer',
+        text: `The night of 25–26 April took away the layers one at a time.
+
+- *Prevent*: the reactor ran at 200 MW instead of the test’s 700–1000, and below the 15-rod margin the rules required for shutting down.
+- *Control deviations*: the margin was a computer printout, not an alarm, and the regulators were left to hold a reactor that was barely controllable.
+- *Safety systems*: the trips on losing both turbines and on drum level were blocked, and emergency cooling isolated. AZ-5 itself, in that state, first added reactivity.
+- *Mitigate*: there was no containment over the reactor.
+
+The replay on Unit 2 (below) shows the last minute, with the 1986 core, as it happened. The test programme’s live checks (TEST-1986 on Unit 2’s Procedures screen) show which of its conditions held that night.`,
+      },
+    ],
+    checks: [
+      { id: 'c10-barrier', kind: 'choice', text: 'Which of these is not one of Unit 1’s barriers to the fission products?', options: ['The fuel cladding', 'The reactor coolant boundary', 'The control rods', 'The containment'], answer: 2, explain: 'The rods control reactivity; the barriers are the pellet, the cladding, the coolant boundary and the containment.' },
+      { id: 'c10-layer', kind: 'choice', text: 'An automatic reactor trip belongs to which layer of defence in depth?', options: ['Prevention', 'Control of deviations', 'Safety systems', 'Emergency response'], answer: 2, explain: 'Trips and emergency cooling are the safety systems: for when control has been lost.' },
+      { id: 'c10-independent', kind: 'number', text: 'Three independent layers each fail one time in 100. All three fail together one time in how many?', answer: 1000000, tolerance: 1, explain: '100 × 100 × 100 = 1 000 000, but only if they are truly independent.' },
+      { id: 'c10-scram', kind: 'choice', text: 'Why did AZ-5 at first raise Unit 4’s power?', options: ['The rods jammed at the top', 'The graphite displacers pushed water out of the bottom of the channels before the absorber arrived', 'It was pressed too late'], answer: 1, explain: 'With nearly every rod at the top, the displacers removed water (an absorber) from the lower core, where the power was: the positive scram effect.' },
+    ],
+    compare: [
+      { topic: 'Containment', pwr: 'A steel-lined concrete building around the vessel and loops', rbmk: 'Sealed compartments around the lower pipework; nothing over the reactor able to hold a large release' },
+      { topic: 'Fast shutdown', pwr: 'Rods dropped by gravity in about 2 s', rbmk: 'AZ-5 drives the rods in: about 18 s in 1986, 12 s after the upgrades' },
+      { topic: 'If cooling falters', pwr: 'Negative feedback: less moderation, power falls by itself', rbmk: 'Positive void effect: relies on the rods in the core and the protection system' },
+      { topic: 'After a trip', pwr: 'Safety injection and accumulators; the six critical safety functions', rbmk: 'ECCS into the channel headers; emergency feed to the drums' },
+    ],
+    bridges: [
+      { id: 'b10-replay', plant: 'rbmk', tutorial: 'replay-1986', label: 'Unit 2: 26 April 1986 (replay)', text: 'The last minute of Unit 4, replayed on Unit 2 with the 1986 core. The replay works the controls; a narration explains each moment as it is reached. Done when you reach its end.' },
+      { id: 'b10-azupgrade', plant: 'rbmk', screen: 'reactor', focus: ['CORE.DESIGN', 'NI.POWER.PCT', 'ROD.ORM'], label: 'Unit 2: AZ-5 in both cores', text: 'With the Core panel, restart at low power with the upgraded core and press AZ-5: power falls from the first second. Then try the 1986 core at low power with its full margin: a brief rise, then down.' },
+      { id: 'b10-csf', plant: 'pwr', screen: 'protection', focus: ['RPS.TRIPPED', 'RPS.TRIP_CAUSE'], label: 'Unit 1: a trip and the safety functions', text: 'On Unit 1’s Protection screen, trip the reactor by hand at power and read the first-out trip cause. Then open the Procedures screen and watch the six critical safety functions as the plant settles.' },
+    ],
+  },
+  {
+    id: 'operator',
+    number: 11,
+    title: 'At the controls',
+    short: 'At the controls',
+    question: 'How does an operator run a plant, from a first shift to the final check?',
+    summary: 'Reading a board, alarms, procedures and placekeeping, three-way communication, a shift’s rhythm, a guided first shift on both units, and the course’s final check.',
+    cards: [
+      {
+        title: 'Reading a board',
+        text: `Each screen of both plants is a *board*: the indications and controls of one part of the plant, grouped as the plant is built. The Overview shows the whole plant at a glance; the others go deeper.
+
+Good habits, on either unit:
+
+- *Know what you expect before you act*, and look for it after. A control you moved should show its effect within seconds.
+- *Read trends, not just numbers.* A value in range but moving the wrong way is the early warning.
+- *Check one indication against another.* Rising power should show a positive period; a rising drum or pressurizer level should match more water in than out. An instrument can fail (an instructor can fail one on purpose); two that disagree are a clue.`,
+      },
+      {
+        title: 'Alarms',
+        text: `Alarms are the plant asking for attention. Both units rank them by priority, and band their tiles by colour.
+
+- *Acknowledge* says you have seen it. It does not mean the problem has gone.
+- After a trip, dozens of alarms come in together: the *first-out* alarm, marked 1st, tells you what tripped first. Read it before anything else.
+- Alarms that follow from the first (a pump stopping after its bus is lost) are marked as *consequential*.
+- An alarm you expect in the current mode, or one under repair, can be *shelved* for a while, so the ones that matter stand out.`,
+      },
+      {
+        title: 'Procedures and placekeeping',
+        text: `Nothing important is done from memory. Normal operations, abnormal events and emergencies each have their written *procedure*, on each unit’s Procedures screen.
+
+- Work *one step at a time*, and mark each step as done: this is *placekeeping*, so that you and anyone joining you know exactly where you are.
+- Each step says what to do and what you should *expect* to see. If you do not see it, follow the step’s *response not obtained* instead of improvising.
+- *Decision* steps branch on the plant’s state; the live checks show whether their conditions hold.
+
+The 1986 test programme (TEST-1986) is written as a procedure: its live checks show which of its own conditions were met that night.`,
+      },
+      {
+        title: 'Three-way communication',
+        text: `An order given out loud is a chance for a misunderstanding. Control rooms remove it with *three-way communication*:
+
+- The supervisor: “Start main circulation pump 6.”
+- The operator repeats it back: “Start main circulation pump 6.”
+- The supervisor confirms: “That is correct.” Only then does the operator act.
+
+Before a significant action, a second person *peer-checks*: the right control, on the right unit, in the right direction. In a shared session the crew’s desks and the supervisor’s station work the same way.`,
+      },
+      {
+        title: 'A shift',
+        text: `A shift starts with a *turnover*: walk the boards with the operator going off shift, read the log, the open alarms and the work in progress, and agree what the plant is doing and what it is about to do.
+
+During the shift, decisions are *conservative*: when the plant does something you do not understand, put it in a safer state (less power, or shut down) and then find out why. Never press on to finish a task with the plant outside its limits. On 26 April 1986 the test was pressed on with the margin far below the rules’ minimum.
+
+The shift ends as it began: a log written, and a turnover given.`,
+      },
+      {
+        title: 'Your first shift',
+        text: `The tutorials below are a guided first shift on each unit, in order: heat-up, start-up, raising power and putting the turbine on line, and shutting down. On Unit 2, the ORM tutorial follows. The grid control centre’s tutorial shows the shift from the dispatcher’s side.
+
+Each tutorial works the real plant with its real controls; a panel beside the boards tells you what to do and why, and checks that it is done.
+
+Then take the *final check* (its own tab): questions from every chapter, answered once each, and four plant tasks. Pass it, and the course is complete.`,
+      },
+    ],
+    checks: [
+      { id: 'c11-firstout', kind: 'choice', text: 'After a trip, dozens of alarms come in. Which do you read first?', options: ['The loudest', 'The first-out alarm: what tripped first', 'The most recent'], answer: 1, explain: 'The first-out alarm tells you the cause; the rest mostly follow from it.' },
+      { id: 'c11-threeway', kind: 'choice', text: 'The supervisor orders: “Start pump 6.” What do you do first?', options: ['Start it', 'Repeat “Start pump 6” back, and wait for “That is correct”', 'Ask which loop it is on'], answer: 1, explain: 'Three-way communication: order, repeat back, confirm, then act.' },
+      { id: 'c11-rno', kind: 'choice', text: 'A procedure step’s expected response is not obtained. You…', options: ['Skip to the next step', 'Follow the step’s response-not-obtained instructions', 'Start the procedure again'], answer: 1, explain: 'The response-not-obtained column is written for exactly this.' },
+      { id: 'c11-conservative', kind: 'choice', text: 'Unit 2’s ORM has fallen below its limit, and you are not sure why. The conservative decision is to…', options: ['Carry on and look into it later', 'Reduce power and restore the margin, or shut down as the rules require', 'Withdraw rods to hold the power'], answer: 1, explain: 'Put the plant in a safer state first, then find out why.' },
+    ],
+    compare: [
+      { topic: 'Shutdown rods', pwr: 'Rods in banks moved by the rod control system; dropped by gravity on a trip', rbmk: '211 rods: manual groups, regulators and shortened rods from below, driven in and out; AZ-5 drives them all in' },
+      { topic: 'The numbers to watch', pwr: 'Tavg on its programme, pressurizer pressure and level, boron, subcooling margin', rbmk: 'The ORM, drum levels and pressure, the period, the coolant’s margin to boiling' },
+      { topic: 'Procedures', pwr: 'Emergency procedures led by the critical safety functions (E-0 and its branches)', rbmk: 'Operating rules with hard limits, such as the minimum margin' },
+    ],
+    bridges: [
+      { id: 'b11-pwr-heatup', plant: 'pwr', tutorial: 'tut-heatup', label: 'Unit 1, 1: heat-up', text: 'From cold shutdown to hot standby on pump heat.' },
+      { id: 'b11-pwr-startup', plant: 'pwr', tutorial: 'tut-startup', label: 'Unit 1, 2: start-up', text: 'The approach to criticality.' },
+      { id: 'b11-pwr-power', plant: 'pwr', tutorial: 'tut-power', label: 'Unit 1, 3: power ascension', text: 'Raising power and putting the turbine on line.' },
+      { id: 'b11-pwr-shutdown', plant: 'pwr', tutorial: 'tut-shutdown', label: 'Unit 1, 4: shutdown', text: 'Back down to hot standby, removing the decay heat.' },
+      { id: 'b11-rbmk-heatup', plant: 'rbmk', tutorial: 'tut-heatup', label: 'Unit 2, 1: heat-up', text: 'Circulation pumps and heat-up on pump heat.' },
+      { id: 'b11-rbmk-startup', plant: 'rbmk', tutorial: 'tut-startup', label: 'Unit 2, 2: start-up', text: 'Rods out, critical, and minimum controllable power.' },
+      { id: 'b11-rbmk-power', plant: 'rbmk', tutorial: 'tut-power', label: 'Unit 2, 3: power and a turbine', text: 'Raising power and putting a turbine on line.' },
+      { id: 'b11-rbmk-shutdown', plant: 'rbmk', tutorial: 'tut-shutdown', label: 'Unit 2, 4: shutdown', text: 'Shutting down.' },
+      { id: 'b11-rbmk-orm', plant: 'rbmk', tutorial: 'tut-orm', label: 'Unit 2, 5: the ORM', text: 'The margin, and xenon after a power cut.' },
+      { id: 'b11-grid', plant: 'grid', tutorial: 'dispatcher-basics', label: 'The grid: the dispatcher', text: 'The same shift from the control centre.' },
+    ],
+    final: {
+      taskPoints: 2,
+      pass: 0.8,
+      questions: [
+        { id: 'f-k', kind: 'choice', text: 'A reactor’s power is rising steadily. Its k is…', options: ['less than 1', 'exactly 1', 'slightly more than 1'], answer: 2, explain: 'Rising power means each generation is larger than the last: k > 1.' },
+        { id: 'f-mod', kind: 'choice', text: 'Why does Unit 1’s power fall if its coolant heats up or boils?', options: ['The water is its moderator: less dense water moderates less', 'Hot water absorbs more neutrons', 'The rods drop in'], answer: 0, explain: 'In Unit 1 the water is the moderator: less of it, less moderation, less reactivity.' },
+        { id: 'f-dollars', kind: 'number', text: 'How many dollars is 325 pcm in Unit 1’s fuel (β = 650 pcm)?', answer: 0.5, tolerance: 0.02, unit: '$', explain: '325 / 650 = $0.50.' },
+        { id: 'f-prompt', kind: 'choice', text: 'What changes when reactivity passes one dollar?', options: ['The reactor trips itself', 'The prompt neutrons alone keep the chain growing: power multiplies in fractions of a second', 'Nothing: it is just a unit'], answer: 1, explain: 'Above one dollar the reactor is prompt critical: the delayed neutrons no longer pace it.' },
+        { id: 'f-boron', kind: 'number', text: 'A core has 4000 pcm of excess reactivity with every rod out. Boron is worth −10 pcm/ppm. What boron makes it just critical?', answer: 400, tolerance: 5, unit: 'ppm', explain: '4000 / 10 = 400 ppm.' },
+        { id: 'f-follow', kind: 'choice', text: 'Unit 1 at power: the turbine takes more steam and the coolant cools. Without the rods moving, the reactor…', options: ['raises its power to match', 'lowers its power', 'trips'], answer: 0, explain: 'Cooler, denser water adds reactivity (negative temperature coefficient): power rises to match the load.' },
+        { id: 'f-crisis', kind: 'choice', text: 'Losing coolant flow at full power first threatens…', options: ['the margin to the boiling crisis, and the cladding', 'the containment', 'the xenon balance'], answer: 0, explain: 'Less flow means more steam and a hotter channel: the margin to the boiling crisis falls first.' },
+        { id: 'f-droop', kind: 'number', text: 'A 1000 MW unit with 5 % droop sees the frequency fall by 0.5 %. How many MW does its governor add?', answer: 100, tolerance: 2, unit: 'MW', explain: '0.5 % is a tenth of 5 %: a tenth of 1000 MW, 100 MW.' },
+        { id: 'f-pit', kind: 'choice', text: 'Why can a reactor be unable to restart for hours after a trip?', options: ['Its decay heat is too high', 'Xenon builds up from iodine and swallows the spare reactivity', 'The rods are too hot to move'], answer: 1, explain: 'The iodine pit: xenon peaks 8–11 hours after a shutdown and can exceed the reserve.' },
+        { id: 'f-decay', kind: 'number', text: 'A day after shutdown, decay heat is about 0.5 % of full power. How many MW is that for Unit 2 (3200 MW)?', answer: 16, tolerance: 1, unit: 'MW', explain: '0.5 % of 3200 MW = 16 MW, still enough to boil off tonnes of water an hour.' },
+        { id: 'f-depth', kind: 'choice', text: 'Defence in depth means…', options: ['one barrier made as strong as possible', 'several independent layers, none relied on alone', 'two of every pump'], answer: 1, explain: 'Independent layers, so that no single failure or decision defeats them all.' },
+        { id: 'f-orm', kind: 'choice', text: 'Unit 2 (1986 rules): the margin reads 12 rods and is falling. The minimum is 15. You…', options: ['carry on and let the computer warn you', 'shut the reactor down, as the rules require below the minimum', 'withdraw rods to keep the power'], answer: 1, explain: 'Below 15 rods the rules required shutdown. In 1986 the reactor ran at about 7.' },
+      ],
+      tasks: [
+        { id: 'f-task-pwr-startup', plant: 'pwr', tutorial: 'tut-startup', label: 'Unit 1: start-up', text: 'Take Unit 1 critical (the start-up tutorial).' },
+        { id: 'f-task-pwr-shutdown', plant: 'pwr', tutorial: 'tut-shutdown', label: 'Unit 1: shutdown', text: 'Shut Unit 1 down and remove the decay heat (the shutdown tutorial).' },
+        { id: 'f-task-rbmk-startup', plant: 'rbmk', tutorial: 'tut-startup', label: 'Unit 2: start-up', text: 'Take Unit 2 to minimum controllable power (the start-up tutorial).' },
+        { id: 'f-task-rbmk-orm', plant: 'rbmk', tutorial: 'tut-orm', label: 'Unit 2: the ORM', text: 'Keep Unit 2’s margin through a power cut (the ORM tutorial).' },
+      ],
+    },
+  },
 ];
 
 export const chapterById = (id: string) => CHAPTERS.find((c) => c.id === id);

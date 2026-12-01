@@ -2,7 +2,8 @@
 import { INITIAL_CONDITION_LABELS, type InitialCondition } from '../../engine/types';
 import type { UiContext } from '../context';
 import { h } from '../dom';
-import { plantKey } from '../plant';
+import { CHAPTERS } from '../../school/chapters';
+import { plant, plantKey } from '../plant';
 import type { Rendered } from './widgets';
 
 interface TutorialInfo {
@@ -18,6 +19,8 @@ export interface TutorialState {
   title: string;
   status: 'running' | 'complete' | 'failed';
   message: string;
+  /** A replay: narration in place of instructions; the replay works the plant itself. */
+  replay?: boolean;
   index: number;
   total: number;
   steps: string[];
@@ -32,6 +35,9 @@ export interface TutorialState {
     speed: number;
     held: number;
     hold: number;
+    /** Replays: the time of day of the moment, and seconds until it moves on (−1: waits for Next or a check). */
+    clock?: string;
+    remaining?: number;
   };
   warnings: string[];
 }
@@ -81,23 +87,52 @@ export function startTutorial(ctx: UiContext, t: TutorialInfo): void {
 
 // ---------------------------------------------------------------- Library
 
+/** The Reactor school chapters that send the reader to a tutorial on this plant (the theory behind it). */
+export function chaptersFor(plantId: string, tutorial: string): { id: string; number: number; title: string }[] {
+  return CHAPTERS.filter((c) => !c.coming && c.bridges.some((b) => b.plant === plantId && b.tutorial === tutorial)).map(({ id, number, title }) => ({ id, number, title }));
+}
+
+/** Open the school at a chapter, in its own window. */
+function openSchool(screen: string): void {
+  const url = new URL(location.href);
+  url.search = '';
+  url.searchParams.set('plant', 'school');
+  url.searchParams.set('screen', screen);
+  window.open(url.toString(), 'reactor-school');
+}
+
 export function tutorialsWidget(ctx: UiContext): Rendered {
   const list = ((ctx.meta.extras ?? {}) as { tutorials?: TutorialInfo[] }).tutorials ?? [];
+  const plantId = plant().id;
   const items = list.map((t) => {
     const tick = h('span', { className: 'tut-tick', title: 'Completed' });
     const start = h('button', { type: 'button', className: 'w-btn primary' }, 'Start');
     start.onclick = () => startTutorial(ctx, t);
+    const theory = chaptersFor(plantId, t.id).map((c) => {
+      const a = h('button', { type: 'button', className: 'w-btn link', title: 'Open Reactor school at this chapter' }, `Chapter ${c.number}: ${c.title}`);
+      a.onclick = () => openSchool(c.id);
+      return a;
+    });
     const el = h(
       'article',
       { className: 'scn-card' },
       h('div', { className: 'scn-card-head' }, h('strong', {}, t.title), tick),
-      h('div', { className: 'scn-meta' }, `Starts at ${INITIAL_CONDITION_LABELS[t.ic].toLowerCase()} · ${t.steps} steps · ${t.minutes}`),
+      h('div', { className: 'scn-meta' }, `Starts at ${INITIAL_CONDITION_LABELS[t.ic].toLowerCase()} · ${t.steps} ${t.id.startsWith('replay-') ? 'moments' : 'steps'} · ${t.minutes}`),
       h('p', {}, t.summary),
+      theory.length ? h('div', { className: 'tut-theory' }, h('span', {}, 'The theory: '), ...theory) : null,
       start,
     );
     return { t, tick, el };
   });
-  const guide = h('p', { className: 'w-note' }, 'New to the plant? Play them in order. The written operator guide (docs/operator-guide.md in the repository) covers the same procedures.');
+  const school = h('button', { type: 'button', className: 'w-btn link' }, 'Reactor school');
+  school.onclick = () => openSchool('course');
+  const guide = h(
+    'p',
+    { className: 'w-note' },
+    'New to the plant? Play them in order. The written operator guide (docs/operator-guide.md in the repository) covers the same procedures, and ',
+    school,
+    ' teaches the physics behind them.',
+  );
   return {
     el: h('div', { className: 'w-tutorials' }, guide, ...items.map((i) => i.el)),
     update() {
@@ -117,6 +152,7 @@ export interface TutorialPanelHooks {
 export function createTutorialPanel(ctx: UiContext, hooks: TutorialPanelHooks): { el: HTMLElement; update(): void } {
   const title = h('div', { className: 'tut-title' });
   const progress = h('div', { className: 'tut-progress' });
+  const clock = h('div', { className: 'tut-clock' });
   const stepTitle = h('h3', { className: 'tut-step-title' });
   const text = h('p', { className: 'tut-text' });
   const why = h('details', { className: 'tut-why' }, h('summary', {}, 'Why?'));
@@ -141,7 +177,9 @@ export function createTutorialPanel(ctx: UiContext, hooks: TutorialPanelHooks): 
   };
   back.onclick = () => ctx.client.command('tutorial.back');
   next.onclick = () => {
-    ctx.client.command('tutorial.next');
+    // A replay's moments that act on the plant move on by themselves: Next only lets the plant run.
+    if (!current?.replay || current.step.manual) ctx.client.command('tutorial.next');
+    if (current?.replay && current.step.speed && ctx.frame().timeScale !== current.step.speed) ctx.client.setTimeScale(current.step.speed);
     if (ctx.frame().paused) ctx.client.setPaused(false);
   };
   close.onclick = () => {
@@ -160,6 +198,7 @@ export function createTutorialPanel(ctx: UiContext, hooks: TutorialPanelHooks): 
     'div',
     { className: 'tut-body' },
     progress,
+    clock,
     stepTitle,
     text,
     why,
@@ -187,32 +226,48 @@ export function createTutorialPanel(ctx: UiContext, hooks: TutorialPanelHooks): 
       }
       const key = `${st.id}:${st.index}:${st.status}`;
       if (key !== lastKey) {
-        // New step: optionally pause so the player can read it, and highlight its focus.
-        if (lastKey && st.status === 'running' && pause.checked && !ctx.frame().paused) ctx.client.setPaused(true);
-        if (st.status === 'complete') markDone(st.id);
-        lastKey = key;
+        // New step: optionally pause so the player can read it (a replay always does), and highlight its focus.
+        const first = !lastKey;
+        lastKey = key; // before highlighting, which re-renders this panel
         why.open = false;
+        if ((!first || st.replay) && st.status === 'running' && (pause.checked || st.replay) && !ctx.frame().paused) ctx.client.setPaused(true);
+        if (st.status === 'complete') markDone(st.id);
+        if (st.replay && st.status === 'running') hooks.highlight(st.step.focus, st.step.screen);
       }
-      title.textContent = st.title;
-      progress.textContent = `Step ${st.index + 1} of ${st.total}`;
+      const replay = Boolean(st.replay);
+      el.classList.toggle('replay', replay);
+      title.textContent = replay ? `▶ ${st.title}` : st.title;
+      progress.textContent = replay ? `Moment ${st.index + 1} of ${st.total}` : `Step ${st.index + 1} of ${st.total}`;
+      clock.hidden = !st.step.clock;
+      clock.textContent = st.step.clock ?? '';
       stepTitle.textContent = st.step.title;
       text.textContent = st.step.text;
       why.hidden = !st.step.why;
+      (why.firstElementChild as HTMLElement).textContent = replay ? 'Why it mattered' : 'Why?';
       whyText.textContent = st.step.why;
       hint.hidden = !st.step.hint;
       hint.textContent = st.step.hint ? `Hint: ${st.step.hint}` : '';
       warnings.replaceChildren(...st.warnings.map((w) => h('p', { className: 'tut-warning' }, w)));
       holdNote.hidden = !(st.step.hold && st.step.held > 0);
       holdNote.textContent = `Holding… ${Math.min(st.step.held, st.step.hold)} / ${st.step.hold} s`;
-      showMe.hidden = !st.step.focus.length;
-      speedBtn.hidden = !st.step.speed || ctx.frame().timeScale === st.step.speed;
+      speedBtn.hidden = Boolean(st.replay) || !st.step.speed || ctx.frame().timeScale === st.step.speed;
       speedBtn.textContent = `Run at ${st.step.speed}×`;
       const last = st.index === st.total - 1;
-      next.textContent = st.status !== 'running' ? 'Done' : last ? 'Finish' : st.step.manual ? 'Next ›' : 'Skip ›';
-      next.disabled = st.status !== 'running';
+      const paused = ctx.frame().paused;
+      if (replay && !st.step.manual && st.status === 'running') {
+        // The replay acts and moves on by itself; the reader only lets it run.
+        next.textContent = paused ? 'Continue ▶' : st.step.remaining !== undefined && st.step.remaining >= 0 ? `Next moment in ${st.step.remaining} s` : 'Playing…';
+        next.disabled = !paused;
+      } else {
+        next.textContent = st.status !== 'running' ? 'Done' : last ? 'Finish' : st.step.manual ? 'Next ›' : 'Skip ›';
+        next.disabled = st.status !== 'running';
+      }
+      back.hidden = replay;
       back.disabled = st.index === 0 || st.status !== 'running';
+      showMe.hidden = replay || !st.step.focus.length;
+      pause.parentElement!.hidden = replay;
       result.hidden = st.status === 'running';
-      result.textContent = st.status === 'complete' ? 'Tutorial complete. Well done!' : st.message;
+      result.textContent = st.status === 'complete' ? (replay ? 'End of the replay.' : 'Tutorial complete. Well done!') : st.message;
       result.className = `tut-result ${st.status}`;
     },
   };

@@ -6,6 +6,7 @@
  */
 import type { TagValues } from '../../../engine/types';
 import type { TutorialDef } from '../../../sim/game/tutorial';
+import { preTest1986 } from './history';
 import type { Unit2State } from './state';
 
 const n = (t: TagValues, id: string) => Number(t[id]);
@@ -350,6 +351,130 @@ export const TUTORIALS: TutorialDef<Unit2State>[] = [
       {
         title: 'Tutorial complete',
         text: 'Try the scenarios “Load following and the xenon pit” and “Restart in a xenon pit”, then the 26 April 1986 test.',
+      },
+    ],
+  },
+  // ------------------------------------------------------------------ Replay
+  {
+    id: 'replay-1986',
+    title: 'Replay: 26 April 1986',
+    summary: 'The last minute of Chernobyl Unit 4, replayed on Unit 2 with the 1986 core. The replay works the controls itself; a narration explains each moment as it is reached: what the operators did, what the plant did, and why it mattered.',
+    ic: 'low-power',
+    minutes: 'about a minute of plant time, pausing at each moment',
+    replay: true,
+    setup: (s, inputs) => {
+      const from = preTest1986();
+      Object.assign(s, from.state);
+      Object.assign(inputs, from.inputs);
+    },
+    warnings: [],
+    steps: [
+      {
+        clock: '01:22:54',
+        title: 'Where the night has led',
+        text: 'The test was planned for the afternoon of 25 April at 700–1000 MW. The grid controller kept the unit at half power until 23:10. At 00:28, changing regulators, power fell to about 30 MW. The operators brought it back to about 200 MW by pulling rods out against a deepening xenon pit. That is where the unit stands now: 6 % power, held by the automatic regulator.',
+        why: 'At 200 MW the reactor was well below the programme’s range, and at the power where the 1986 core’s power coefficient was positive (chapter 5).',
+        focus: ['NI.POWER.MW', 'NI.POWER.PCT'],
+        screen: 'reactor',
+        speed: 1,
+        after: 3,
+      },
+      {
+        clock: '01:22:57',
+        title: 'A margin of seven rods',
+        text: 'The SKALA computer printed the operational reactivity margin at 01:22:30: the equivalent of about seven rods in the core. The operating rules required at least 15, and the reactor to be shut down below that. Almost every rod is at its upper limit.',
+        why: 'Rods withdrawn to the top are far from where the neutrons are, so AZ-5 needs seconds before they bite. And with few rods in, the void effect is at its strongest (chapters 4 and 8).',
+        focus: ['ROD.ORM', 'ROD.ORM.LIMIT'],
+        screen: 'rods',
+        speed: 1,
+        after: 3,
+      },
+      {
+        clock: '01:23:00',
+        title: 'Eight pumps, water near boiling',
+        text: 'All eight circulation pumps are running at 6 % power. The flow is very high for so little heat, so the water reaches the channels only a degree or so below boiling. Per the programme, emergency core cooling is isolated, and the trips on losing both turbines and on drum level and pressure are blocked.',
+        why: 'Water this close to boiling turns to steam at the first change in flow or pressure. With a positive void effect, steam means power.',
+        focus: ['LOOP.1.CAV', 'LOOP.2.CAV', 'LOOP.1.FLOW'],
+        screen: 'circulation',
+        speed: 1,
+        after: 4,
+      },
+      {
+        clock: '01:23:04',
+        title: 'The test begins',
+        text: 'The turbine’s stop valves close (turbine 8 at Chernobyl; turbine 2 here). Four of the eight pumps are fed from its generator: as it coasts down, so do they. The trip on losing both turbines would have shut the reactor down now, but it is blocked.',
+        why: 'The test asked whether a coasting turbine could run the pumps for the 40–60 seconds the diesels need to start. It was an electrical test; nobody planned for it to touch the reactor.',
+        focus: ['TG.2.SPEED', 'RUNDOWN.FREQ'],
+        screen: 'turbines',
+        press: ['TG.2.TRIP'],
+        speed: 1,
+        after: 12,
+      },
+      {
+        clock: '01:23:16',
+        title: 'Less flow, more steam',
+        text: 'The pumps on the coasting turbine slow, and the flow through the core falls. The near-boiling water now boils sooner and the steam fraction rises. In this core more steam means more reactivity: watch the void part of the reactivity climb. The regulator drives its rods in to hold the power.',
+        why: 'This is the positive void coefficient at work (chapter 2), made large by the low margin and the low power.',
+        focus: ['LOOP.1.FLOW', 'CORE.VOID.AVG', 'RX.RHO.VOID'],
+        screen: 'reactor',
+        speed: 1,
+        after: 12,
+      },
+      {
+        clock: '01:23:28',
+        title: 'A slow creep',
+        text: 'Power edges up, a fraction of a per cent. The total reactivity is now slightly positive, and the regulator rods are nearly all the way in. Nothing on the panel looks alarming. The test is going as planned.',
+        why: 'The danger is not on the meters: it is in the margin, the water at the bottom of the channels, and the rods waiting at the top.',
+        focus: ['NI.POWER.PCT', 'RX.RHO.TOTAL'],
+        screen: 'reactor',
+        speed: 1,
+        after: 12,
+      },
+      {
+        clock: '01:23:40',
+        title: 'AZ-5',
+        text: 'The shift supervisor orders AZ-5, the emergency shutdown, as the programme planned at the end of the rundown. Every rod starts down from wherever it is, at about 0.4 m/s.',
+        why: 'AZ-5 was designed to shut the reactor down. In this core, in this state, its first seconds did the opposite.',
+        focus: ['AZ5.ACTIVE', 'NI.POWER.PCT'],
+        screen: 'reactor',
+        press: ['AZ5.MANUAL'],
+        speed: 1,
+        check: (t) => n(t, 'NI.POWER.PCT') > 25,
+      },
+      {
+        clock: '01:23:42',
+        title: 'The positive scram',
+        text: 'Under each rod hung a graphite displacer, with a column of water below it. As the rods start down, the displacers push that water out of the bottom of the channels before any absorber gets there. At the bottom of the core, where the power is, the rods add reactivity. Power is already several times what it was.',
+        why: 'With almost every rod at the top, almost every rod did this at once. The design flaw had been seen at Ignalina in 1983, but not fixed.',
+        focus: ['NI.POWER.PCT', 'RX.RHO.TOTAL'],
+        screen: 'reactor',
+        speed: 1,
+        check: (t) => n(t, 'NI.POWER.PCT') > 150,
+      },
+      {
+        clock: '01:23:43',
+        title: 'Runaway',
+        text: 'More power boils more water; more steam adds more reactivity. The reactor passes prompt critical: past one dollar the delayed neutrons no longer pace it, and power multiplies in fractions of a second. The rods are barely a metre in.',
+        why: 'Chapter 3’s prompt runaway, fed by chapter 2’s void effect, with nothing left to stop it.',
+        focus: ['NI.POWER.PCT', 'RX.RHO.VOID', 'CORE.VOID.AVG'],
+        screen: 'reactor',
+        speed: 1,
+        check: (t) => b(t, 'CORE.DESTROYED'),
+      },
+      {
+        clock: '01:23:45',
+        title: 'The reactor is destroyed',
+        text: 'The fuel overheats in an instant and shatters. Fuel channels burst, and the steam lifts the reactor’s 1000-tonne upper plate. A second explosion follows seconds later. The graphite burns for ten days.',
+        why: 'The simulator stops here: there is no plant left to model.',
+        focus: ['CORE.PEAK_POWER', 'AZ5.ACTIVE'],
+        screen: 'reactor',
+      },
+      {
+        title: 'What changed afterwards',
+        text: 'Every RBMK was changed: a minimum margin of 30 rods (more fixed absorbers in the core), fuel enriched to 2.4 % and more, longer displacers with no water below them, a faster AZ-5 (12 seconds instead of 18), and trip blocks that the operators can no longer set. Unit 2’s upgraded core has these. Restart at low power with it (the Core panel on the Reactor screen) and press AZ-5: power falls from the first second. Try the 1986 core at low power with its full margin: a brief rise, then down. It took the low margin and the near-boiling water to turn that rise into a runaway.',
+        why: 'Defence in depth means not relying on any one thing: not on the rules being followed, not on the operators, not on the shutdown system. In 1986 all three failed together.',
+        focus: ['CORE.DESIGN'],
+        screen: 'reactor',
       },
     ],
   },

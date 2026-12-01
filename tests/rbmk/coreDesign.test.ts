@@ -22,3 +22,39 @@ describe('choosing the core', () => {
     expect(() => e.command('core.design', { design: 'graphite-free' })).toThrow(/Unknown core design/);
   });
 });
+
+describe('AZ-5 at low power in each core (chapter 10 and the replay)', () => {
+  const afterAz5 = (design: string) => {
+    const e = new SimEngine(createUnit2Model(), 'power-100');
+    e.command('core.design', { design, ic: 'low-power' });
+    const p = () => Number(e.readTags()['NI.POWER.PCT']);
+    const run = (s: number, held: Record<string, boolean> = {}) => {
+      for (let i = 0; i < s * 20; i++) {
+        for (const [k, v] of Object.entries(held)) e.setInput(k, v);
+        e.stepOnce();
+      }
+    };
+    run(20);
+    const p0 = p();
+    run(0.5, { 'AZ5.MANUAL': true });
+    const trace: number[] = [];
+    for (let k = 0; k < 10; k++) {
+      run(0.5);
+      trace.push(p());
+    }
+    return { p0, trace };
+  };
+
+  it('the upgraded core: power falls from the first second', () => {
+    const { p0, trace } = afterAz5('upgrade');
+    expect(Math.max(...trace)).toBeLessThan(p0);
+    expect(trace[trace.length - 1]).toBeLessThan(p0 / 5);
+  });
+
+  it('the 1986 core with its full margin: a brief rise, then down', () => {
+    const { p0, trace } = afterAz5('1986');
+    expect(Math.max(...trace)).toBeGreaterThan(p0 * 1.05);
+    expect(Math.max(...trace)).toBeLessThan(p0 * 1.5);
+    expect(trace[trace.length - 1]).toBeLessThan(p0 / 2);
+  });
+});

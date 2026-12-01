@@ -82,11 +82,11 @@ The procedures are written for these simulators, in the style of real ones; none
   - *Point kinetics* uses either unit's delayed-neutron data, and the delayed neutrons can be switched off.
   - *Rods and boron*, *three cores, one step* and *one fuel channel* go with chapters 4–6.
   - *Two units, one grid*, *xenon* and *after the shutdown* go with chapters 7–9.
-- **Checks:** choice, number and bench questions, marked done when right, with as many tries as you like. (Only the final check of the course will be scored.)
+- **Checks:** choice, number and bench questions, marked done when right, with as many tries as you like. Only the final check is scored.
 - **Two answers:** the chapter's comparison of the two plants.
 - **Try it on the plant:** opens Unit 1 or Unit 2 in a new window at the right screen, with the instruments highlighted, or starts the matching tutorial. A tutorial counts as done when you complete it there.
 
-Progress is kept in your browser. Chapters 1–9 are written:
+Progress is kept in your browser. The course:
 1. Fission and the chain reaction.
 2. Moderation.
 3. Delayed neutrons and the reactor period.
@@ -96,8 +96,18 @@ Progress is kept in your browser. Chapters 1–9 are written:
 7. From steam to the grid. Bench: both units on a small grid, a load step, and governor droop.
 8. Poisons: xenon and samarium. Bench: the plant's iodine, xenon and samarium equations, fast, showing the iodine pit after a shutdown.
 9. Decay heat. Bench: decay heat after a shutdown, in MW for each unit, and what it would do to 250 t of water.
+10. Safety: defence in depth, and 1986. The safety functions, the barriers, the layers of defence, trips and emergency cooling, and the night of 26 April 1986 layer by layer. Its bench is the **1986 replay** on Unit 2 (below).
+11. At the controls. Reading a board, alarms, procedures and placekeeping, three-way communication and a shift, then a guided first shift: every tutorial on both units and the grid, in order.
 
-The rest of the course is listed, and opens as it is written; see [PLAN.md](PLAN.md#c5-reactor-school).
+**The 1986 replay** (Unit 2's Learn screen, or chapter 10) is the last minute of Chernobyl Unit 4, replayed on Unit 2 with the 1986 core. The replay works the controls itself: it trips the turbine at 01:23:04 and presses AZ-5 at 01:23:40. In the tutorial panel, a narration with the time of night explains each moment as it is reached: what the operators did, what the plant did, and why it mattered. The plant pauses at each moment; **Continue** lets it run. The core is destroyed about five seconds after AZ-5, as in 1986. A last page lists what changed afterwards.
+
+**The final check** (its own tab) is the course's one scored test:
+- 12 questions from every chapter, each answered once, a point each;
+- four tasks on the plants, 2 points each: Unit 1's start-up and shutdown, and Unit 2's start-up and ORM tutorials, completed there.
+
+80 % (16 of 20) passes and earns a printable **certificate** with your name. **Start the questions again** clears the answers; completed plant tasks still count.
+
+Each plant's **Learn** screen links every tutorial to the chapters behind it, and to the school itself.
 
 ## Grid control centre
 

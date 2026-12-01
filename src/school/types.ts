@@ -30,12 +30,25 @@ export interface Bridge {
   plant: 'pwr' | 'rbmk' | 'grid';
   /** The screen to open. */
   screen?: string;
-  /** A tutorial to start; the bridge is done when it is completed. */
+  /** A tutorial (or replay) to start; the bridge is done when it is completed. */
   tutorial?: string;
   /** Indications to highlight when the plant opens. */
   focus?: string[];
   label: string;
   text: string;
+}
+
+/**
+ * The course's final check: questions answered once each, and tasks done on
+ * the plants (their tutorials completed). Scored, with a pass mark.
+ */
+export interface FinalCheck {
+  questions: Extract<Question, { kind: 'choice' | 'number' }>[];
+  tasks: Bridge[];
+  /** Points for each completed plant task (a question is worth one). */
+  taskPoints: number;
+  /** Fraction of the points needed to pass. */
+  pass: number;
 }
 
 export interface Chapter {
@@ -50,8 +63,10 @@ export interface Chapter {
   /** Not yet written: listed in the course, but not open. */
   coming?: boolean;
   cards: Card[];
-  /** The bench this chapter uses (see `BENCHES`). */
+  /** The bench this chapter uses (see `BENCHES`); chapters 10–11 work on the plants instead. */
   bench?: string;
+  /** The course's final check (chapter 11). */
+  final?: FinalCheck;
   checks: Question[];
   /** Two answers to the same question. */
   compare: { topic: string; pwr: string; rbmk: string }[];

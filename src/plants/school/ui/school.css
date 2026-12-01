@@ -108,3 +108,38 @@
 .theme-retro .sc-feedback.bad { color: #9a5a00; }
 .dg-curve.dg-diff { stroke: var(--warn); stroke-dasharray: 5 3; }
 .sc-curve .curve.dashed { stroke-dasharray: 5 3; }
+
+/* The final check (chapter 11) and its certificate. */
+.sc-final-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; margin-top: 10px; border: 2px solid var(--accent); border-radius: 8px; background: var(--panel-2); }
+.sc-final-row .sc-num { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; border: 2px solid var(--accent); color: var(--accent); }
+.sc-final-row.done, .sc-final-row.done .sc-num { border-color: var(--ok); color: var(--ok); }
+.sc-final { display: flex; flex-direction: column; gap: 10px; }
+.sc-final h4 { margin: 6px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.sc-score { font-size: 14px; padding: 8px 10px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--border); }
+.sc-score span { color: var(--muted); font-size: 13px; }
+.sc-final-qs { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.sc-final-qs .sc-question.wrong { border-color: color-mix(in srgb, var(--warn) 60%, var(--border)); }
+.sc-final-tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.sc-final-result { font-size: 14px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sc-final-result.ok { border-color: var(--ok); color: var(--ok); }
+.sc-final-result.bad { border-color: var(--warn); }
+.sc-final-result [hidden] { display: none; }
+.sc-cert-box { display: flex; flex-direction: column; gap: 10px; }
+.sc-certificate { padding: 22px 20px; text-align: center; border: 6px double #8a6100; border-radius: 4px; background: #fbf6e8; color: #1c1c18; font-family: Georgia, 'Times New Roman', serif; display: flex; flex-direction: column; gap: 8px; }
+.sc-cert-org { font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; color: #8a6100; }
+.sc-cert-title { font-size: 24px; font-weight: 700; }
+.sc-cert-name { font-size: 22px; font-style: italic; border-bottom: 1px solid #8a6100; padding: 4px 0; margin: 4px 20px; }
+.sc-certificate p { margin: 0; font-size: 14px; line-height: 1.5; }
+.sc-cert-chapters { margin: 0 auto; padding-left: 20px; text-align: left; font-size: 12px; columns: 2; column-gap: 24px; }
+.sc-cert-chapters li.done::marker { color: #2e7d32; }
+.sc-cert-date { font-size: 13px; color: #55534a; }
+.sc-cert-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.sc-cert-tools input { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: inherit; }
+.theme-retro .sc-final-row { background: #f1ead7; color: #1c1c18; border: 2px solid #4a4a44; border-radius: 3px; }
+
+/* Print only the certificate. */
+@media print {
+  body * { visibility: hidden; }
+  .sc-certificate, .sc-certificate * { visibility: visible; }
+  .sc-certificate { position: fixed; inset: 10mm; justify-content: center; font-size: 16px; }
+}

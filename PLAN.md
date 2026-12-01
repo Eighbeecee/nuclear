@@ -431,7 +431,7 @@ A fourth entry on the opening screen, **Reactor school**, for someone who has ne
 - **Checks:** a chapter's checks are simply marked done when answered right, with as many tries as needed; only the final check (chapter 11) is scored.
 - **1986:** a replay on Unit 2 with the 1986 core. Where a tutorial's instructions would sit, a narrated text explains each moment as it is reached: what the operators did, what the plant did, and why it mattered.
 
-**What C5 has built so far (stage 1).**
+**What C5 built (stage 1).**
 - `src/school/`:
   - the course as data: chapters, cards with *deeper* text, checks of three kinds (choice, number, bench), the two-plant comparison, bridges;
   - the benches model (`school-benches`): chain, moderation and kinetics. It runs in the worker like a plant, so the shell's sliders, readouts and trends draw the benches.
@@ -475,7 +475,32 @@ A fourth entry on the opening screen, **Reactor school**, for someone who has ne
 - Shell: a trend can fix its own span (`span` on the trend widget). Short spans are labelled in seconds. Tabs wrap instead of running off the screen. A plant can drop the Debug tab.
 - Tests: each bench against the figures quoted in the text, and against its own check. The validator caught a bridge naming a Unit 2 tag that does not exist.
 
-**Next:** stage 4, chapters 10–11: safety and the 1986 replay with its narrated text, the guided first shift, and the scored final check.
+**Stage 4 (chapters 10–11, the replay and the final check).**
+- **Replays** in the game layer (`replay` on a tutorial): steps press buttons themselves (`press`, held for the step's first second through `tutorialInputs` before the physics) and move on by themselves (`after`, or their check). Each step can carry a time of day (`clock`). A trip or a destroyed core is part of the story. A replay cannot be wound back or hurried past a step that acts on the plant. Tutorial setups now receive the inputs as well as the state.
+- **The 1986 replay** (`replay-1986`, Unit 2): from the pre-test state of the April 1986 scenario.
+  - The setting: power, margin, pumps and blocked trips.
+  - 01:23:04: the turbine trip. 01:23:40: AZ-5.
+  - Then the positive scram (power past 25 %), the runaway (past 150 %), the destroyed core, and what changed afterwards.
+  - In the panel, the narration replaces the instructions: a clock, "Why it mattered", and Continue. The plant pauses at each moment and the panel opens the screen that moment concerns.
+  - The model destroys the core about 5.5 s after AZ-5.
+- **Chapter 10, Safety.**
+  - Covers: the three safety functions, the barriers, defence in depth (with the arithmetic of independence and of common cause), trips and setpoints, emergency cooling and the critical safety functions, the two plants' answers, and April 1986 layer by layer.
+  - Bridges: the replay; AZ-5 in both cores at low power (upgraded: power falls at once; 1986 with a full margin: a brief rise, about 15 %, then down); Unit 1's trip and safety functions.
+- **Chapter 11, At the controls.**
+  - Covers: reading a board, alarms, procedures and placekeeping, three-way communication, a shift, and the first shift itself.
+  - Bridges: every tutorial on both units and the grid, in order.
+- **The final check** (`school/final.ts`):
+  - 12 new questions across the course, answered once each, one point each;
+  - four plant tasks (two tutorials per unit) worth 2 each, counted only when completed on the plant;
+  - pass at 80 %. A printable certificate with the reader's name; "Start again" clears the answers but keeps the tasks.
+- Each plant's Learn screen links each tutorial to the chapters that use it, and to the school.
+- Tests:
+  - the replay plays by itself to the destroyed core, showing every moment in order, and cannot be wound back;
+  - AZ-5 in both cores at low power;
+  - chapters 10–11 against the plants (the grid tutorial included);
+  - the final check's content and scoring.
+
+C5 is complete.
 
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).

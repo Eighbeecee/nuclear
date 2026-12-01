@@ -143,19 +143,33 @@ const BENCH: Record<string, { title: string; widgets: Widget[] }> = {
   },
 };
 
-function chapterScreen(ch: Chapter, key: string): Screen {
+function chapterScreen(ch: Chapter, key: string | undefined): Screen {
   const bench = ch.bench ? BENCH[ch.bench] : undefined;
   const panels: Panel[] = [
     { title: `${ch.number}. ${ch.title}`, span: 2, widgets: [{ kind: 'school', part: 'cards', chapter: ch.id }] },
     ...(bench ? [{ title: bench.title, widgets: bench.widgets }] : []),
     { title: 'Two answers', widgets: [{ kind: 'school', part: 'compare', chapter: ch.id }] },
     { title: 'Check', span: 2, widgets: [{ kind: 'school', part: 'checks', chapter: ch.id }] },
-    { title: 'Try it on the plant', span: 3, widgets: [{ kind: 'school', part: 'bridges', chapter: ch.id }] },
+    { title: ch.final ? 'Your first shift' : 'Try it on the plant', span: 3, widgets: [{ kind: 'school', part: 'bridges', chapter: ch.id }] },
   ];
   return { id: ch.id, title: `${ch.number} ${ch.short ?? ch.title}`, key, panels };
 }
 
+/** The course's final check, and the certificate it earns. */
+function finalScreen(ch: Chapter): Screen {
+  return {
+    id: 'final',
+    title: 'Final check',
+    panels: [
+      { title: 'Final check', span: 2, widgets: [{ kind: 'school', part: 'final', chapter: ch.id }] },
+      { title: 'Certificate', widgets: [{ kind: 'school', part: 'certificate', chapter: ch.id }] },
+    ],
+  };
+}
+
 export const SCREENS: Screen[] = [
   { id: 'course', title: 'Course', key: '0', panels: [{ title: 'Reactor school', span: 3, widgets: [{ kind: 'school', part: 'overview' }] }] },
-  ...CHAPTERS.filter((c) => !c.coming).map((c) => chapterScreen(c, String(c.number % 10))),
+  // Keys 1–9 for the first nine chapters; the last two and the final check go by their tabs.
+  ...CHAPTERS.filter((c) => !c.coming).map((c) => chapterScreen(c, c.number < 10 ? String(c.number) : undefined)),
+  ...CHAPTERS.filter((c) => c.final).map(finalScreen),
 ];

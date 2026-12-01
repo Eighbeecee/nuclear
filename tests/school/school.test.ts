@@ -12,6 +12,8 @@ import { CHAIN_SOURCE, createSchoolModel, SCHOOL_TAGS, stablePeriod, type School
 import { BANK_WORTH, CHANNELS, channelState, rodDiff, rodWorth, SCHOOL2_TAGS } from '../../src/school/benches2';
 import { decayFraction, droopSettle, SCHOOL3_TAGS, XE_SPEED } from '../../src/school/benches3';
 import { CHAPTERS } from '../../src/school/chapters';
+import { answerRight, finalScore } from '../../src/school/final';
+import { GRID_TUTORIALS } from '../../src/plants/grid/sim/tutorial';
 
 const PLANTS = {
   pwr: { tags: new Set(createUnit1Model().tags.map((t) => t.id)), screens: new Set(PWR_SCREENS.map((s) => s.id)), tutorials: new Set(PWR_TUTORIALS.map((t) => t.id)) },
@@ -30,7 +32,9 @@ describe('the course is sound', () => {
       expect(ch.checks.length).toBeGreaterThanOrEqual(2);
       expect(ch.compare.length).toBeGreaterThanOrEqual(2);
       expect(ch.bridges.length).toBeGreaterThanOrEqual(1);
-      expect(['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel', 'droop', 'xenon', 'decay']).toContain(ch.bench);
+      // Chapters 1–9 each have a bench; 10 and 11 work on the plants themselves.
+      if (ch.number <= 9) expect(['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel', 'droop', 'xenon', 'decay']).toContain(ch.bench);
+      else expect(ch.bench).toBeUndefined();
       const benchTags = new Set([...SCHOOL_TAGS, ...SCHOOL2_TAGS, ...SCHOOL3_TAGS].map((t) => t.id));
       const ids = new Set<string>();
       for (const q of ch.checks) {
@@ -41,8 +45,11 @@ describe('the course is sound', () => {
         if (q.kind === 'bench') for (const t of condTags(q.check)) expect(benchTags, `${q.id}: ${t}`).toContain(t);
         expect(q.explain.length).toBeGreaterThan(10);
       }
-      for (const b of ch.bridges) {
-        if (b.plant === 'grid') continue;
+      for (const b of [...ch.bridges, ...(ch.final?.tasks ?? [])]) {
+        if (b.plant === 'grid') {
+          if (b.tutorial) expect(GRID_TUTORIALS.map((t) => t.id), b.id).toContain(b.tutorial);
+          continue;
+        }
         const p = PLANTS[b.plant];
         if (b.screen) expect(p.screens, b.id).toContain(b.screen);
         if (b.tutorial) expect(p.tutorials, b.id).toContain(b.tutorial);
@@ -50,6 +57,72 @@ describe('the course is sound', () => {
       }
     });
   }
+});
+
+describe('chapters 10 and 11', () => {
+  it('every chapter is written, and only the last carries the final check', () => {
+    expect(CHAPTERS.every((c) => !c.coming)).toBe(true);
+    expect(CHAPTERS.filter((c) => c.final).map((c) => c.id)).toEqual(['operator']);
+  });
+
+  it('chapter 10 bridges to the 1986 replay on Unit 2', () => {
+    const ch = CHAPTERS.find((c) => c.id === 'safety')!;
+    expect(ch.bridges.find((b) => b.tutorial === 'replay-1986')?.plant).toBe('rbmk');
+    expect(RBMK_TUTORIALS.find((t) => t.id === 'replay-1986')?.replay).toBe(true);
+  });
+
+  it('chapter 11 is a first shift through every tutorial on both units and the grid', () => {
+    const ch = CHAPTERS.find((c) => c.id === 'operator')!;
+    const tuts = ch.bridges.map((b) => `${b.plant}:${b.tutorial}`);
+    for (const t of PWR_TUTORIALS) expect(tuts).toContain(`pwr:${t.id}`);
+    for (const t of RBMK_TUTORIALS.filter((x) => !x.replay)) expect(tuts).toContain(`rbmk:${t.id}`);
+    expect(tuts).toContain('grid:dispatcher-basics');
+  });
+});
+
+describe('the final check', () => {
+  const f = CHAPTERS.find((c) => c.final)!.final!;
+  const right = Object.fromEntries(f.questions.map((q) => [q.id, q.answer]));
+  const none = () => false;
+  const all = () => true;
+
+  it('is sound: unique ids, valid answers, questions from across the course, four plant tasks', () => {
+    const ids = [...f.questions.map((q) => q.id), ...f.tasks.map((t) => t.id)];
+    expect(new Set(ids).size).toBe(ids.length);
+    const checkIds = new Set(CHAPTERS.flatMap((c) => c.checks.map((q) => q.id)));
+    for (const q of f.questions) {
+      expect(checkIds.has(q.id), q.id).toBe(false);
+      if (q.kind === 'choice') expect(q.answer).toBeLessThan(q.options.length);
+      else expect(q.tolerance).toBeGreaterThan(0);
+      expect(answerRight(f, q.id, q.answer)).toBe(true);
+      expect(q.explain.length).toBeGreaterThan(10);
+    }
+    expect(f.questions.length).toBeGreaterThanOrEqual(10);
+    expect(f.tasks.length).toBe(4);
+    expect(f.tasks.every((t) => t.tutorial)).toBe(true);
+  });
+
+  it('scores a point a question and two a plant task, and passes at 80 %', () => {
+    const max = f.questions.length + f.tasks.length * 2;
+    expect(finalScore(f, right, all)).toMatchObject({ points: max, max, finished: true, passed: true });
+    expect(finalScore(f, {}, none)).toMatchObject({ points: 0, finished: false, passed: false });
+    // Every question right but no plant task: 12 of 20 is short of 16.
+    expect(finalScore(f, right, none)).toMatchObject({ points: f.questions.length, needed: Math.ceil(max * 0.8), passed: false });
+    // Not finished until every question is answered, however many points.
+    const most = Object.fromEntries(Object.entries(right).slice(1));
+    expect(finalScore(f, most, all)).toMatchObject({ finished: false, passed: false });
+    // Two wrong answers with every task done still pass (18 of 20); five wrong do not (15).
+    const wrong = (n: number) => ({ ...right, ...Object.fromEntries(f.questions.slice(0, n).map((q) => [q.id, q.kind === 'choice' ? (q.answer + 1) % q.options.length : q.answer + 10 * q.tolerance + 1])) });
+    expect(finalScore(f, wrong(2), all)).toMatchObject({ right: f.questions.length - 2, passed: true });
+    expect(finalScore(f, wrong(5), all)).toMatchObject({ passed: false });
+  });
+
+  it('a number is right within its tolerance', () => {
+    const q = f.questions.find((x) => x.kind === 'number')!;
+    if (q.kind !== 'number') throw new Error('expected a number question');
+    expect(answerRight(f, q.id, q.answer + q.tolerance * 0.9)).toBe(true);
+    expect(answerRight(f, q.id, q.answer + q.tolerance * 1.5)).toBe(false);
+  });
 });
 
 function bench() {

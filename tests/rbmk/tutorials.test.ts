@@ -174,3 +174,38 @@ describe('tutorials', () => {
 });
 
 import { RODS } from '../../src/plants/rbmk/sim/lattice';
+
+describe('the 1986 replay', () => {
+  it('plays the last minute of Unit 4 by itself, narrating each moment, and ends with the core destroyed', () => {
+    const t = tut('replay-1986');
+    expect(t.s().core.design).toBe('1986');
+    expect(t.tag('ROD.ORM')).toBeLessThan(10);
+    const titles: string[] = [];
+    const seen = () => {
+      const st = t.st()!;
+      if (titles[titles.length - 1] !== st.step.title) titles.push(st.step.title);
+      return false;
+    };
+    // Nobody touches anything: the replay presses the turbine trip and AZ-5 itself.
+    t.run(80, seen, 4);
+    expect(t.tag('TG.2.SPEED')).toBeLessThan(2900);
+    expect(t.s().az5.active || t.s().damage.destroyed).toBe(true);
+    expect(t.s().damage.destroyed).toBe(true);
+    expect(t.st()).toMatchObject({ status: 'running', step: { title: 'The reactor is destroyed' } });
+    // Every moment was shown on the way, in order.
+    expect(titles).toEqual(['Where the night has led', 'A margin of seven rods', 'Eight pumps, water near boiling', 'The test begins', 'Less flow, more steam', 'A slow creep', 'AZ-5', 'The positive scram', 'Runaway', 'The reactor is destroyed']);
+    // The last two are read at the reader's pace, and finish the replay.
+    t.next();
+    t.next();
+    expect(t.st()?.status).toBe('complete');
+  });
+
+  it('cannot be wound back or hurried past a moment that acts on the plant', () => {
+    const t = tut('replay-1986');
+    t.next();
+    t.e.command('tutorial.back', undefined);
+    expect(t.step()).toBe(0);
+    t.run(4);
+    expect(t.step()).toBe(1);
+  });
+});
