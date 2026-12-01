@@ -1,3 +1,4 @@
+import { DESIGNS, type CoreDesign } from './plants/rbmk/sim/params';
 import './style.css';
 import './ui/modern/modern.css';
 import './ui/retro/retro.css';
@@ -57,6 +58,14 @@ async function usePlant(info: PlantInfo): Promise<void> {
 /** The plant interface a desk shows: a unit desk is that unit's own interface. */
 const deskPlant = (desk: Desk): PlantInfo => plantInfo(desk === 'u1' ? 'pwr' : desk === 'u2' ? 'rbmk' : 'grid')!;
 
+/** Rebuild Unit 2 with `core` ('upgrade' or '1986') unless it already has it; it restarts at its present starting state. */
+function applyCore(client: SimClient, core: string): void {
+  const design = DESIGNS[core as CoreDesign];
+  const frame = client.lastFrame;
+  if (!design || !frame || frame.tags['CORE.DESIGN'] === design.label) return;
+  client.command('core.design', { design: core, ic: frame.initialCondition });
+}
+
 async function startPlant(info: PlantInfo): Promise<void> {
   rememberPlant(info.id);
   const session = sessionId(info);
@@ -66,6 +75,14 @@ async function startPlant(info: PlantInfo): Promise<void> {
   const meta = await client.ready;
   // Wait for the first frame so every widget has data to show.
   if (!client.lastFrame) await new Promise<void>((resolve) => client.onFrame(() => resolve()));
+  // Unit 2 opened from the start menu (or a school link) with a core: rebuild with it if the plant has the other.
+  const core = params.get('core');
+  if (info.id === 'rbmk' && core) {
+    applyCore(client, core);
+    const url = new URL(location.href);
+    url.searchParams.delete('core');
+    history.replaceState(null, '', url);
+  }
   // `?debug` opens the bare developer panel.
   if (params.has('debug')) mountDebugView(root, client, meta);
   else mountApp(root, client, meta, { session, crew: new Crew(client, meta, AREAS[info.id]!) });

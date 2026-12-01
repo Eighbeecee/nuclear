@@ -77,3 +77,9 @@
 .hp-atom { fill: rgba(227, 179, 65, 0.4); stroke: #c08a10; stroke-width: 1.5; }
 .hp-n { stroke: #4fa3ff; stroke-width: 1.5; }
 .hp-neutron { fill: #4fa3ff; }
+
+/* Unit 2's core, chosen with the unit. */
+.home-core { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+.home-core-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.home-core .home-seg { font-size: 13px; padding: 6px 8px; }
+.home-core-note { color: var(--muted); font-size: 12px; line-height: 1.4; min-height: 2.8em; }

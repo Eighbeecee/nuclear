@@ -5,7 +5,6 @@ import { PLANT_UI } from './plant';
 import { axialMeters, rodDialPanel, rodLightPanel, selectedRodsPanel, zonePowerPanel } from './rbmkDesk';
 import { axialShapeWidget, rbmkMimic, rodMapWidget, selectedRodsWidget, zoneMapWidget } from './rbmkWidgets';
 import { SCREENS } from './screens';
-import { coreDesignWidget } from './coreDesign';
 
 export const RBMK: PlantDef = {
   id: 'rbmk',
@@ -28,8 +27,6 @@ export const RBMK: PlantDef = {
         return rodDialPanel(ctx);
       case 'mimic':
         return rbmkMimic(ctx);
-      case 'coreDesign':
-        return coreDesignWidget(ctx);
       default:
         return undefined;
     }

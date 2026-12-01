@@ -340,7 +340,7 @@ A third kind of panel: the grid control centre that both units feed.
 - A tutorial for the dispatcher, using the shared tutorial engine and panel, with a playthrough test on the real system.
 - AGC now shares its correction by each generator's room in the direction needed. Before, a machine at its limit held back the others.
 - The grid scenarios screen got result and progress cards in both themes.
-- Unit 2's core can be switched between the 1986 and upgraded designs (`core.design`). The choice persists across restarts, and saves keep their own.
+- Unit 2's core is chosen with the unit on the start menu (the 1986 or upgraded design, `?plant=rbmk&core=…`, applied with `core.design`). The choice persists across restarts, and saves keep their own.
 
 **Not done:** separate rpm and frequency readouts per unit beyond the per-unit scaling; an islanded unit house-load mode; scoring a unit's crew beyond order compliance.
 

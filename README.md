@@ -3,7 +3,7 @@
 Two nuclear plants in one browser app, with the same control-room desk, and a grid control centre that both feed:
 
 - **[Unit 1 — PWR](docs/pwr.md):** a Western pressurized water reactor (3000 MWt, 1000 MWe). Rod banks and soluble boron, a pressurizer, two steam generators and one turbine. Strongly negative feedback.
-- **[Unit 2 — RBMK-1000](docs/rbmk.md):** a Soviet graphite-moderated channel reactor (3200 MWt, two 500 MWe turbines). 211 rods driven one by one or in groups, boiling in the core, and a positive void effect. Either the 1986 core or the upgraded one, switched on the Reactor screen's *Core* panel, which restarts the plant with the chosen core. The April 1986 test is included.
+- **[Unit 2 — RBMK-1000](docs/rbmk.md):** a Soviet graphite-moderated channel reactor (3200 MWt, two 500 MWe turbines). 211 rods driven one by one or in groups, boiling in the core, and a positive void effect. Either the 1986 core or the upgraded one, chosen with Unit 2 on the opening screen. The April 1986 test is included.
 
 - **[Grid control centre](#grid-control-centre):** both units on one grid with coal, hydro, gas, wind and solar, a tie-line to a neighbour, and a dispatcher's desk.
 
@@ -26,6 +26,7 @@ The site opens on a choice of plant, with **Continue** for the last one used, it
 | Link | Opens |
 |---|---|
 | `?plant=pwr` / `?plant=rbmk` | That plant straight away |
+| `?plant=rbmk&core=1986` | Unit 2 with that core (`1986` or `upgrade`), rebuilt if it has the other |
 | `?join=ABCD-EFGH` | The join screen for a room code |
 | `?join` | The join screen (room code or invitation code) |
 | `?plant=grid&desk=u1` | The grid control centre at a desk (`grid`, `u1`, `u2`) |

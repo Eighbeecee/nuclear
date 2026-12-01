@@ -471,7 +471,7 @@ export const TUTORIALS: TutorialDef<Unit2State>[] = [
       },
       {
         title: 'What changed afterwards',
-        text: 'Every RBMK was changed: a minimum margin of 30 rods (more fixed absorbers in the core), fuel enriched to 2.4 % and more, longer displacers with no water below them, a faster AZ-5 (12 seconds instead of 18), and trip blocks that the operators can no longer set. Unit 2’s upgraded core has these. Restart at low power with it (the Core panel on the Reactor screen) and press AZ-5: power falls from the first second. Try the 1986 core at low power with its full margin: a brief rise, then down. It took the low margin and the near-boiling water to turn that rise into a runaway.',
+        text: 'Every RBMK was changed: a minimum margin of 30 rods (more fixed absorbers in the core), fuel enriched to 2.4 % and more, longer displacers with no water below them, a faster AZ-5 (12 seconds instead of 18), and trip blocks that the operators can no longer set. Unit 2’s upgraded core has these. Choose it with Unit 2 on the start menu (it is the default), restart at low power and press AZ-5: power falls from the first second. The 1986 core, chosen the same way, at low power with its full margin: a brief rise, then down. It took the low margin and the near-boiling water to turn that rise into a runaway.',
         why: 'Defence in depth means not relying on any one thing: not on the rules being followed, not on the operators, not on the shutdown system. In 1986 all three failed together.',
         focus: ['CORE.DESIGN'],
         screen: 'reactor',
