@@ -75,7 +75,7 @@ export class SimEngine<S> {
 
   setTimeScale(scale: number): void {
     if (!Number.isFinite(scale) || scale <= 0) throw new Error(`Invalid time scale: ${scale}`);
-    this.timeScale = scale;
+    this.timeScale = Math.min(scale, this.model.maxTimeScale ?? Infinity);
   }
 
   /**

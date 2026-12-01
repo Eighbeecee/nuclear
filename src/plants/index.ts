@@ -39,6 +39,16 @@ export const PLANTS: PlantInfo[] = [
     modelId: 'unit2-rbmk',
     load: () => import('./rbmk/ui/def').then((m) => m.RBMK),
   },
+  {
+    id: 'grid',
+    unit: 'Grid',
+    name: 'Grid control centre',
+    summary: 'Both units on one grid with coal, hydro, gas, wind and solar: keep the frequency, hold reserve, give the units their orders.',
+    facts: ['Both units at once, 50 or 60 Hz', 'Dispatcher, Unit 1 and Unit 2 desks', 'Up to 20× (two full plant models)'],
+    storage: 'grid',
+    modelId: 'grid-system',
+    load: () => import('./grid/ui/def').then((m) => m.GRID),
+  },
 ];
 
 export const plantInfo = (id: string): PlantInfo | undefined => PLANTS.find((p) => p.id === id);

@@ -1,9 +1,11 @@
 # Control room simulators
 
-Two nuclear plants in one browser app, with the same control-room desk:
+Two nuclear plants in one browser app, with the same control-room desk, and a grid control centre that both feed:
 
 - **[Unit 1 — PWR](docs/pwr.md):** a Western pressurized water reactor (3000 MWt, 1000 MWe). Rod banks and soluble boron, a pressurizer, two steam generators and one turbine. Strongly negative feedback.
 - **[Unit 2 — RBMK-1000](docs/rbmk.md):** a Soviet graphite-moderated channel reactor (3200 MWt, two 500 MWe turbines). 211 rods driven one by one or in groups, boiling in the core, a positive void effect, and both the 1986 core and the upgraded one, including the April 1986 test.
+
+- **[Grid control centre](#grid-control-centre):** both units on one grid with coal, hydro, gas, wind and solar, a tie-line to a neighbour, and a dispatcher's desk.
 
 Run a plant alone, or as a crew with people on other computers. The opening screen chooses the plant; each has its own operator guide ([Unit 1](docs/pwr-operator-guide.md), [Unit 2](docs/rbmk-operator-guide.md)).
 
@@ -24,6 +26,7 @@ The site opens on a choice of plant, with **Continue** for the last one used, it
 | `?plant=pwr` / `?plant=rbmk` | That plant straight away |
 | `?join=ABCD-EFGH` | The join screen for a room code |
 | `?join` | The join screen (room code or invitation code) |
+| `?plant=grid&desk=u1` | The grid control centre at a desk (`grid`, `u1`, `u2`) |
 | `?plant=…&debug` | The bare developer panel |
 
 **Plant ▾ → ⌂ Switch plant…** returns to the opening screen. Saves, settings and quick saves are kept per plant. Importing a save of the other plant offers to switch to it and loads it there.
@@ -65,6 +68,41 @@ A trip lights dozens of windows at once. The alarm panel helps find the one that
 - **Scenarios and debrief:** fault scenarios ask for the right procedure to be entered. Each mark records what the plant showed at that moment, and a mark the plant contradicted (marked "as expected" while the check was failing) is flagged in the checklist and in the scenario's result.
 
 The procedures are written for these simulators, in the style of real ones; none is copied from a real plant.
+
+## Grid control centre
+
+**Grid control centre** on the opening screen runs both units and the grid together: both full plant models, coupled every step.
+
+- **The grid:**
+  - Frequency follows the swing equation on everything that turns: the generators on line and both units.
+  - Load follows a weekday profile with noise. Coal is slow and cheap; gas turbines are fast, expensive and take ten minutes to start. Hydro is quick, can start a dead grid, and has a day's water. Wind and solar follow the weather, which does not always follow the forecast.
+  - A tie-line to a large neighbour carries power by the angle between the two areas. It trips if overloaded, leaving the area as an island.
+  - The area control error is the tie flow off schedule plus the frequency bias. Automatic generation control corrects it on the generators ticked for AGC.
+  - Under-frequency load shedding trips 10 % blocks in three stages. Below 94 % frequency the area collapses.
+- **The units are the real plants.**
+  - Each unit's output feeds the grid. Grid frequency sets each turbine's speed and moves its governor through a 5 % droop.
+  - A trip is the plant tripping, and the dispatcher sees the frequency fall.
+  - Unit 1 is a 60 Hz machine (1800 rpm) and Unit 2 a 50 Hz one (3000 rpm). On the shared grid each turns at its own rated speed times the grid's frequency per unit; each scenario sets 50 or 60 Hz.
+- **Desks.** **Plant ▾ → Desk** moves a window between the *Dispatcher*, *Unit 1* and *Unit 2*, or opens one in a new window (⧉). A unit desk is that plant's own interface, with the grid frequency and the dispatcher's order in its header.
+- **Orders.**
+  - The dispatcher orders a unit to an output by a time ("Unit 2: 700 MW by 14:30").
+  - The unit's crew acknowledges it in the header.
+  - An *automatic crew* can follow the orders instead: Unit 1 by its turbine load setpoint, Unit 2 by its reactor power setpoint.
+- **Dispatcher screens:**
+  - *Dispatch:* a frequency meter and recorder, the area values, every generator with setpoints, starts and AGC, area controls and orders.
+  - *One-line:* the area as a diagram. In the retro theme it is a lit wall mimic board.
+  - *Forecast:* six hours of load, wind and solar.
+  - *Scenarios.*
+- **Scenarios:**
+  - a morning ramp;
+  - a unit trip at the evening peak;
+  - a wind collapse;
+  - an islanded area;
+  - a black start from hydro.
+
+  The dispatcher is scored on frequency (±0.2 Hz), reserve (600 MW spinning), energy not served, and cost against the merit order. Units are scored on following their orders.
+- **Crew sessions.** *Dispatcher* is a control area, alongside each unit's own areas (*Unit 1: Reactor and protection*, …). A joiner chooses a desk with `&desk=u1` (or `u2`, `grid`) in the join link, or from the Plant menu.
+- **Speed** is limited to 20×, because both plant models run together.
 
 ## Hidden-fault practice
 
@@ -173,6 +211,8 @@ npm run e2e:session    # two-browser shared-session check for both plants (needs
 | `src/control/annunciator.ts` | Alarm windows: alert, acknowledge, ringback |
 | `src/sim/procedures/` | Procedures as data: conditions, placekeeping, the validator |
 | `src/sim/instructor/` | The instructor layer over any plant: malfunctions, triggers, instrument failures |
+| `src/sim/grid/` | The grid: generators, load, tie-line, AGC, load shedding, scenarios and scoring |
+| `src/plants/grid/` | The grid control centre: both units and the grid in one model, desk views, the dispatcher's screens |
 | `src/plants/index.ts`, `models.ts` | The plant registry: interface definitions and models, each loaded on demand |
 | `src/plants/pwr/`, `src/plants/rbmk/` | Each plant's model (`sim/`), controllers, screens and own widgets (`ui/`), crew areas |
 | `src/ui/` | The shared shell: modern and retro renderers, screens as data, sounds, crew panel and join screen, the opening screen (`home/`) |

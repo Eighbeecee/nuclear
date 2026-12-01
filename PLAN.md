@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0, C1, C2 and C3 are complete; C4 (grid dispatcher) is next (what each has done is under its milestone below).
+**Progress:** C0–C4 are complete (what each has done is under its milestone below).
 
 ## Milestones: one combined simulator, then crew features (C0–C4)
 
@@ -306,8 +306,39 @@ A third kind of panel: the grid control centre that both units feed.
   - Units are scored on following instructions; the dispatcher on frequency, cost and energy not served.
 - **Crew role.** *Dispatcher* becomes a control area in sessions, alongside the existing areas of each unit.
 
+**What C4 built.**
+- `sim/grid/`:
+  - the area model: swing equation on the rotating energy on line, load damping, governors with droop and lag, ramp limits, no-load losses;
+  - a tie-line by phase angle with the neighbour's frequency response, tripping on overload;
+  - ACE and two-second AGC (PI) on chosen generators; three-stage UFLS; collapse below 94 %;
+  - a weekday load profile with a random walk; wind and solar forecasts with their errors; hydro's water budget;
+  - orders with acknowledgement and tolerance;
+  - scoring against a merit-order benchmark.
+
+  The fleet: 2 × 600 MW coal, 800 MW hydro (black start), 4 × 160 MW gas, 700 MW wind, 450 MW solar.
+- Turbine coupling in both plants:
+  - grid frequency per unit (`freqPu`) sets the speed when synchronised;
+  - 5 % droop on the load reference, within ±10 %;
+  - synchronising against the grid's speed, and refused on a dead grid;
+  - the breaker opens on loss of grid voltage, and the turbine trips below 95 % frequency.
+
+  Unit 2 in turbine-pressure mode gives no droop response, as its pressure regulator sets the valves.
+- `plants/grid/sim/system.ts`:
+  - both units (each with its instructor layer) and the grid in one model;
+  - prefixed tags, controls and commands; units' messages tagged by source;
+  - automatic crews; scenario events injecting plant faults.
+
+  The engine got a per-model starting state and a time-scale cap (20×).
+- Desk views in the client (`ClientOptions.view`): a unit desk shows that plant's own interface, rewriting ids both ways and keeping only that unit's messages. Crew policy runs on the whole system's ids, so the dispatcher and each unit's existing areas work unchanged.
+- The dispatcher's interface: frequency meter, generation table, one-line diagram (a wall mimic in retro), forecast, area controls, orders and scenarios. Unit desks have a grid-frequency chip and an order chip with *Acknowledge*. The Plant menu moves a window between desks or opens one in a new window.
+- Five scenarios: morning ramp, unit trip at the peak (60 Hz), wind collapse, island, black start from hydro.
+- Tests: the grid alone (balance, trip and AGC recovery, island and UFLS, collapse and black start, tie overload, orders, morning ramp, determinism), the system with both plants, every scenario, desk views, and a joiner at a unit desk.
+- **Retro layout:** four panel columns on wide screens, slightly smaller dials and tighter spacing. Scrolling is cut by a quarter to a half (for example Unit 2's circulation screen from 3500 to 2000 px), and the protection and trend screens now fit on one screen.
+
+**Not done:** separate rpm and frequency readouts per unit beyond the per-unit scaling; an islanded unit house-load mode; scoring a unit's crew beyond order compliance.
+
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).
 2. **Keep the RBMK's git history:** yes, through a subtree merge (done in C0).
-3. **Frequency on the shared grid** (C4), *still open*. Recommended: per-unit, with "rated speed" in the interface and each scenario choosing 50 or 60 Hz.
+3. **Frequency on the shared grid** (C4): per-unit (decided and built). Each unit shows its own rpm (rated speed × grid frequency per unit), and each scenario chooses 50 or 60 Hz.
 4. **The order of C1–C3:** as listed (the default unless changed). Alarm handling is the smallest and makes procedures and grading better; instructor mode builds on both.

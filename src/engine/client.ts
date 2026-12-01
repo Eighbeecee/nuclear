@@ -23,6 +23,20 @@ export interface ClientOptions {
    * joiner operating controls they do not hold; the host enforces it too.
    */
   gate?: (msg: ToSim) => string | null;
+  /**
+   * A view of part of the simulation (a desk in a grid session): rewrites the
+   * metadata, frames and history this window receives, and what it sends.
+   */
+  view?: ClientView;
+}
+
+/** A window's view of a combined simulation (see `ClientOptions.view`). */
+export interface ClientView {
+  meta(m: ModelMeta): ModelMeta;
+  frame(f: Frame): Frame;
+  /** The message to send instead, or the reason it is refused. */
+  out(msg: ToSim): ToSim | string;
+  history(s: Series): Series;
 }
 
 /** A simulation reached through something other than a worker. */
@@ -48,7 +62,10 @@ export class SimClient {
   /** True when this window shares its simulation with other windows. */
   readonly shared: boolean;
   meta: ModelMeta | undefined;
+  /** The simulation's own metadata, before any view (the whole system in a grid session). */
+  rawMeta: ModelMeta | undefined;
   lastFrame: Frame | undefined;
+  private readonly view: ClientView | undefined;
 
   constructor(options: ClientOptions = {}) {
     let resolveReady!: (m: ModelMeta) => void;
@@ -59,12 +76,18 @@ export class SimClient {
     });
     const onMessage = (e: MessageEvent<FromSim>) => {
       if (e.data.type === 'ready') {
-        this.meta = e.data.meta;
-        resolveReady(e.data.meta);
+        this.rawMeta = e.data.meta;
+        try {
+          this.meta = this.view ? this.view.meta(e.data.meta) : e.data.meta;
+        } catch (err) {
+          return rejectReady(err instanceof Error ? err : new Error(String(err)));
+        }
+        resolveReady(this.meta);
       } else if (e.data.type === 'error' && !this.meta) rejectReady(new Error(e.data.message));
       this.dispatch(e.data);
     };
 
+    this.view = options.view;
     this.gate = options.gate;
     this.remote = Boolean(options.port);
     if (options.port) {
@@ -158,26 +181,45 @@ export class SimClient {
     return ch.port1;
   }
 
+  /** Leave the simulation (a window moving to another desk): the worker forgets this port. */
+  close(): void {
+    this.frameListeners.clear();
+    this.port.postMessage({ type: 'bye' });
+  }
+
+  /** A control's id as the simulation knows it (through the view: a unit desk adds its prefix). */
+  inputId(id: string): string {
+    const m = this.view?.out({ type: 'setInput', id, value: true });
+    return m && typeof m === 'object' && m.type === 'setInput' ? m.id : id;
+  }
+
   /** Refuse locally anything the gate refuses (the reason goes to the error listeners). */
   refusal(msg: ToSim): string | null {
     return this.gate?.(msg) ?? null;
   }
 
+  /** A message as the simulation should get it (through the view), or the reason it is refused. */
+  private viewed(msg: ToSim): ToSim | string {
+    const m = this.view ? this.view.out(msg) : msg;
+    if (typeof m === 'string') return m;
+    return this.refusal(m) ?? m;
+  }
+
   private send(msg: ToSim): void {
-    const reason = this.refusal(msg);
-    if (reason) {
-      for (const fn of this.errorListeners) fn(reason);
+    const m = this.viewed(msg);
+    if (typeof m === 'string') {
+      for (const fn of this.errorListeners) fn(m);
       return;
     }
-    this.port.postMessage(msg);
+    this.port.postMessage(m);
   }
 
   private request<T>(build: (reqId: number) => ToSim): Promise<T> {
     const reqId = this.nextReqId++;
     return new Promise<T>((resolve, reject) => {
-      const msg = build(reqId);
-      const reason = this.refusal(msg);
-      if (reason) return reject(new Error(reason));
+      const msg = this.viewed(build(reqId));
+      const reason = typeof msg === 'string' ? msg : null;
+      if (reason || typeof msg === 'string') return reject(new Error(reason ?? 'Refused'));
       this.pending.set(reqId, { resolve: resolve as (v: unknown) => void, reject });
       this.port.postMessage(msg);
     });
@@ -190,12 +232,14 @@ export class SimClient {
 
   private dispatch(msg: FromSim): void {
     switch (msg.type) {
-      case 'frame':
-        this.lastFrame = msg.frame;
-        for (const fn of this.frameListeners) fn(msg.frame);
+      case 'frame': {
+        const f = this.view ? this.view.frame(msg.frame) : msg.frame;
+        this.lastFrame = f;
+        for (const fn of this.frameListeners) fn(f);
         break;
+      }
       case 'history':
-        this.settle(msg.reqId, msg.series);
+        this.settle(msg.reqId, this.view ? this.view.history(msg.series) : msg.series);
         break;
       case 'saved':
         this.settle(msg.reqId, msg.snapshot);

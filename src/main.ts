@@ -8,6 +8,8 @@ import type { SessionConfig } from './engine/session/policy';
 import { PLANTS, plantForModel, plantInfo, type PlantInfo } from './plants';
 import { SESSION_CONFIG as PWR_AREAS } from './plants/pwr/sessionAreas';
 import { SESSION_CONFIG as RBMK_AREAS } from './plants/rbmk/sessionAreas';
+import { SESSION_CONFIG as GRID_AREAS } from './plants/grid/sessionAreas';
+import { DESKS, deskView, isDesk, type Desk } from './plants/grid/desk';
 import { mountDebugView } from './ui/debug/debugView';
 import { mountHome, rememberPlant } from './ui/home/home';
 import { mountApp } from './ui/modern/app';
@@ -17,7 +19,9 @@ import { bootJoin } from './ui/session/joinScreen';
 
 const root = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
-const AREAS: Record<string, SessionConfig> = { pwr: PWR_AREAS, rbmk: RBMK_AREAS };
+const AREAS: Record<string, SessionConfig> = { pwr: PWR_AREAS, rbmk: RBMK_AREAS, grid: GRID_AREAS };
+/** A grid session's desk for this window (C4): the dispatcher unless the link says otherwise. */
+const deskParam = params.get('desk');
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -50,10 +54,14 @@ async function usePlant(info: PlantInfo): Promise<void> {
   document.title = `${def.ui.brand} · ${def.ui.subtitle}`;
 }
 
+/** The plant interface a desk shows: a unit desk is that unit's own interface. */
+const deskPlant = (desk: Desk): PlantInfo => plantInfo(desk === 'u1' ? 'pwr' : desk === 'u2' ? 'rbmk' : 'grid')!;
+
 async function startPlant(info: PlantInfo): Promise<void> {
   rememberPlant(info.id);
-  await usePlant(info);
   const session = sessionId(info);
+  if (info.id === 'grid') return startDesk(session, isDesk(deskParam) ? deskParam : 'grid');
+  await usePlant(info);
   const client = new SimClient({ plant: info.id, session });
   const meta = await client.ready;
   // Wait for the first frame so every widget has data to show.
@@ -63,19 +71,82 @@ async function startPlant(info: PlantInfo): Promise<void> {
   else mountApp(root, client, meta, { session, crew: new Crew(client, meta, AREAS[info.id]!) });
 }
 
+/**
+ * A grid session (C4): both units and the grid in one shared simulation. This
+ * window sits at one desk; moving to another keeps the simulation running
+ * (the shared worker holds it while any window is open).
+ */
+async function startDesk(session: string, desk: Desk, previous?: SimClient): Promise<void> {
+  await usePlant(deskPlant(desk));
+  const client = new SimClient({ plant: 'grid', session, view: deskView(desk) });
+  const meta = await client.ready;
+  if (!client.lastFrame) await new Promise<void>((resolve) => client.onFrame(() => resolve()));
+  previous?.close();
+  const url = new URL(location.href);
+  url.searchParams.set('plant', 'grid');
+  url.searchParams.set('desk', desk);
+  history.replaceState(null, '', url);
+  const crew = new Crew(client, meta, GRID_AREAS);
+  mountApp(root, client, meta, {
+    session,
+    crew,
+    sessionPlant: 'grid',
+    desk: {
+      current: desk,
+      options: DESKS,
+      open: (id, newWindow) => {
+        if (!isDesk(id)) return;
+        const next = new URL(location.href);
+        next.search = '';
+        next.searchParams.set('plant', 'grid');
+        next.searchParams.set('session', session);
+        next.searchParams.set('desk', id);
+        if (newWindow) return void window.open(next.toString(), `grid-${id}-${Date.now()}`, 'popup,width=1400,height=900');
+        if (crew.mode === 'host') {
+          alert('While hosting a crew session, open other desks in new windows (⧉): moving this window would end the session.');
+          return;
+        }
+        if (!client.shared) {
+          if (confirm('This browser cannot keep the simulation running while the window changes desk: the grid restarts. Continue?')) location.assign(next.toString());
+          return;
+        }
+        void startDesk(session, id, client).catch(fail);
+      },
+    },
+  });
+}
+
 const chosen = plantInfo(params.get('plant') ?? '');
 if (params.has('join')) {
   // A shared session on someone else's computer: which plant it is becomes clear once connected.
   bootJoin(root, {
     configFor: (modelId) => AREAS[plantForModel(modelId)?.id ?? ''],
     plantFor: (modelId) => plantForModel(modelId)?.id,
-    brand: PLANTS.map((p) => p.unit).join(' and '),
+    brand: PLANTS.filter((p) => p.id !== 'grid').map((p) => p.unit).join(' and '),
     mount: async (client, meta, crew) => {
       const info = plantForModel(meta.modelId);
       if (!info) throw new Error(`Unknown plant ${meta.modelId}`);
       await usePlant(info);
-      mountApp(root, client, meta, { crew });
+      const grid = client.rawMeta?.modelId === 'grid-system';
+      mountApp(root, client, meta, {
+        crew,
+        sessionPlant: grid ? 'grid' : undefined,
+        // A joiner changes desk by rejoining with the desk in the link (a room code lets them straight back in).
+        desk: grid
+          ? {
+              current: isDesk(deskParam) ? deskParam : 'grid',
+              options: DESKS,
+              open: (id, newWindow) => {
+                const next = new URL(location.href);
+                next.searchParams.set('desk', id);
+                if (newWindow) window.open(next.toString(), `grid-${id}-${Date.now()}`, 'popup,width=1400,height=900');
+                else if (confirm('Change desk? You rejoin the session at the new desk.')) location.assign(next.toString());
+              },
+            }
+          : undefined,
+      });
     },
+    view: () => (isDesk(deskParam) ? deskView(deskParam) : undefined),
     newSession: (plant) => {
       const id = newId();
       try {

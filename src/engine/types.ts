@@ -67,8 +67,9 @@ export type SimEvent =
   /**
    * Informational message for the event log. A private message is the
    * instructor's: it is kept from the crew in an instructor-led session.
+   * `source` says which part of a combined model raised it (the grid: 'u1', 'u2', 'sys').
    */
-  | { kind: 'message'; text: string; private?: boolean; who?: string };
+  | { kind: 'message'; text: string; private?: boolean; who?: string; source?: string };
 
 /**
  * Something that happened, for a debrief: a plant message, or an action by a
@@ -102,6 +103,10 @@ export interface PlantModel<S> {
   readonly inputs: readonly InputDef[];
   /** Starting states this plant offers, in menu order (default: all). */
   readonly initialConditions?: readonly InitialCondition[];
+  /** Starting state when a window first opens the plant (default: hot standby). */
+  readonly defaultInitialCondition?: InitialCondition;
+  /** Fastest time scale the model can keep up with (default: any). */
+  readonly maxTimeScale?: number;
   init(ic: InitialCondition): S;
   /** Optional: input values appropriate to an initial condition (e.g. pumps running at power). */
   initInputs?(ic: InitialCondition): Partial<InputValues>;

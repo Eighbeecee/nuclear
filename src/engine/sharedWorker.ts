@@ -14,7 +14,7 @@ interface ConnectEvent extends MessageEvent {
 const scope = self as unknown as { onconnect: ((e: ConnectEvent) => void) | null; name: string };
 const plantId = scope.name.split(':')[0] ?? '';
 const ready = loadPlantModel(plantId).then((model) => {
-  const hub = new SimHub(model, 'hot-standby');
+  const hub = new SimHub(model, model.defaultInitialCondition ?? 'hot-standby');
   setInterval(() => hub.tick(performance.now()), 16);
   return hub;
 });

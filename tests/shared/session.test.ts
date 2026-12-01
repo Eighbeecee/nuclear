@@ -32,13 +32,13 @@ function hubPort(hub: SimHub<unknown>): SimPort {
 }
 
 /** A host with an in-process plant, and a helper to add joiners over in-memory links. */
-function setup(model: ReturnType<typeof createDemoModel> = createDemoModel()) {
-  const hub = new SimHub(model as never, 'hot-standby') as SimHub<unknown>;
+function setup(model: ReturnType<typeof createDemoModel> = createDemoModel(), config: SessionConfig = CONFIG) {
+  const hub = new SimHub(model as never, (model as { defaultInitialCondition?: 'power-100' }).defaultInitialCondition ?? 'hot-standby') as SimHub<unknown>;
   let t = 0;
   const now = () => t;
   const notices: string[] = [];
   const host = new HostSession({
-    config: CONFIG,
+    config,
     inputs: model.inputs,
     hostName: 'Sam',
     openSim: () => hubPort(hub),
@@ -59,7 +59,7 @@ function setup(model: ReturnType<typeof createDemoModel> = createDemoModel()) {
   const join = async (name: string, token?: string) => {
     const [a, b] = linkPair();
     const events: JoinEvent[] = [];
-    const js = new JoinSession({ config: CONFIG, name, token, onEvent: (e) => events.push(e), now });
+    const js = new JoinSession({ config, name, token, onEvent: (e) => events.push(e), now });
     host.addLink(a);
     js.attach(b);
     await flush();
@@ -388,5 +388,48 @@ describe('instructor-led sessions', () => {
     expect(refusal(CONFIG, { role: 'operator', areas: [] }, rules, inputs, shelve)).toMatch(/instructor/);
     expect(refusal(CONFIG, { role: 'supervisor', areas: [] }, rules, inputs, { type: 'setInput', id: 'DEMO.TRIP', value: true })).toBeNull();
     expect(refusal(CONFIG, { role: 'supervisor', areas: [] }, rules, inputs, { type: 'setInput', id: 'DEMO.PUMP.RUN', value: true })).toMatch(/Loop/);
+  });
+});
+
+describe('grid sessions', () => {
+  it('a joiner at a unit desk operates that unit, within their areas', async () => {
+    const { createSystemModel } = await import('../../src/plants/grid/sim/system');
+    const { deskView } = await import('../../src/plants/grid/desk');
+    const { SESSION_CONFIG: GRID } = await import('../../src/plants/grid/sessionAreas');
+    const s = setup(createSystemModel() as never, GRID);
+    const anna = await s.join('Anna');
+    const client = new SimClient({ port: anna.js.port, gate: anna.js.gate, view: deskView('u1') });
+    const errors: string[] = [];
+    client.onError((m) => errors.push(m));
+    s.host.admit(s.host.people()[0]!.id, { role: 'operator', areas: ['u1.secondary'] });
+    await flush();
+    const meta = await client.ready;
+    expect(meta.modelId).toBe('unit1-pwr');
+    expect(client.rawMeta?.modelId).toBe('grid-system');
+    await s.advance(200);
+    expect(client.lastFrame!.tags['PZR.PRESS']).toBeDefined();
+    expect(client.lastFrame!.tags['DRUM.1.LEVEL']).toBeUndefined();
+    // Her turbine area: allowed, and it reaches Unit 1.
+    client.setInput('TURB.LOAD.SP', 900);
+    await s.advance(100);
+    expect(s.hub.host.engine.inputs['U1.TURB.LOAD.SP']).toBe(900);
+    // Not her area, and not her unit's reactor: refused.
+    client.setInput('ROD.MODE', 0);
+    expect(errors.at(-1)).toMatch(/Reactor and protection/);
+    // The dispatcher's orders: any operator acknowledges for their unit; scenarios stay with the host.
+    s.hub.host.handle({ type: 'command', name: 'sys.auto', args: { unit: 'u1', on: false } });
+    s.hub.host.handle({ type: 'command', name: 'sys.order', args: { unit: 'u1', target: 800, minutes: 10 } });
+    await s.advance(200);
+    expect(JSON.parse(String(client.lastFrame!.tags['ORDER.STATE'])).ackedAt).toBeUndefined();
+    const before = errors.length;
+    client.command('order.ack');
+    expect(errors.length).toBe(before);
+    await s.advance(200);
+    expect(anna.events.filter((e) => e.kind === 'denied')).toEqual([]);
+    expect((s.hub.host.engine.state as { sys: { orders: { ackedAt?: number }[] } }).sys.orders.at(-1)!.ackedAt).toBeDefined();
+    await s.advance(300);
+    expect(JSON.parse(String(client.lastFrame!.tags['ORDER.STATE'])).ackedAt).toBeDefined();
+    client.command('sys.scenario.start', { id: 'island' });
+    expect(errors.at(-1)).toMatch(/supervisor|host/);
   });
 });

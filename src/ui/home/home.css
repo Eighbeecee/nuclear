@@ -62,3 +62,4 @@
   .home-cards, .home-bottom { grid-template-columns: minmax(0, 1fr); }
 }
 .home-join .crew-room-input { max-width: none; width: 15ch; font-size: 16px; }
+.home-cards > :nth-child(3) { grid-column: 1 / -1; }

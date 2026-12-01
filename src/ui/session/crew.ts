@@ -177,7 +177,7 @@ export class Crew {
   }
 
   canOperate(id: string): boolean {
-    return this.mode === 'join' ? Boolean(this.join?.canOperate(id)) : true;
+    return this.mode === 'join' ? Boolean(this.join?.canOperate(this.client.inputId(id))) : true;
   }
 
   /** Short description of this person's place in the session (header chip). */
@@ -211,7 +211,8 @@ export class Crew {
     const name = this.prefs.name.trim() || 'Supervisor';
     this.host = new HostSession({
       config: this.config,
-      inputs: this.meta.inputs,
+      // The whole simulation's controls: a joiner at a desk sends them with the desk's prefix.
+      inputs: (this.client.rawMeta ?? this.meta).inputs,
       hostName: name,
       openSim: () => portSim(this.client.attachPort()),
       onChange: () => this.changed(),
