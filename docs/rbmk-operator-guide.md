@@ -2,7 +2,7 @@
 
 Unit 2 is an RBMK-1000: a graphite-moderated, boiling-water channel reactor of 3200 MW thermal driving two 500 MWe turbine-generators on a 50 Hz grid. This guide covers the plant, its protection and the normal procedures, and how to respond to the faults in the simulator. The tutorials (Learn & scenarios, key 8) walk through the same procedures with the plant running.
 
-The sandbox, grid mode and tutorials use the **upgraded core** (post-1986). The scenarios choose; the 26 April 1986 test uses the **1986 core**.
+The sandbox, grid mode and tutorials start with the **upgraded core** (post-1986). The **Core** panel on the Reactor screen rebuilds the plant with the **1986 core** instead, or back again. It restarts at the current starting state, and later restarts keep the choice. The scenarios choose their own core; the 26 April 1986 test uses the 1986 core.
 
 ## The plant in one paragraph
 

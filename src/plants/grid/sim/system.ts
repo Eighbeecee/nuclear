@@ -22,6 +22,9 @@ import { currentOrder, dayClock, gridCommand, hourOf, newGrid, renewables, stepG
 import { GENS, profileLoad, solarForecast, windForecast } from '../../../sim/grid/fleet';
 import { endScenario, GRID_SCENARIOS, scenarioEvents } from '../../../sim/grid/scenarios';
 import type { GridState, UnitLink } from '../../../sim/grid/types';
+import { newTutorialRun, stepTutorial, tutorialNavigate, tutorialSummary, type TutorialRun } from '../../../sim/game/tutorial';
+import type { GameDefs } from '../../../sim/game/types';
+import { GRID_TUTORIALS } from './tutorial';
 import { PWR_INSTRUCTOR } from '../../pwr/instructor';
 import { createUnit1Model, UNIT1_INITIAL_CONDITIONS } from '../../pwr/sim/unit1/index';
 import type { Unit1State } from '../../pwr/sim/unit1/state';
@@ -38,6 +41,8 @@ export interface SystemState {
   u1: Unit1State;
   u2: Unit2State;
   sys: GridState;
+  /** The dispatcher's tutorial in progress. */
+  game?: { tutorial: TutorialRun | null };
 }
 
 interface TurbineLike {
@@ -101,6 +106,7 @@ export const SYS_TAGS: TagDef[] = [
   { id: 'SYS.STATE', label: 'Grid state (JSON)', group: 'Grid' },
   { id: 'SYS.ORDER.U1', label: 'Unit 1 order (JSON)', group: 'Grid' },
   { id: 'SYS.ORDER.U2', label: 'Unit 2 order (JSON)', group: 'Grid' },
+  { id: 'TUT.STATE', label: 'Tutorial progress (JSON)', group: 'Tutorial' },
 ];
 
 export const SYS_INPUTS: InputDef[] = [
@@ -198,6 +204,15 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
     return out;
   };
 
+  // The shared tutorial engine needs only these parts of a game.
+  let readAll: (s: SystemState, out: TagValues) => void = () => undefined;
+  const tutorialDefs = {
+    game: (s: SystemState) => (s.game ??= { tutorial: null }),
+    read: (s: SystemState, out: TagValues) => readAll(s, out),
+    tripped: () => false,
+    tutorials: GRID_TUTORIALS,
+  } as unknown as GameDefs<SystemState>;
+
   const units = Object.fromEntries(
     adapters.map((a) => [
       a.id,
@@ -215,7 +230,7 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
     ]),
   ) as Record<UnitId, UnitMeta>;
 
-  return {
+  const model: PlantModel<SystemState> & { units: Record<UnitId, UnitMeta> } = {
     id: SYSTEM_MODEL_ID,
     name: 'Grid control centre',
     dt: 0.05,
@@ -247,6 +262,7 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
       }
       const links = adapters.map((a) => link(s, a as UnitAdapter<unknown>));
       stepGrid(sys, links, dt, sysEmit(ctx));
+      if (s.game?.tutorial) stepTutorial(tutorialDefs, s, dt, { simTime: ctx.simTime, emit: (e) => ctx.emit(e.kind === 'message' ? { ...e, source: 'sys' } : e) });
       for (const f of scenarioEvents(sys, sysEmit(ctx))) {
         const a = (adapters as readonly UnitAdapter<unknown>[]).find((x) => x.id === f.unit)!;
         const own = unitInputs(all, a);
@@ -261,6 +277,7 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
         for (const [k, v] of Object.entries(scratch)) out[a.tagPrefix + k] = v;
       }
       readSystem(s, out, adapters.map((a) => link(s, a as UnitAdapter<unknown>)));
+      out['TUT.STATE'] = s.game?.tutorial ? tutorialSummary(tutorialDefs, s) : '';
     },
     command(s, all, name, args, ctx) {
       for (const a of adapters as readonly UnitAdapter<unknown>[]) {
@@ -286,6 +303,23 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
         ctx.emit({ kind: 'message', text: `Grid scenario: ${def.title}. ${def.summary}`, source: 'sys' });
         return { restart: { state, inputs: inp, initialCondition: def.ic.u1 } };
       }
+      if (name === 'tutorial.start') {
+        const def = GRID_TUTORIALS.find((d) => d.id === (args as { id?: string } | undefined)?.id);
+        if (!def) throw new Error(`Unknown tutorial: ${String((args as { id?: string } | undefined)?.id)}`);
+        const { state, inputs: inp } = build({ u1: def.ic, u2: def.ic });
+        def.setup?.(state);
+        state.game = { tutorial: newTutorialRun(tutorialDefs, def.id) };
+        ctx.emit({ kind: 'message', text: `Tutorial started: ${def.title}`, source: 'sys' });
+        return { restart: { state, inputs: inp, initialCondition: def.ic } };
+      }
+      if (name === 'tutorial.next' || name === 'tutorial.back') {
+        tutorialNavigate(tutorialDefs, s, name === 'tutorial.next' ? 1 : -1);
+        return;
+      }
+      if (name === 'tutorial.stop') {
+        if (s.game) s.game.tutorial = null;
+        return;
+      }
       if (name === 'sys.scenario.stop') {
         endScenario(s.sys, sysEmit(ctx));
         return;
@@ -301,12 +335,15 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
     },
     extras: () => ({
       units,
+      tutorials: GRID_TUTORIALS.map((t) => ({ id: t.id, title: t.title, summary: t.summary, ic: t.ic, minutes: t.minutes, steps: t.steps.length })),
       grid: {
         gens: GENS.map((g) => ({ ...g, startTime: Number.isFinite(g.startTime) ? g.startTime : null })),
         scenarios: GRID_SCENARIOS.map(({ id, title, summary, goals, minutes, grid, restoration }) => ({ id, title, summary, goals, minutes, f0: grid.f0 ?? 50, startHour: grid.startHour ?? 12, restoration })),
       },
     }),
   };
+  readAll = (st, out) => model.read(st, out);
+  return model;
 }
 
 /** The grid's tags. */

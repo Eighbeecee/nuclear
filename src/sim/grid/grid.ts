@@ -139,6 +139,19 @@ export function balance(sys: GridState, unitsMW: number): void {
   const extra = Math.max(genDef('hydro').min - hydro.p, Math.min(genDef('hydro').capacity - hydro.p, need));
   hydro.setpoint = hydro.ref = hydro.ref + extra;
   hydro.p += extra;
+  // Hold the reserve: while short of it, run another gas turbine at its minimum and take that off the hydro.
+  const headroom = () => sys.gens.filter((g) => g.online && genDef(g.id).droop).reduce((a, g) => a + genDef(g.id).capacity - g.ref, 0);
+  for (const id of ['gas1', 'gas2', 'gas3', 'gas4']) {
+    const g = sys.gens.find((x) => x.id === id)!;
+    if (headroom() >= RESERVE_REQUIRED + 50 || hydro.ref - genDef('hydro').min < genDef(id).min) break;
+    if (g.online) continue;
+    const d = genDef(id);
+    g.online = true;
+    g.setpoint = g.ref = d.min;
+    g.p = d.min - NO_LOAD * d.capacity;
+    hydro.setpoint = hydro.ref = hydro.ref - g.p;
+    hydro.p -= g.p;
+  }
   sys.gens.find((x) => x.id === 'wind')!.p = wind;
   sys.gens.find((x) => x.id === 'solar')!.p = solar;
   sys.load.noise = 0;
@@ -355,10 +368,17 @@ function runAgc(sys: GridState): void {
   }
   sys.agc.integral = Math.max(lo, Math.min(hi, sys.agc.integral - sys.ace * AGC_PERIOD * 0.02));
   const want = Math.max(lo, Math.min(hi, sys.agc.integral - 0.3 * sys.ace));
-  const total = parts.reduce((a, g) => a + genDef(g.id).capacity, 0);
+  // Each takes a share in proportion to its room in the direction needed, so a
+  // machine at its limit does not hold back the others.
+  const room = (g: (typeof parts)[number]) => {
+    const d = genDef(g.id);
+    const top = d.kind === 'hydro' && sys.water <= 0 ? 0 : d.capacity;
+    return Math.max(0, want >= 0 ? top - g.ref : g.ref - d.min);
+  };
+  const total = parts.reduce((a, g) => a + room(g), 0);
   for (const g of parts) {
     const d = genDef(g.id);
-    const share = (want * d.capacity) / total;
+    const share = total > 0 ? (want * room(g)) / total : 0;
     const step = (d.ramp / 60) * AGC_PERIOD;
     g.agc += Math.max(-step, Math.min(step, share - g.agc));
   }

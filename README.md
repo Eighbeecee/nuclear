@@ -3,7 +3,7 @@
 Two nuclear plants in one browser app, with the same control-room desk, and a grid control centre that both feed:
 
 - **[Unit 1 — PWR](docs/pwr.md):** a Western pressurized water reactor (3000 MWt, 1000 MWe). Rod banks and soluble boron, a pressurizer, two steam generators and one turbine. Strongly negative feedback.
-- **[Unit 2 — RBMK-1000](docs/rbmk.md):** a Soviet graphite-moderated channel reactor (3200 MWt, two 500 MWe turbines). 211 rods driven one by one or in groups, boiling in the core, a positive void effect, and both the 1986 core and the upgraded one, including the April 1986 test.
+- **[Unit 2 — RBMK-1000](docs/rbmk.md):** a Soviet graphite-moderated channel reactor (3200 MWt, two 500 MWe turbines). 211 rods driven one by one or in groups, boiling in the core, and a positive void effect. Either the 1986 core or the upgraded one, switched on the Reactor screen's *Core* panel, which restarts the plant with the chosen core. The April 1986 test is included.
 
 - **[Grid control centre](#grid-control-centre):** both units on one grid with coal, hydro, gas, wind and solar, a tie-line to a neighbour, and a dispatcher's desk.
 
@@ -102,6 +102,7 @@ The procedures are written for these simulators, in the style of real ones; none
 
   The dispatcher is scored on frequency (±0.2 Hz), reserve (600 MW spinning), energy not served, and cost against the merit order. Units are scored on following their orders.
 - **Crew sessions.** *Dispatcher* is a control area, alongside each unit's own areas (*Unit 1: Reactor and protection*, …). A joiner chooses a desk with `&desk=u1` (or `u2`, `grid`) in the join link, or from the Plant menu.
+- **Tutorial:** *The dispatcher's job* (Learn & scenarios) goes through frequency, the area control error, starting a gas turbine, an order to a unit, a tie-line schedule and a lost generator, on the live system.
 - **Speed** is limited to 20×, because both plant models run together.
 
 ## Hidden-fault practice

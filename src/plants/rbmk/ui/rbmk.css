@@ -1,0 +1,9 @@
+
+/* Core design panel. */
+.w-core-design { display: flex; flex-direction: column; gap: 8px; grid-column: 1 / -1; font-size: 13px; }
+.core-designs { width: 100%; border-collapse: collapse; }
+.core-designs th { text-align: left; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--border); }
+.core-designs td { padding: 3px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.core-designs td:first-child { color: var(--muted); }
+.core-design-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.core-design-btns [hidden] { display: none; }
