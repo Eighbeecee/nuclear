@@ -19,6 +19,7 @@ import { createShortcutHelp } from './shortcuts';
 import { gridState, money } from './gridWidgets';
 import { scenarioState } from './scenarioWidgets';
 import { mountInstructorStation } from './instructorStation';
+import { createCatastrophe } from './catastrophe';
 import { createTutorialPanel } from './tutorialWidgets';
 import { TREND_SPANS, TrendRegistry } from './trend';
 import { renderWidget, type Rendered } from './widgets';
@@ -449,6 +450,27 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const appEl = h('div', { className: `app theme-${theme} plant-${plant().id}${plant().noSidebar ? ' no-sidebar' : ''}` }, header, tabs, h('div', { className: 'body' }, main, sidebar), help.el);
   if (lobby) appEl.append(lobby.el);
   root.replaceChildren(appEl);
+  // A melted or destroyed core ends the run: the screen fades to black and says why.
+  const def = plant();
+  const catastrophe = def.catastrophe
+    ? createCatastrophe({
+        detect: (tags) => def.catastrophe!(tags),
+        restart: () => {
+          const ic = icSelect.value as InitialCondition;
+          client.reset(ic);
+          log(`Restarted at ${INITIAL_CONDITION_LABELS[ic]}`, 'info', 0);
+        },
+        quickLoad: () => void quickLoad(),
+        hasQuickSave: () => {
+          try {
+            return Boolean(localStorage.getItem(QUICKSAVE_KEY()));
+          } catch {
+            return false;
+          }
+        },
+      })
+    : undefined;
+  if (catastrophe) appEl.append(catastrophe.el);
 
   // ---------------------------------------------------------------- Behaviour
   function log(text: string, kind: 'info' | 'warn' | 'error' | 'alarm' | 'instr' = 'info', simTime = frame.simTime): void {
@@ -593,6 +615,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
         log(e.text, kind, f.simTime);
       }
     }
+    catastrophe?.update(f);
     // A minimised or background window skips drawing; sounds still follow the alarms.
     updateSound(f.tags);
     if (!document.hidden) render();

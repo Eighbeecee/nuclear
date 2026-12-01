@@ -18,6 +18,7 @@ Run a plant alone, or as a crew with people on other computers. The opening scre
 - **Several monitors:** **Plant → ⧉ New window** opens another window on the same running plant (SharedWorker).
 - **Tutorials, scenarios, faults and grid mode**, an **advisor** with contextual hints, **alarm sounds**, quick save and file save.
 - **Shared sessions** for a crew on different networks (below).
+- **The end of a run:** when the core melts (Unit 1: fuel centreline at 2800 °C, or cladding at 1200 °C) or the reactor is destroyed (Unit 2: more channels ruptured than the reactor space can vent), the screen fades to black and states the failure, its cause and the plant time. You can then restart, load the quick save, or look back at the plant.
 
 ## Opening screen
 

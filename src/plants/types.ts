@@ -34,4 +34,6 @@ export interface PlantDef {
   noSidebar?: boolean;
   /** No developer Debug tab (the school). */
   noDebug?: boolean;
+  /** The plant's end-of-run failure (a core melt, a destroyed reactor), read from its tags: the screen fades to black with it. */
+  catastrophe?(tags: Readonly<Record<string, unknown>>): { title: string; cause: string } | null;
 }

@@ -11,6 +11,7 @@ export const RBMK: PlantDef = {
   modelId: 'unit2-rbmk',
   storage: 'unit2',
   ui: PLANT_UI,
+  catastrophe: (t) => (t['CORE.DESTROYED'] === true ? { title: 'The reactor has exploded', cause: String(t['CORE.DAMAGE'] ?? '') } : null),
   screens: SCREENS,
   session: SESSION_CONFIG,
   modernWidget(w, ctx) {

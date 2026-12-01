@@ -118,6 +118,8 @@ export interface Unit1State {
   invm: InvMState;
   /** Contextual hints (advisor.ts). */
   advisor: AdvisorState;
+  /** Set once the fuel has begun to melt (latched; absent in older saves). */
+  meltdown?: { cause: string; time: number };
 }
 
 export const rcsTotalMass = (s: Unit1State) => s.rcs.liquidMass + s.pzr.m;

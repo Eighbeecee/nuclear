@@ -30,6 +30,8 @@ export const TAGS: TagDef[] = [
   { id: 'NI.AFD', label: 'Axial flux difference ΔI', group: 'Nuclear instruments', unit: '%', precision: 1, min: -30, max: 30 },
   { id: 'NI.AFD.TARGET', label: 'ΔI target', group: 'Nuclear instruments', unit: '%', precision: 1, min: -30, max: 30 },
   { id: 'CORE.CLAD.T', label: 'Clad temperature', group: 'Core', unit: '°C', precision: 1, min: 0, max: 400 },
+  { id: 'CORE.MELTED', label: 'Core melt', group: 'Core' },
+  { id: 'CORE.MELT.CAUSE', label: 'Core melt: cause', group: 'Core' },
   { id: 'CORE.TIN', label: 'Core inlet temperature', group: 'Core', unit: '°C', precision: 1, min: 0, max: 350 },
   { id: 'CORE.TOUT', label: 'Core exit temperature', group: 'Core', unit: '°C', precision: 1, min: 0, max: 350 },
   { id: 'CORE.SUBCOOLING', label: 'Core exit subcooling margin', group: 'Core', unit: 'K', precision: 1, min: -20, max: 200 },
