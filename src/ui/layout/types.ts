@@ -25,7 +25,8 @@ export type Widget =
   | { kind: 'slider'; input: string; label?: string; readback?: string }
   /** Push button. Momentary inputs are held while pressed. */
   | { kind: 'button'; input: string; label?: string; style?: 'danger' | 'primary' | 'normal' }
-  | { kind: 'trend'; title: string; pens: Pen[]; unit?: string; min?: number; max?: number; log?: boolean; height?: number }
+  /** `span` (s) fixes this trend's time span; otherwise it follows the window's trend span. */
+  | { kind: 'trend'; title: string; pens: Pen[]; unit?: string; min?: number; max?: number; log?: boolean; height?: number; span?: number }
   /**
    * Plant widgets with bespoke rendering, drawn by the plant (PlantDef). Both
    * plants have a `mimic` and an `axialShape`, each its own.
@@ -45,6 +46,8 @@ export type Widget =
   | { kind: 'zoneMap' }
   /** Every rod's position on a small dial, in its lattice place. */
   | { kind: 'rodDials' }
+  /** The core design (1986 or upgraded), with a restart into the other. */
+  | { kind: 'coreDesign' }
   // Grid control centre (C4)
   /** Large frequency meter with the band, the deviation and its rate of change. */
   | { kind: 'freqMeter' }
@@ -60,6 +63,9 @@ export type Widget =
   | { kind: 'gridOrders' }
   /** Grid scenarios, the one running, and its result. */
   | { kind: 'gridScenarios' }
+  // Reactor school (C5)
+  /** A part of a chapter: its reading cards, checks, comparison, bridges, or the course overview and bench diagrams. */
+  | { kind: 'school'; part: 'overview' | 'cards' | 'checks' | 'compare' | 'bridges' | 'final' | 'certificate' | 'modCurve' | 'rodCurve'; chapter?: string }
   // Shared game widgets
   | { kind: 'scenario' }
   | { kind: 'scenarioList' }

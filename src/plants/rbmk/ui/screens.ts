@@ -99,6 +99,7 @@ export const SCREENS: Screen[] = [
           { kind: 'value', tag: 'CORE.DESIGN' },
         ],
       },
+      { title: 'Core', widgets: [{ kind: 'coreDesign' }] },
       {
         title: 'Power regulator',
         widgets: [

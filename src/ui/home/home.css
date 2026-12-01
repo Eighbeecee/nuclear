@@ -62,4 +62,18 @@
   .home-cards, .home-bottom { grid-template-columns: minmax(0, 1fr); }
 }
 .home-join .crew-room-input { max-width: none; width: 15ch; font-size: 16px; }
-.home-cards > :nth-child(3) { grid-column: 1 / -1; }
+
+.home-new { margin: 6px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent, #4fa3ff); background: rgba(79, 163, 255, 0.08); border-radius: 0 6px 6px 0; }
+.hp-bus { stroke: #3fbf6f; stroke-width: 5; stroke-linecap: round; }
+.hp-feed { stroke: #3fbf6f; stroke-width: 2; }
+.hp-feed.off { stroke: #6f7a70; }
+.hp-gen { fill: #1d2420; stroke: #3fbf6f; stroke-width: 2; }
+.hp-gen.nuclear { stroke: #c8a2ff; }
+.hp-gen.off { stroke: #6f7a70; }
+.hp-load { fill: #e3b341; }
+.hp-book { fill: #f1ead7; stroke: #8f8a78; stroke-width: 1.5; }
+.hp-spine { stroke: #8f8a78; stroke-width: 1.5; }
+.hp-line { stroke: #b9b19a; stroke-width: 2; }
+.hp-atom { fill: rgba(227, 179, 65, 0.4); stroke: #c08a10; stroke-width: 1.5; }
+.hp-n { stroke: #4fa3ff; stroke-width: 1.5; }
+.hp-neutron { fill: #4fa3ff; }

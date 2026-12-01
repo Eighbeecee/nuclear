@@ -2,9 +2,9 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0–C4 are complete (what each has done is under its milestone below).
+**Progress:** C0–C4 are complete; C5 (Reactor school) is under way (what each has done is under its milestone below).
 
-## Milestones: one combined simulator, then crew features (C0–C4)
+## Milestones: one combined simulator, crew features, and a course (C0–C5)
 
 | # | Milestone | Outcome |
 |---|---|---|
@@ -13,6 +13,7 @@ Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their 
 | C2 | Procedures | Checklists and flowcharts with live condition checks and shared placekeeping; a critical safety function status tree for the PWR |
 | C3 | Instructor mode | Hidden malfunctions and instrument failures, triggers, backtrack, lesson plans, grading and a debrief timeline |
 | C4 | Grid dispatcher | A grid control centre that balances frequency across both units and other generators, as a crew role |
+| C5 | Reactor school | A course on how reactors work, taught through what the two plants share and where they differ, ending at the controls |
 
 C0 comes first: C1–C3 would otherwise be built twice, and C4 needs both plants in one app.
 
@@ -335,7 +336,171 @@ A third kind of panel: the grid control centre that both units feed.
 - Tests: the grid alone (balance, trip and AGC recovery, island and UFLS, collapse and black start, tie overload, orders, morning ramp, determinism), the system with both plants, every scenario, desk views, and a joiner at a unit desk.
 - **Retro layout:** four panel columns on wide screens, slightly smaller dials and tighter spacing. Scrolling is cut by a quarter to a half (for example Unit 2's circulation screen from 3500 to 2000 px), and the protection and trend screens now fit on one screen.
 
+**After C4:**
+- A tutorial for the dispatcher, using the shared tutorial engine and panel, with a playthrough test on the real system.
+- AGC now shares its correction by each generator's room in the direction needed. Before, a machine at its limit held back the others.
+- The grid scenarios screen got result and progress cards in both themes.
+- Unit 2's core can be switched between the 1986 and upgraded designs (`core.design`). The choice persists across restarts, and saves keep their own.
+
 **Not done:** separate rpm and frequency readouts per unit beyond the per-unit scaling; an islanded unit house-load mode; scoring a unit's crew beyond order compliance.
+
+### C5: Reactor school
+
+A fourth entry on the opening screen, **Reactor school**, for someone who has never seen a reactor. It teaches the theory a reactor operator needs, using the two plants as two answers to the same questions. By the end the learner can take a plant from shutdown to power with understanding, not by following steps.
+
+**Approach.**
+- **One question per chapter, two answers.** A water-moderated pressurised reactor and a graphite-moderated boiling one obey the same physics. Each chapter asks one question (how does the chain reaction stay steady? what happens when the water boils?) and shows how each plant answers it. A chapter ends with a two-column comparison.
+- **Small benches, not the full plants.** Each idea gets a purpose-built *bench*: a few-variable simulation with one or two controls and a live chart, small enough that cause and effect are obvious.
+  - Examples: a neutron population with a k slider; a fuel channel with a flow slider; xenon after a trip.
+  - The benches reuse the plants' physics code (point kinetics, the feedback models, xenon and iodine, decay heat, the IAPWS-97 water tables), so what the school teaches is what the plants do.
+- **Then the real plant.** Each chapter ends with a *bridge*: a short task on Unit 1 or Unit 2, opened at the right screen with the relevant instruments highlighted ("show me"). It is checked live, like the existing tutorials, often reusing their steps.
+- **Learn by doing, then check.** Each chapter has three to six short cards (text and an SVG diagram), one or two benches, and a check of two to five questions. Some questions are answered on a bench: "make the period 60 s".
+- **Optional depth.** The formulas (period, reactivity, decay heat) sit behind a "deeper" toggle, so the course works without the mathematics and rewards it.
+
+**Chapters.**
+
+1. **Fission and the chain reaction.**
+   - Neutrons and fission; the energy per fission and where it goes.
+   - The multiplication factor k; critical, subcritical, supercritical; reactivity and its units (pcm, dollars).
+   - Bench: a population of neutrons, generation by generation, with a k slider.
+   - Bridge: the source-range count rate on either unit at shutdown.
+2. **Slowing neutrons down: moderation.**
+   - Why slow neutrons; water and graphite as moderators; the moderator-to-fuel ratio.
+   - Under- and over-moderated lattices.
+   - This is the root of the void coefficient, and the chapter's main idea:
+     - The PWR's water is both coolant and moderator: losing it removes moderation.
+     - The RBMK's graphite stays when the water boils: losing water mostly removes an absorber.
+   - Bench: k against moderator density for both lattices, with a "boil the coolant" button.
+3. **Delayed neutrons and the reactor period.**
+   - Prompt and delayed neutrons; β (0.0065 in Unit 1's fuel, 0.0048 in Unit 2's in these models).
+   - Why a reactor is controllable at all; period and startup rate; prompt critical, a dollar of reactivity.
+   - Bench: point kinetics with a rod step, the period readout and an inverse-count-rate plot.
+   - Bridge: the approach to criticality on Unit 1 (1/M plot) and on Unit 2.
+4. **Control: rods, boron and margins.**
+   - Absorbers; rod worth and the S-curve; shutdown margin.
+   - The PWR's banks and soluble boron; the RBMK's 211 rods, rod groups, automatic regulators and the operating reactivity margin (ORM).
+   - Bench: the worth of one rod against its depth.
+   - Bridge: withdraw a bank and read the reactivity balance (Unit 1); the ORM on SKALA (Unit 2).
+5. **Feedback: how the core answers back.**
+   - Doppler (both, negative), moderator temperature (PWR, negative), void (PWR negative, RBMK positive), and the power coefficient; stability.
+   - Bench: the same step of reactivity in two cores side by side. One settles; one runs away unless held.
+   - Bridge: Unit 2 with the 1986 core and the upgraded core (the core switch), at low power.
+6. **Taking the heat away.**
+   - Power density; the temperature from fuel centre to coolant; pressurised and boiling coolant; subcooling and saturation.
+   - Departure from nucleate boiling and dryout; natural circulation.
+   - Bench: one fuel channel with flow and power sliders, temperatures across it and the onset of boiling, on a pressure–temperature chart from the water tables.
+   - Bridge: subcooling margin on Unit 1; channel steam quality on Unit 2.
+7. **From steam to the grid.**
+   - Steam generators against direct cycle; turbine, condenser, generator; efficiency (about a third).
+   - Load following; grid frequency and droop.
+   - Bridge: raise a unit's load, then one step of the grid control centre's tutorial.
+8. **Poisons: xenon and samarium.**
+   - Fission products that absorb neutrons; xenon after a power change; the iodine pit after a shutdown; xenon oscillations across a large core.
+   - Bench: xenon against time after a trip from full power, with a "restart now" button that fails inside the pit.
+   - Link: how xenon ate Unit 2's operating margin in April 1986.
+9. **Decay heat.**
+   - Why a shut-down reactor still needs cooling: about 6 % at once, falling over days.
+   - Bench: the decay-heat curve, with "stop the pumps" at different times.
+   - Bridge: Unit 1 after a trip (auxiliary feed); Unit 2's emergency feed.
+10. **Safety: defence in depth.**
+    - Barriers (fuel, cladding, coolant boundary, containment); protection systems and trip setpoints; emergency core cooling; critical safety functions.
+    - The two plants differ: the PWR's containment and negative feedback against the RBMK's fast scram, ORM rules and the post-1986 changes.
+    - Case study: the April 1986 test, step by step, replayed on Unit 2 with the programme's live checks (TEST-1986). What each step did to the margins, and what the upgraded core changes.
+11. **At the controls.**
+    - Reading a control board: indications, alarms (C1), procedures and placekeeping (C2), three-way communication.
+    - A guided first shift on each unit, joining the existing tutorials: heat-up, start-up, power ascension and shutdown on both units, plus the ORM tutorial on Unit 2.
+    - A final check mixing questions and plant tasks, with a certificate page.
+
+**Structure and code.**
+- Content is data, like tutorials and procedures (`src/school/chapters/*.ts`): cards, benches, checks and bridges, with a validator test. The validator checks that every tag, control, screen and tutorial a chapter names exists, every question has an answer, and every bench control is in range.
+- Benches are `PlantModel`s in one small "school" model, run in the worker like the plants, so the trend and history widgets work as they are. A bench is chosen by command, and each is cheap (a few variables).
+- The school's interface is a reading view: a chapter list, cards, the bench beside them, and a "Try it on the plant" button. A bridge opens the plant in a new window (or the same one) at the right screen and starts a checked task.
+- Progress is kept in the browser per chapter (cards read, checks passed, bridges done). Chapters 1–3 come first; later ones show what they build on but are not locked.
+- The opening screen offers "New here? Start with Reactor school"; each plant's Learn screen links back to the chapter behind each tutorial.
+- Both themes: the modern theme as a clean reading layout, the retro theme as a training-centre binder.
+- Tests: bench physics against textbook results (the period from the inhour relation, xenon peak time and size, decay heat against the standard curve), content validation, and one playthrough per bridge.
+
+**Milestones within C5.**
+1. The framework (reading view, benches in the worker, progress, content validator) and chapters 1–3.
+2. Chapters 4–6 (control, feedback, heat removal), with the core switch as a bridge.
+3. Chapters 7–9 (grid, poisons, decay heat).
+4. Chapters 10–11, the 1986 case study, the final check, and links from the plants' Learn screens.
+
+**Decided.**
+- **Mathematics:** behind a *deeper* toggle, off by default and remembered.
+- **Checks:** a chapter's checks are simply marked done when answered right, with as many tries as needed; only the final check (chapter 11) is scored.
+- **1986:** a replay on Unit 2 with the 1986 core. Where a tutorial's instructions would sit, a narrated text explains each moment as it is reached: what the operators did, what the plant did, and why it mattered.
+
+**What C5 built (stage 1).**
+- `src/school/`:
+  - the course as data: chapters, cards with *deeper* text, checks of three kinds (choice, number, bench), the two-plant comparison, bridges;
+  - the benches model (`school-benches`): chain, moderation and kinetics. It runs in the worker like a plant, so the shell's sliders, readouts and trends draw the benches.
+  - Kinetics uses the plants' solver and each unit's delayed-neutron data. Moderation uses the plants' void effects.
+- Chapters 1–3 written. Checking them against the models corrected the text in places: the period at 100 pcm is 55 s in Unit 1's fuel, and Unit 2's neutron lifetime is 40 times Unit 1's.
+- The reading view, as a fourth "plant":
+  - a Course tab with progress and the *deeper* toggle, then a tab per chapter: cards, bench, comparison, checks and bridges;
+  - no sidebar, and a training-binder look in the retro theme.
+- Bridges open a plant in a new window with `screen=`, `focus=` (highlighted indications) and `tutorial=` (started on arrival). The shell now accepts the last two in any plant link.
+- Progress lives in the browser. A tutorial bridge is done when that plant's tutorial is completed, read from the plant's own record of completed tutorials.
+- The opening screen has a card each for the grid and the school, and points first-time visitors to the school.
+- Tests: chapter content against the real plants' tags, screens and tutorials; every answer valid; each bench against the physics the text quotes (k^g growth, S/(1 − k), the void effects, the inhour period, the prompt runaway), including the bench checks themselves.
+
+**Stage 2 (chapters 4–6).**
+- **Chapter 4, Control: rods, boron and margins.** Bench (`rods`): Unit 1's control bank D (1000 pcm) on the cosine S-curve, with an integral and differential chart; boron at Unit 1's −10 pcm/ppm; a 4000 pcm excess; net reactivity, critical, and the shutdown margin with all 7000 pcm of rods in. Bridges: Unit 1's reactivity balance; Unit 2's ORM tutorial.
+- **Chapter 5, Feedback.** Bench (`feedback`): three cores on their own kinetics, each with a fast Doppler term and a slower moderator/void term.
+  - Coefficients: Unit 1 −14.5 pcm/%; Unit 2 upgraded −6; the 1986 core +2 at low power and −2 at full, from the operator guide.
+  - Result: at 20 % a +20 pcm step trips the 1986 core while the others settle; at full power it settles about 10 % higher.
+- **Chapter 6, Taking the heat away.** Bench (`channel`): one channel of either unit at its own pressure.
+  - Outlet temperature and quality from the IAPWS-97 tables.
+  - Cladding and fuel temperatures.
+  - An illustrative margin to the boiling crisis (1.9 and 1.5 at nominal), which falls with power and rises with flow.
+  - Unit 2's channel dries out near 70 % flow at full power.
+- Checking against the models corrected two claims: Unit 1 has two coolant pumps, and Unit 2 steps its power back on losing a pump rather than tripping.
+- Tests: each bench against the text and against its own check.
+
+**Stage 3 (chapters 7–9).**
+- **Chapter 7, From steam to the grid.** Bench (`droop`): both units on a small grid of their own, with their rotating energy, governors with a lag, load damping, and droop off, 5 % or 4 %.
+  - A +100 MW load step settles 0.12 Hz low at 5 % droop, and over 2 Hz low without governors.
+  - The heat each unit needs comes from its efficiency (33 % and 30 %).
+  - The text says plainly that Unit 2 normally runs its turbines on pressure control and gives little primary response.
+  - Bridges: the grid's tutorial, and Unit 1 following its load.
+- **Chapter 8, Poisons.** Bench (`xenon`): Unit 1's own poison equations at 1 s = 10 min, with a restart reserve.
+  - After a shutdown from full power xenon peaks at about 8–11 h at about twice its operating worth.
+  - The iodine pit lasts several hours.
+  - Samarium rises and stays.
+  - The ORM and April 1986 are told through xenon.
+- **Chapter 9, Decay heat.** Bench (`decay`): the plants' eight decay-heat groups, with a clock from 1 s = 1 s to 1 s = 1 day, stopping at 30 days where the groups are still sound.
+  - Shows % and MW for each unit, and the time to heat and to boil off 250 t of water.
+  - Three Mile Island and Fukushima are given as decay heat with nowhere to go.
+- Shell: a trend can fix its own span (`span` on the trend widget). Short spans are labelled in seconds. Tabs wrap instead of running off the screen. A plant can drop the Debug tab.
+- Tests: each bench against the figures quoted in the text, and against its own check. The validator caught a bridge naming a Unit 2 tag that does not exist.
+
+**Stage 4 (chapters 10–11, the replay and the final check).**
+- **Replays** in the game layer (`replay` on a tutorial): steps press buttons themselves (`press`, held for the step's first second through `tutorialInputs` before the physics) and move on by themselves (`after`, or their check). Each step can carry a time of day (`clock`). A trip or a destroyed core is part of the story. A replay cannot be wound back or hurried past a step that acts on the plant. Tutorial setups now receive the inputs as well as the state.
+- **The 1986 replay** (`replay-1986`, Unit 2): from the pre-test state of the April 1986 scenario.
+  - The setting: power, margin, pumps and blocked trips.
+  - 01:23:04: the turbine trip. 01:23:40: AZ-5.
+  - Then the positive scram (power past 25 %), the runaway (past 150 %), the destroyed core, and what changed afterwards.
+  - In the panel, the narration replaces the instructions: a clock, "Why it mattered", and Continue. The plant pauses at each moment and the panel opens the screen that moment concerns.
+  - The model destroys the core about 5.5 s after AZ-5.
+- **Chapter 10, Safety.**
+  - Covers: the three safety functions, the barriers, defence in depth (with the arithmetic of independence and of common cause), trips and setpoints, emergency cooling and the critical safety functions, the two plants' answers, and April 1986 layer by layer.
+  - Bridges: the replay; AZ-5 in both cores at low power (upgraded: power falls at once; 1986 with a full margin: a brief rise, about 15 %, then down); Unit 1's trip and safety functions.
+- **Chapter 11, At the controls.**
+  - Covers: reading a board, alarms, procedures and placekeeping, three-way communication, a shift, and the first shift itself.
+  - Bridges: every tutorial on both units and the grid, in order.
+- **The final check** (`school/final.ts`):
+  - 12 new questions across the course, answered once each, one point each;
+  - four plant tasks (two tutorials per unit) worth 2 each, counted only when completed on the plant;
+  - pass at 80 %. A printable certificate with the reader's name; "Start again" clears the answers but keeps the tasks.
+- Each plant's Learn screen links each tutorial to the chapters that use it, and to the school.
+- Tests:
+  - the replay plays by itself to the destroyed core, showing every moment in order, and cannot be wound back;
+  - AZ-5 in both cores at low power;
+  - chapters 10–11 against the plants (the grid tutorial included);
+  - the final check's content and scoring.
+
+C5 is complete.
 
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).

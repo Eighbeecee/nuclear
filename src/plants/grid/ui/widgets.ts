@@ -512,47 +512,57 @@ function ordersList(ctx: UiContext): Rendered {
 function scenarios(ctx: UiContext): Rendered {
   const cat = catalog(ctx);
   const list = h('div', { className: 'g-scenarios' });
+  const cards = new Map<string, HTMLElement>();
   for (const s of cat.scenarios) {
     const b = h('button', { type: 'button', className: 'w-btn primary' }, 'Start');
     b.onclick = () => confirm(`Start “${s.title}”? Both units and the grid restart.`) && ctx.client.command('sys.scenario.start', { id: s.id });
     const hh = Math.floor(s.startHour);
     const mm = Math.round((s.startHour - hh) * 60);
-    list.append(
-      h(
-        'div',
-        { className: 'g-scn' },
-        h('div', {}, h('b', {}, s.title), h('small', {}, ` ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}, ${s.f0} Hz, ${s.minutes} min`)),
-        h('p', {}, s.summary),
-        h('ul', {}, ...s.goals.map((g) => h('li', {}, g))),
-        b,
-      ),
+    const card = h(
+      'div',
+      { className: 'g-scn' },
+      h('div', { className: 'g-scn-head' }, h('b', {}, s.title), h('small', {}, `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${s.f0} Hz · ${s.minutes} min`)),
+      h('p', {}, s.summary),
+      h('ul', {}, ...s.goals.map((g) => h('li', {}, g))),
+      h('div', { className: 'g-scn-foot' }, b),
     );
+    cards.set(s.id, card);
+    list.append(card);
   }
   const status = h('div', { className: 'g-scn-status' });
   const stopBtn = h('button', { type: 'button', className: 'w-btn' }, 'End and score now');
   stopBtn.onclick = () => ctx.client.command('sys.scenario.stop');
   let key = '';
   return {
-    el: h('div', {}, status, stopBtn, list),
+    el: h('div', { className: 'w-gscenarios' }, status, list),
     update() {
       const v = gridView(ctx);
       const run = v?.scenario;
-      stopBtn.hidden = run?.status !== 'running';
       const k = JSON.stringify([run?.id, run?.status, run?.result?.score, run ? Math.floor((v!.t - run.startedAt) / 10) : 0]);
       if (k === key) return;
       key = k;
+      for (const [id, c] of cards) c.classList.toggle('current', run?.id === id && run.status === 'running');
       status.replaceChildren();
-      if (!run) return status.append(h('p', { className: 'w-note' }, 'Free play: a normal day. Start a scenario below for a scored exercise.'));
+      if (!run) {
+        status.append(h('p', { className: 'g-scn-free' }, 'Free play: a normal day from noon. Start a scenario for a scored exercise.'));
+        return;
+      }
       if (run.status === 'running') {
         const left = Math.max(0, run.startedAt + run.duration - v!.t);
-        status.append(h('p', {}, h('b', {}, run.title), ` — ${Math.floor(left / 60)} min ${Math.round(left % 60)} s left`));
+        const done = Math.min(1, (v!.t - run.startedAt) / run.duration);
+        const bar = h('div', { className: 'g-progress' }, h('span', { style: { width: `${Math.round(done * 100)}%` } }));
+        status.append(h('div', { className: 'g-result running' }, h('div', { className: 'g-result-head' }, h('b', {}, run.title), h('span', {}, `${Math.floor(left / 60)} min left`), stopBtn), bar));
         return;
       }
       const r = run.result;
       if (!r) return;
       status.append(
-        h('p', {}, h('b', {}, `${run.title}: ${r.score} %`)),
-        h('table', { className: 'instr-table' }, h('tbody', {}, ...r.lines.map((l) => h('tr', { className: l.points >= l.max ? 'ok' : l.points === 0 ? 'bad' : '' }, h('td', {}, l.label, h('small', {}, l.detail)), h('td', { className: 'instr-pts' }, `${l.points}/${l.max}`))))),
+        h(
+          'div',
+          { className: 'g-result' },
+          h('div', { className: 'g-result-head' }, h('b', {}, `${run.title}: result`), h('span', { className: 'g-score' }, `${r.score} %`)),
+          h('table', { className: 'g-result-table' }, h('tbody', {}, ...r.lines.map((l) => h('tr', { className: l.points >= l.max ? 'ok' : l.points === 0 ? 'bad' : '' }, h('td', {}, h('b', {}, l.label), h('small', {}, l.detail)), h('td', { className: 'g-pts' }, `${l.points} / ${l.max}`))))),
+        ),
       );
     },
   };

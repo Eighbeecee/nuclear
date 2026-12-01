@@ -3,9 +3,11 @@
 Two nuclear plants in one browser app, with the same control-room desk, and a grid control centre that both feed:
 
 - **[Unit 1 — PWR](docs/pwr.md):** a Western pressurized water reactor (3000 MWt, 1000 MWe). Rod banks and soluble boron, a pressurizer, two steam generators and one turbine. Strongly negative feedback.
-- **[Unit 2 — RBMK-1000](docs/rbmk.md):** a Soviet graphite-moderated channel reactor (3200 MWt, two 500 MWe turbines). 211 rods driven one by one or in groups, boiling in the core, a positive void effect, and both the 1986 core and the upgraded one, including the April 1986 test.
+- **[Unit 2 — RBMK-1000](docs/rbmk.md):** a Soviet graphite-moderated channel reactor (3200 MWt, two 500 MWe turbines). 211 rods driven one by one or in groups, boiling in the core, and a positive void effect. Either the 1986 core or the upgraded one, switched on the Reactor screen's *Core* panel, which restarts the plant with the chosen core. The April 1986 test is included.
 
 - **[Grid control centre](#grid-control-centre):** both units on one grid with coal, hydro, gas, wind and solar, a tie-line to a neighbour, and a dispatcher's desk.
+
+- **[Reactor school](#reactor-school):** a course on how reactors work, taught through what the two units share and where they differ.
 
 Run a plant alone, or as a crew with people on other computers. The opening screen chooses the plant; each has its own operator guide ([Unit 1](docs/pwr-operator-guide.md), [Unit 2](docs/rbmk-operator-guide.md)).
 
@@ -69,6 +71,44 @@ A trip lights dozens of windows at once. The alarm panel helps find the one that
 
 The procedures are written for these simulators, in the style of real ones; none is copied from a real plant.
 
+## Reactor school
+
+**Reactor school** on the opening screen is for someone who has never seen a reactor. Each chapter asks one question and shows how both units answer it:
+
+- **Cards** to read, with diagrams. The **Deeper** toggle adds the mathematics to every card.
+- **A bench** beside the text: a small simulation of the chapter's idea, using the plants' own physics.
+  - *The chain of neutrons* has a k slider and a source.
+  - *Boil the coolant* compares the void effect of Unit 1 and both of Unit 2's cores.
+  - *Point kinetics* uses either unit's delayed-neutron data, and the delayed neutrons can be switched off.
+  - *Rods and boron*, *three cores, one step* and *one fuel channel* go with chapters 4–6.
+  - *Two units, one grid*, *xenon* and *after the shutdown* go with chapters 7–9.
+- **Checks:** choice, number and bench questions, marked done when right, with as many tries as you like. Only the final check is scored.
+- **Two answers:** the chapter's comparison of the two plants.
+- **Try it on the plant:** opens Unit 1 or Unit 2 in a new window at the right screen, with the instruments highlighted, or starts the matching tutorial. A tutorial counts as done when you complete it there.
+
+Progress is kept in your browser. The course:
+1. Fission and the chain reaction.
+2. Moderation.
+3. Delayed neutrons and the reactor period.
+4. Control: rods, boron and margins. Bench: a rod bank's S-shaped worth curve, boron and the shutdown margin.
+5. Feedback. Bench: three cores (Unit 1, Unit 2 upgraded, Unit 2 1986) given the same step of reactivity.
+6. Taking the heat away. Bench: one fuel channel of either unit, with power and flow, against the boiling crisis.
+7. From steam to the grid. Bench: both units on a small grid, a load step, and governor droop.
+8. Poisons: xenon and samarium. Bench: the plant's iodine, xenon and samarium equations, fast, showing the iodine pit after a shutdown.
+9. Decay heat. Bench: decay heat after a shutdown, in MW for each unit, and what it would do to 250 t of water.
+10. Safety: defence in depth, and 1986. The safety functions, the barriers, the layers of defence, trips and emergency cooling, and the night of 26 April 1986 layer by layer. Its bench is the **1986 replay** on Unit 2 (below).
+11. At the controls. Reading a board, alarms, procedures and placekeeping, three-way communication and a shift, then a guided first shift: every tutorial on both units and the grid, in order.
+
+**The 1986 replay** (Unit 2's Learn screen, or chapter 10) is the last minute of Chernobyl Unit 4, replayed on Unit 2 with the 1986 core. The replay works the controls itself: it trips the turbine at 01:23:04 and presses AZ-5 at 01:23:40. In the tutorial panel, a narration with the time of night explains each moment as it is reached: what the operators did, what the plant did, and why it mattered. The plant pauses at each moment; **Continue** lets it run. The core is destroyed about five seconds after AZ-5, as in 1986. A last page lists what changed afterwards.
+
+**The final check** (its own tab) is the course's one scored test:
+- 12 questions from every chapter, each answered once, a point each;
+- four tasks on the plants, 2 points each: Unit 1's start-up and shutdown, and Unit 2's start-up and ORM tutorials, completed there.
+
+80 % (16 of 20) passes and earns a printable **certificate** with your name. **Start the questions again** clears the answers; completed plant tasks still count.
+
+Each plant's **Learn** screen links every tutorial to the chapters behind it, and to the school itself.
+
 ## Grid control centre
 
 **Grid control centre** on the opening screen runs both units and the grid together: both full plant models, coupled every step.
@@ -102,6 +142,7 @@ The procedures are written for these simulators, in the style of real ones; none
 
   The dispatcher is scored on frequency (±0.2 Hz), reserve (600 MW spinning), energy not served, and cost against the merit order. Units are scored on following their orders.
 - **Crew sessions.** *Dispatcher* is a control area, alongside each unit's own areas (*Unit 1: Reactor and protection*, …). A joiner chooses a desk with `&desk=u1` (or `u2`, `grid`) in the join link, or from the Plant menu.
+- **Tutorial:** *The dispatcher's job* (Learn & scenarios) goes through frequency, the area control error, starting a gas turbine, an order to a unit, a tie-line schedule and a lost generator, on the live system.
 - **Speed** is limited to 20×, because both plant models run together.
 
 ## Hidden-fault practice
@@ -213,6 +254,8 @@ npm run e2e:session    # two-browser shared-session check for both plants (needs
 | `src/sim/instructor/` | The instructor layer over any plant: malfunctions, triggers, instrument failures |
 | `src/sim/grid/` | The grid: generators, load, tie-line, AGC, load shedding, scenarios and scoring |
 | `src/plants/grid/` | The grid control centre: both units and the grid in one model, desk views, the dispatcher's screens |
+| `src/school/` | Reactor school: chapters as data, the benches model, progress |
+| `src/plants/school/` | Reactor school's reading view: overview, cards, checks, comparison, bridges, diagrams |
 | `src/plants/index.ts`, `models.ts` | The plant registry: interface definitions and models, each loaded on demand |
 | `src/plants/pwr/`, `src/plants/rbmk/` | Each plant's model (`sim/`), controllers, screens and own widgets (`ui/`), crew areas |
 | `src/ui/` | The shared shell: modern and retro renderers, screens as data, sounds, crew panel and join screen, the opening screen (`home/`) |

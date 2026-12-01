@@ -131,5 +131,34 @@ describe('the grid with both units', () => {
     expect(v.out({ type: 'command', name: 'order.ack' })).toEqual({ type: 'command', name: 'sys.order.ack', args: { unit: 'u2' } });
     expect(v.out({ type: 'reset', ic: 'power-100' })).toMatch(/dispatcher desk/);
   });
+
+  it('the dispatcher tutorial can be played through', () => {
+    const r = rig();
+    r.cmd('tutorial.start', { id: 'dispatcher-basics' });
+    const tut = () => JSON.parse(String(r.tags()['TUT.STATE'])) as { index: number; status: string; step: { title: string } };
+    const until = (cond: () => boolean, limit: number) => {
+      const end = r.engine.simTime + limit;
+      while (!cond() && r.engine.simTime < end) r.runTo(r.engine.simTime + 5);
+      expect(cond()).toBe(true);
+    };
+    expect(tut().index).toBe(0);
+    for (let k = 0; k < 3; k++) r.cmd('tutorial.next');
+    expect(tut().step.title).toMatch(/gas turbine/);
+    r.cmd('sys.gen.start', { id: 'gas4' });
+    until(() => tut().index === 4, 10);
+    until(() => tut().index === 5, 700);
+    r.cmd('sys.order', { unit: 'u2', target: 850, minutes: 10 });
+    until(() => tut().index === 6, 10);
+    until(() => tut().index === 7, 900);
+    r.cmd('sys.tie.schedule', { mw: 200 });
+    until(() => tut().index === 8, 10);
+    until(() => tut().index === 9, 900);
+    r.cmd('sys.gen.stop', { id: 'coal2' });
+    until(() => tut().index === 10, 10);
+    r.cmd('sys.gen.set', { id: 'coal1', mw: 600 });
+    until(() => tut().index === 11, 1800);
+    for (let k = 0; k < 3; k++) r.cmd('tutorial.next');
+    expect(tut().status).toBe('complete');
+  });
 });
 

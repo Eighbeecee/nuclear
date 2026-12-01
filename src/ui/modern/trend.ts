@@ -30,6 +30,7 @@ function ticks(lo: number, hi: number, count = 4): number[] {
 
 function timeLabel(secondsAgo: number): string {
   if (secondsAgo <= 0) return 'now';
+  if (secondsAgo < 180) return `−${Math.round(secondsAgo)} s`;
   if (secondsAgo < 3600) return `−${Math.round(secondsAgo / 60)} min`;
   return `−${+(secondsAgo / 3600).toFixed(1)} h`;
 }
@@ -251,9 +252,17 @@ export class TrendRegistry {
     if (this.busy || !this.charts.length) return;
     this.busy = true;
     try {
-      const channels = [...new Set(this.charts.flatMap((c) => c.channels))];
-      const series = await ctx.client.history(channels, span);
-      for (const c of this.charts) c.setData(series, span);
+      // Charts with a span of their own (the school's benches) are queried apart from the rest.
+      const groups = new Map<number, TrendChart[]>();
+      for (const c of this.charts) {
+        const sp = c.def.span ?? span;
+        groups.set(sp, [...(groups.get(sp) ?? []), c]);
+      }
+      for (const [sp, charts] of groups) {
+        const channels = [...new Set(charts.flatMap((c) => c.channels))];
+        const series = await ctx.client.history(channels, sp);
+        for (const c of charts) c.setData(series, sp);
+      }
     } finally {
       this.busy = false;
     }

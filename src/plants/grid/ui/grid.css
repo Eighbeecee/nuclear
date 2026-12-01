@@ -74,12 +74,33 @@
 .g-orders .o-met b { color: var(--ok); }
 .g-orders .o-late b { color: var(--alarm); }
 .g-orders .o-replaced { opacity: 0.55; }
-.g-scenarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 10px; }
-.g-scn { border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+/* Grid scenarios: the result or the run in progress, then a card per scenario. */
+.w-gscenarios { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.g-scn-free { margin: 0; color: var(--muted); font-size: 13px; }
+.g-scenarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.g-scn { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; background: var(--panel-2); }
+.g-scn.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.g-scn-head { display: flex; flex-direction: column; gap: 2px; }
+.g-scn-head b { font-size: 14px; }
 .g-scn small { color: var(--muted); }
-.g-scn p, .g-scn ul { margin: 0; }
+.g-scn p, .g-scn ul { margin: 0; line-height: 1.4; }
 .g-scn ul { padding-left: 18px; color: var(--muted); }
-.g-scn .w-btn { align-self: flex-start; }
+.g-scn-foot { margin-top: auto; }
+.g-result { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.g-result.running { border-color: var(--accent); }
+.g-result-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.g-result-head b { font-size: 15px; }
+.g-result-head span { color: var(--muted); }
+.g-result-head .w-btn { margin-left: auto; }
+.g-score { font-size: 28px; font-weight: 700; color: var(--text, #e6edf3) !important; margin-left: auto; font-variant-numeric: tabular-nums; }
+.g-progress { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.g-progress span { display: block; height: 100%; background: var(--accent); }
+.g-result-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.g-result-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.g-result-table td small { display: block; color: var(--muted); margin-top: 2px; }
+.g-pts { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; width: 70px; }
+.g-result-table tr.ok .g-pts { color: var(--ok); }
+.g-result-table tr.bad .g-pts { color: var(--alarm); }
 
 /* Unit desks in a grid session: the dispatcher's order in the header. */
 .chip.order { display: inline-flex; gap: 6px; align-items: center; }
@@ -113,3 +134,16 @@
 .theme-retro .g-controls, .theme-retro .g-table-wrap, .theme-retro .g-orders, .theme-retro .w-forecast { grid-column: 1 / -1; }
 .chip.order[hidden], .chip[hidden] { display: none; }
 .g-busfreq { font-size: 14px; font-weight: 700; }
+
+/* Retro: scenario cards as typed sheets on the board. */
+.theme-retro .w-gscenarios { grid-column: 1 / -1; }
+.theme-retro .g-scn, .theme-retro .g-result { background: #f1ead7; border: 2px solid #4a4a44; border-radius: 3px; color: #1c1c18; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+.theme-retro .g-scn.current, .theme-retro .g-result.running { border-color: #d99a00; box-shadow: 0 0 0 2px #ffc93c; }
+.theme-retro .g-scn small, .theme-retro .g-scn ul, .theme-retro .g-result-head span, .theme-retro .g-result-table td small, .theme-retro .g-scn-free { color: #55534a; }
+.theme-retro .g-scn-head b, .theme-retro .g-result-head b { font-family: var(--mono); letter-spacing: 0.04em; text-transform: uppercase; font-size: 13px; }
+.theme-retro .g-score { color: #1c1c18 !important; font-family: var(--mono); }
+.theme-retro .g-result-table td { border-color: rgba(0, 0, 0, 0.18); }
+.theme-retro .g-result-table tr.ok .g-pts { color: #2f7a3a; }
+.theme-retro .g-result-table tr.bad .g-pts { color: #b1302a; }
+.theme-retro .g-progress { background: #c9c2ad; }
+.theme-retro .g-progress span { background: #d99a00; }

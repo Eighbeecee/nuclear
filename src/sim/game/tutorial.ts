@@ -4,7 +4,7 @@
  * it for steps the player confirms with Next), an optional hint shown after a
  * while, and focus targets the UI can highlight ("show me").
  */
-import type { InitialCondition, StepContext, TagValues } from '../../engine/types';
+import type { InitialCondition, InputValues, StepContext, TagValues } from '../../engine/types';
 import type { Cond, GameDefs } from './types';
 
 export interface TutorialStep<S> {
@@ -23,6 +23,12 @@ export interface TutorialStep<S> {
   screen?: string;
   /** Suggested time speed for this step. */
   speed?: number;
+  /** Replays: the time of day the step stands for (e.g. "01:23:04"). */
+  clock?: string;
+  /** Replays: momentary buttons the replay presses as the step begins (held for its first second). */
+  press?: string[];
+  /** Replays: simulated seconds on the step before it moves on by itself. */
+  after?: number;
 }
 
 export interface TutorialDef<S> {
@@ -34,8 +40,15 @@ export interface TutorialDef<S> {
   steps: TutorialStep<S>[];
   /** Advice shown while a condition holds (never fails the tutorial). */
   warnings: { text: string; check: Cond<S> }[];
-  /** Adjust the starting state. */
-  setup?: (s: S) => void;
+  /** Adjust the starting state (and the operator's inputs). */
+  setup?: (s: S, inputs: InputValues) => void;
+  /**
+   * A replay: the steps act on the plant themselves (`press`) and move on by
+   * themselves (`after`, or their check), with narration in place of
+   * instructions. A trip or a destroyed core is part of the story, not a
+   * failure; steps without `after` or a check wait for Next.
+   */
+  replay?: boolean;
 }
 
 export interface TutorialRun {
@@ -69,6 +82,11 @@ export function tutorialNavigate<S>(defs: GameDefs<S>, s: S, dir: 1 | -1): void 
   const run = defs.game(s).tutorial;
   if (!run || run.status !== 'running') return;
   const def = defs.tutorials.find((t) => t.id === run.id)!;
+  if (def.replay) {
+    // A replay cannot be wound back or hurried past a step that acts on the plant.
+    const st = def.steps[run.step]!;
+    if (dir < 0 || st.check || st.after !== undefined) return;
+  }
   if (dir > 0 && run.step === def.steps.length - 1) {
     run.status = 'complete';
     run.message = 'Tutorial complete';
@@ -91,15 +109,20 @@ export function stepTutorial<S>(defs: GameDefs<S>, s: S, dt: number, ctx: StepCo
   defs.read(s, scratch);
   run.warnings = def.warnings.filter((w) => w.check(scratch, s)).map((w) => w.text);
 
+  const step = def.steps[run.step]!;
+  if (def.replay && step.after !== undefined && run.stepTime >= step.after - 1e-6) {
+    enterStep(run, run.step + 1, def.steps.length);
+    return;
+  }
+
   // A trip ends a tutorial unless the trip is part of the lesson.
-  if (defs.tripped(s) && !(defs.tripAllowedIn ?? []).includes(def.id)) {
+  if (defs.tripped(s) && !def.replay && !(defs.tripAllowedIn ?? []).includes(def.id)) {
     run.status = 'failed';
     run.message = 'The reactor tripped. Restart the tutorial to try again.';
     ctx.emit({ kind: 'message', text: 'Tutorial stopped: reactor trip' });
     return;
   }
 
-  const step = def.steps[run.step]!;
   if (!step.check) return;
   if (step.check(scratch, s)) {
     run.held += elapsed;
@@ -108,6 +131,21 @@ export function stepTutorial<S>(defs: GameDefs<S>, s: S, dt: number, ctx: StepCo
       enterStep(run, run.step + 1, def.steps.length);
     }
   } else run.held = 0;
+}
+
+/**
+ * The operator's inputs with a replay's presses added: call before the
+ * physics. Each `press` is held down for the first second of its step.
+ */
+export function tutorialInputs<S>(defs: GameDefs<S>, s: S, inputs: Readonly<InputValues>): Readonly<InputValues> {
+  const run = defs.game(s).tutorial;
+  if (!run || run.status !== 'running') return inputs;
+  const def = defs.tutorials.find((t) => t.id === run.id);
+  const press = def?.replay ? def.steps[run.step]?.press : undefined;
+  if (!press?.length || run.stepTime >= 1) return inputs;
+  const out = { ...inputs };
+  for (const id of press) out[id] = true;
+  return out;
 }
 
 /** Tutorial progress for the UI (the TUT.STATE tag). */
@@ -122,6 +160,7 @@ export function tutorialSummary<S>(defs: GameDefs<S>, s: S): string {
     title: def.title,
     status: run.status,
     message: run.message,
+    replay: Boolean(def.replay),
     index: run.step,
     total: def.steps.length,
     steps: def.steps.map((x) => x.title),
@@ -129,13 +168,16 @@ export function tutorialSummary<S>(defs: GameDefs<S>, s: S): string {
       title: st.title,
       text: st.text,
       why: st.why ?? '',
-      manual: !st.check,
+      manual: !st.check && !(def.replay && st.after !== undefined),
       hint: st.hint && run.stepTime >= (st.hintAfter ?? 300) ? st.hint : '',
       focus: st.focus ?? [],
       screen: st.screen ?? '',
       speed: st.speed ?? 0,
       held: Math.round(run.held),
       hold: st.hold ?? 0,
+      clock: st.clock ?? '',
+      /** Seconds until a replay step moves on by itself (−1 when it waits for Next or a check). */
+      remaining: def.replay && st.after !== undefined ? Math.max(0, Math.ceil(st.after - run.stepTime)) : -1,
     },
     warnings: run.warnings,
   });

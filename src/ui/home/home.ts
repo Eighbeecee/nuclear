@@ -98,6 +98,32 @@ function rbmkPicture(): SVGSVGElement {
   return s;
 }
 
+/** The grid: a busbar with generators along it, lit when on line, and a load. */
+function gridPicture(): SVGSVGElement {
+  const s = svg('svg', { viewBox: '0 0 240 120', class: 'home-pic', role: 'img', 'aria-label': 'Grid one-line diagram' });
+  s.append(svg('line', { x1: 16, x2: 224, y1: 70, y2: 70, class: 'hp-bus' }));
+  [30, 62, 94, 126, 158, 190, 214].forEach((x, i) => {
+    const on = i !== 4;
+    s.append(svg('line', { x1: x, x2: x, y1: 36, y2: 70, class: on ? 'hp-feed' : 'hp-feed off' }), svg('circle', { cx: x, cy: 28, r: 9, class: i < 2 ? 'hp-gen nuclear' : on ? 'hp-gen' : 'hp-gen off' }));
+  });
+  s.append(svg('line', { x1: 110, x2: 110, y1: 70, y2: 96, class: 'hp-feed' }), svg('path', { d: 'M100 96 L120 96 L110 110 Z', class: 'hp-load' }));
+  return s;
+}
+
+/** The school: an open book with a chain reaction sketched on it. */
+function schoolPicture(): SVGSVGElement {
+  const s = svg('svg', { viewBox: '0 0 240 120', class: 'home-pic', role: 'img', 'aria-label': 'An open book' });
+  s.append(svg('path', { d: 'M40 24 Q80 14 120 26 Q160 14 200 24 V104 Q160 94 120 106 Q80 94 40 104 Z', class: 'hp-book' }), svg('line', { x1: 120, x2: 120, y1: 26, y2: 106, class: 'hp-spine' }));
+  for (let k = 0; k < 5; k++) s.append(svg('line', { x1: 52, x2: 108, y1: 40 + k * 12, y2: 38 + k * 12, class: 'hp-line' }));
+  s.append(svg('circle', { cx: 146, cy: 60, r: 9, class: 'hp-atom' }));
+  for (const [x, y] of [[176, 40], [182, 64], [172, 86]] as const) s.append(svg('line', { x1: 155, x2: x - 5, y1: 60, y2: y, class: 'hp-n' }), svg('circle', { cx: x, cy: y, r: 3.5, class: 'hp-neutron' }));
+  s.append(svg('circle', { cx: 132, cy: 60, r: 3.5, class: 'hp-neutron' }));
+  return s;
+}
+
+const PICTURE: Record<string, () => SVGSVGElement> = { pwr: pwrPicture, rbmk: rbmkPicture, grid: gridPicture, school: schoolPicture };
+const START: Record<string, string> = { grid: 'Take the dispatcher’s desk', school: 'Open the course' };
+
 // ---------------------------------------------------------------- screen
 
 export function mountHome(root: HTMLElement): void {
@@ -106,18 +132,18 @@ export function mountHome(root: HTMLElement): void {
 
   const cards = PLANTS.map((p) => {
     const saved = quickSaveTime(p);
-    const start = h('button', { type: 'button', className: 'home-start' }, `Take the ${p.unit} desk`);
+    const start = h('button', { type: 'button', className: 'home-start' }, START[p.id] ?? `Take the ${p.unit} desk`);
     start.onclick = () => go(`?plant=${p.id}`);
     return h(
       'article',
       { className: `home-card plant-${p.id}${last?.id === p.id ? ' last' : ''}` },
       h('div', { className: 'home-plate' }, p.unit.toUpperCase()),
-      p.id === 'pwr' ? pwrPicture() : rbmkPicture(),
+      (PICTURE[p.id] ?? rbmkPicture)(),
       h('h2', {}, p.name),
       h('p', { className: 'home-summary' }, p.summary),
       h('ul', { className: 'home-facts' }, ...p.facts.map((f) => h('li', {}, f))),
       h('div', { className: 'home-actions' }, start, saved ? h('span', { className: 'home-saved' }, `Quick save at ${saved}`) : null),
-      h('a', { className: 'home-guide', href: `${GUIDES}/${p.id}-operator-guide.md`, target: '_blank', rel: 'noopener' }, 'Operator guide ↗'),
+      p.id === 'pwr' || p.id === 'rbmk' ? h('a', { className: 'home-guide', href: `${GUIDES}/${p.id}-operator-guide.md`, target: '_blank', rel: 'noopener' }, 'Operator guide ↗') : null,
     );
   });
 
@@ -164,7 +190,10 @@ export function mountHome(root: HTMLElement): void {
         'header',
         { className: 'home-head' },
         h('h1', {}, 'Control room'),
-        h('p', {}, 'Two reactor simulators with the same desk: run a plant alone, or as a crew with people on other computers.'),
+        h('p', {}, 'Two reactor simulators with the same desk, a grid control centre that both feed, and a course on how reactors work. Run a plant alone, or as a crew with people on other computers.'),
+        last
+          ? null
+          : h('p', { className: 'home-new' }, 'New here? ', h('a', { href: '?plant=school' }, 'Start with Reactor school →'), ' It teaches the physics behind both plants, then sends you to the controls.'),
         resume,
       ),
       h('div', { className: 'home-cards' }, ...cards),

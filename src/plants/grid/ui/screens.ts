@@ -72,8 +72,11 @@ export const SCREENS: Screen[] = [
   },
   {
     id: 'scenarios',
-    title: 'Scenarios',
+    title: 'Learn & scenarios',
     key: '4',
-    panels: [{ title: 'Grid scenarios', span: 3, widgets: [{ kind: 'gridScenarios' }] }],
+    panels: [
+      { title: 'Tutorial', span: 3, widgets: [{ kind: 'tutorials' }] },
+      { title: 'Grid scenarios', span: 3, widgets: [{ kind: 'gridScenarios' }] },
+    ],
   },
 ];
