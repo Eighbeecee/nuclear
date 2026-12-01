@@ -109,7 +109,7 @@ export function tutorialsWidget(ctx: UiContext): Rendered {
     const start = h('button', { type: 'button', className: 'w-btn primary' }, 'Start');
     start.onclick = () => startTutorial(ctx, t);
     const theory = chaptersFor(plantId, t.id).map((c) => {
-      const a = h('button', { type: 'button', className: 'w-btn link', title: 'Open Reactor school at this chapter' }, `Chapter ${c.number}: ${c.title}`);
+      const a = h('button', { type: 'button', className: 'w-btn link', title: `Reactor school, chapter ${c.number}: ${c.title}` }, `Ch. ${c.number}`);
       a.onclick = () => openSchool(c.id);
       return a;
     });
@@ -119,7 +119,7 @@ export function tutorialsWidget(ctx: UiContext): Rendered {
       h('div', { className: 'scn-card-head' }, h('strong', {}, t.title), tick),
       h('div', { className: 'scn-meta' }, `Starts at ${INITIAL_CONDITION_LABELS[t.ic].toLowerCase()} · ${t.steps} ${t.id.startsWith('replay-') ? 'moments' : 'steps'} · ${t.minutes}`),
       h('p', {}, t.summary),
-      theory.length ? h('div', { className: 'tut-theory' }, h('span', {}, 'The theory: '), ...theory) : null,
+      h('div', { className: 'tut-theory' }, ...(theory.length ? [h('span', {}, 'Theory:'), ...theory] : [])),
       start,
     );
     return { t, tick, el };
@@ -134,7 +134,7 @@ export function tutorialsWidget(ctx: UiContext): Rendered {
     ' teaches the physics behind them.',
   );
   return {
-    el: h('div', { className: 'w-tutorials' }, guide, ...items.map((i) => i.el)),
+    el: h('div', { className: 'w-tutorials' }, guide, h('div', { className: 'tut-grid' }, ...items.map((i) => i.el))),
     update() {
       const done = doneSet();
       for (const i of items) i.tick.textContent = done.has(i.t.id) ? '✓ done' : '';
@@ -194,22 +194,18 @@ export function createTutorialPanel(ctx: UiContext, hooks: TutorialPanelHooks): 
     ctx.client.setPaused(false);
   };
 
+  // The step's text scrolls; the buttons stay in a footer of fixed size, so they never move between steps.
+  const pauseLabel = h('label', { className: 'tut-pause' }, pause, ' Pause at each new step');
   const body = h(
     'div',
     { className: 'tut-body' },
-    progress,
-    clock,
-    stepTitle,
-    text,
-    why,
-    holdNote,
-    hint,
-    warnings,
-    result,
-    h('div', { className: 'tut-actions' }, showMe, speedBtn),
-    h('div', { className: 'tut-nav' }, back, next),
-    h('label', { className: 'tut-pause' }, pause, ' Pause at each new step'),
+    h('div', { className: 'tut-scroll' }, progress, clock, stepTitle, text, why, holdNote, hint, warnings, result),
+    h('div', { className: 'tut-foot' }, h('div', { className: 'tut-actions' }, showMe, speedBtn), h('div', { className: 'tut-nav' }, back, next), pauseLabel),
   );
+  /** Show or hide a footer control while keeping its space. */
+  const slot = (el: HTMLElement, show: boolean) => {
+    el.style.visibility = show ? '' : 'hidden';
+  };
   const el = h('section', { className: 'tutorial-panel', ariaLabel: 'Tutorial' }, h('div', { className: 'tut-head' }, title, close), body);
   el.hidden = true;
 
@@ -250,7 +246,7 @@ export function createTutorialPanel(ctx: UiContext, hooks: TutorialPanelHooks): 
       warnings.replaceChildren(...st.warnings.map((w) => h('p', { className: 'tut-warning' }, w)));
       holdNote.hidden = !(st.step.hold && st.step.held > 0);
       holdNote.textContent = `Holding… ${Math.min(st.step.held, st.step.hold)} / ${st.step.hold} s`;
-      speedBtn.hidden = Boolean(st.replay) || !st.step.speed || ctx.frame().timeScale === st.step.speed;
+      slot(speedBtn, !st.replay && Boolean(st.step.speed) && ctx.frame().timeScale !== st.step.speed);
       speedBtn.textContent = `Run at ${st.step.speed}×`;
       const last = st.index === st.total - 1;
       const paused = ctx.frame().paused;
@@ -262,10 +258,10 @@ export function createTutorialPanel(ctx: UiContext, hooks: TutorialPanelHooks): 
         next.textContent = st.status !== 'running' ? 'Done' : last ? 'Finish' : st.step.manual ? 'Next ›' : 'Skip ›';
         next.disabled = st.status !== 'running';
       }
-      back.hidden = replay;
+      slot(back, !replay);
       back.disabled = st.index === 0 || st.status !== 'running';
-      showMe.hidden = replay || !st.step.focus.length;
-      pause.parentElement!.hidden = replay;
+      slot(showMe, !replay && st.step.focus.length > 0);
+      slot(pauseLabel, !replay);
       result.hidden = st.status === 'running';
       result.textContent = st.status === 'complete' ? (replay ? 'End of the replay.' : 'Tutorial complete. Well done!') : st.message;
       result.className = `tut-result ${st.status}`;

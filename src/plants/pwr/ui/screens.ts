@@ -347,7 +347,7 @@ export const SCREENS: Screen[] = [
     title: 'Learn & scenarios',
     key: '7',
     panels: [
-      { title: 'Tutorials', widgets: [{ kind: 'tutorials' }] },
+      { title: 'Tutorials', span: 3, widgets: [{ kind: 'tutorials' }] },
       { title: 'Current scenario', widgets: [{ kind: 'scenario' }] },
       { title: 'Scenario library', span: 2, widgets: [{ kind: 'scenarioList' }] },
       { title: 'Hidden-fault practice', widgets: [{ kind: 'practice' }] },
