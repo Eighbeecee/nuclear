@@ -49,6 +49,16 @@ export const PLANTS: PlantInfo[] = [
     modelId: 'grid-system',
     load: () => import('./grid/ui/def').then((m) => m.GRID),
   },
+  {
+    id: 'school',
+    unit: 'School',
+    name: 'Reactor school',
+    summary: 'How reactors work, from the chain reaction to the controls, taught through what the two units share and where they differ.',
+    facts: ['No physics assumed', 'A small bench beside every idea', 'Then try it on the real plants'],
+    storage: 'school',
+    modelId: 'school-benches',
+    load: () => import('./school/ui/def').then((m) => m.SCHOOL),
+  },
 ];
 
 export const plantInfo = (id: string): PlantInfo | undefined => PLANTS.find((p) => p.id === id);

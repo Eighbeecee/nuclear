@@ -9,7 +9,7 @@ import type { PlantUi } from '../ui/layout/plantUi';
 import type { Screen, Widget } from '../ui/layout/types';
 import type { Rendered } from '../ui/modern/widgets';
 
-export type PlantId = 'pwr' | 'rbmk' | 'grid';
+export type PlantId = 'pwr' | 'rbmk' | 'grid' | 'school';
 
 export interface PlantDef {
   id: PlantId;
@@ -30,4 +30,6 @@ export interface PlantDef {
   recorders?: string[];
   /** No instructor station (the grid: each unit desk has its own). */
   noInstructor?: boolean;
+  /** No alarm and event-log sidebar (the school's reading view). */
+  noSidebar?: boolean;
 }

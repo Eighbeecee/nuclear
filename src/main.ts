@@ -19,7 +19,7 @@ import { bootJoin } from './ui/session/joinScreen';
 
 const root = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
-const AREAS: Record<string, SessionConfig> = { pwr: PWR_AREAS, rbmk: RBMK_AREAS, grid: GRID_AREAS };
+const AREAS: Record<string, SessionConfig> = { pwr: PWR_AREAS, rbmk: RBMK_AREAS, grid: GRID_AREAS, school: { areas: [], openInputs: [], openCommands: [] } };
 /** A grid session's desk for this window (C4): the dispatcher unless the link says otherwise. */
 const deskParam = params.get('desk');
 
@@ -122,7 +122,7 @@ if (params.has('join')) {
   bootJoin(root, {
     configFor: (modelId) => AREAS[plantForModel(modelId)?.id ?? ''],
     plantFor: (modelId) => plantForModel(modelId)?.id,
-    brand: PLANTS.filter((p) => p.id !== 'grid').map((p) => p.unit).join(' and '),
+    brand: PLANTS.filter((p) => p.id === 'pwr' || p.id === 'rbmk').map((p) => p.unit).join(' and '),
     mount: async (client, meta, crew) => {
       const info = plantForModel(meta.modelId);
       if (!info) throw new Error(`Unknown plant ${meta.modelId}`);

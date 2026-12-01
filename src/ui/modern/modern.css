@@ -644,3 +644,6 @@
 .w-practice .instr-row { margin-top: 8px; }
 .w-practice [hidden] { display: none; }
 @media (max-width: 600px) { .instr-timeline li { grid-template-columns: 56px 1fr; } .instr-timeline .tl-kind { display: none; } }
+
+.app.no-sidebar .body { grid-template-columns: minmax(0, 1fr); }
+.app.no-sidebar .sidebar { display: none; }

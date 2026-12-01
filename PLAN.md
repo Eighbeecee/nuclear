@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0–C4 are complete; C5 (Reactor school) is planned (what each has done is under its milestone below).
+**Progress:** C0–C4 are complete; C5 (Reactor school) is under way (what each has done is under its milestone below).
 
 ## Milestones: one combined simulator, crew features, and a course (C0–C5)
 
@@ -13,7 +13,7 @@ Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their 
 | C2 | Procedures | Checklists and flowcharts with live condition checks and shared placekeeping; a critical safety function status tree for the PWR |
 | C3 | Instructor mode | Hidden malfunctions and instrument failures, triggers, backtrack, lesson plans, grading and a debrief timeline |
 | C4 | Grid dispatcher | A grid control centre that balances frequency across both units and other generators, as a crew role |
-| C5 | Reactor school (planned) | A course on how reactors work, taught through what the two plants share and where they differ, ending at the controls |
+| C5 | Reactor school | A course on how reactors work, taught through what the two plants share and where they differ, ending at the controls |
 
 C0 comes first: C1–C3 would otherwise be built twice, and C4 needs both plants in one app.
 
@@ -344,7 +344,7 @@ A third kind of panel: the grid control centre that both units feed.
 
 **Not done:** separate rpm and frequency readouts per unit beyond the per-unit scaling; an islanded unit house-load mode; scoring a unit's crew beyond order compliance.
 
-### C5: Reactor school (planned)
+### C5: Reactor school
 
 A fourth entry on the opening screen, **Reactor school**, for someone who has never seen a reactor. It teaches the theory a reactor operator needs, using the two plants as two answers to the same questions. By the end the learner can take a plant from shutdown to power with understanding, not by following steps.
 
@@ -426,10 +426,26 @@ A fourth entry on the opening screen, **Reactor school**, for someone who has ne
 3. Chapters 7–9 (grid, poisons, decay heat).
 4. Chapters 10–11, the 1986 case study, the final check, and links from the plants' Learn screens.
 
-**Decisions needed.**
-- How much mathematics is shown by default: off, with the "deeper" toggle (recommended), or on.
-- Whether the checks are graded with a score or simply marked done (recommended: marked done, with the final check scored).
-- How the 1986 case study is framed: as a replay of the operators' actions on the simulator, or as a narrated timeline beside it. Recommended: the replay, since the plant's live checks already exist.
+**Decided.**
+- **Mathematics:** behind a *deeper* toggle, off by default and remembered.
+- **Checks:** a chapter's checks are simply marked done when answered right, with as many tries as needed; only the final check (chapter 11) is scored.
+- **1986:** a replay on Unit 2 with the 1986 core. Where a tutorial's instructions would sit, a narrated text explains each moment as it is reached: what the operators did, what the plant did, and why it mattered.
+
+**What C5 has built so far (stage 1).**
+- `src/school/`:
+  - the course as data: chapters, cards with *deeper* text, checks of three kinds (choice, number, bench), the two-plant comparison, bridges;
+  - the benches model (`school-benches`): chain, moderation and kinetics. It runs in the worker like a plant, so the shell's sliders, readouts and trends draw the benches.
+  - Kinetics uses the plants' solver and each unit's delayed-neutron data. Moderation uses the plants' void effects.
+- Chapters 1–3 written. Checking them against the models corrected the text in places: the period at 100 pcm is 55 s in Unit 1's fuel, and Unit 2's neutron lifetime is 40 times Unit 1's.
+- The reading view, as a fourth "plant":
+  - a Course tab with progress and the *deeper* toggle, then a tab per chapter: cards, bench, comparison, checks and bridges;
+  - no sidebar, and a training-binder look in the retro theme.
+- Bridges open a plant in a new window with `screen=`, `focus=` (highlighted indications) and `tutorial=` (started on arrival). The shell now accepts the last two in any plant link.
+- Progress lives in the browser. A tutorial bridge is done when that plant's tutorial is completed, read from the plant's own record of completed tutorials.
+- The opening screen has a card each for the grid and the school, and points first-time visitors to the school.
+- Tests: chapter content against the real plants' tags, screens and tutorials; every answer valid; each bench against the physics the text quotes (k^g growth, S/(1 − k), the void effects, the inhour period, the prompt runaway), including the bench checks themselves.
+
+**Next:** stage 2, chapters 4–6 (control, feedback, heat removal), with a rod-worth bench, a two-core feedback bench and a fuel-channel bench.
 
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).

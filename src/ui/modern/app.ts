@@ -444,7 +444,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const events = h('ol', { className: 'log-list' });
   const sidebar = h('div', { className: 'sidebar' }, tutorial.el, advisor.el, ann.el, h('section', { className: 'log' }, h('h2', {}, 'Event log'), events));
 
-  const appEl = h('div', { className: `app theme-${theme} plant-${plant().id}` }, header, tabs, h('div', { className: 'body' }, main, sidebar), help.el);
+  if (plant().noSidebar) sidebar.hidden = true;
+  const appEl = h('div', { className: `app theme-${theme} plant-${plant().id}${plant().noSidebar ? ' no-sidebar' : ''}` }, header, tabs, h('div', { className: 'body' }, main, sidebar), help.el);
   if (lobby) appEl.append(lobby.el);
   root.replaceChildren(appEl);
 
@@ -732,6 +733,20 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   icSelect.value = frame.initialCondition;
   show(windowScreen() ?? screens[0]!.id);
   current = dispose;
+  // A link from the school (a bridge): highlight indications, and start a tutorial.
+  {
+    const q = new URLSearchParams(location.search);
+    const focus = (q.get('focus') ?? '').split(',').filter(Boolean);
+    if (focus.length) setTimeout(() => highlight(focus, active), 600);
+    const tut = q.get('tutorial');
+    if (tut && !(crew && !crew.supervisor) && !String(ctx.value('TUT.STATE') ?? '')) client.command('tutorial.start', { id: tut });
+    if (focus.length || tut) {
+      const url = new URL(location.href);
+      url.searchParams.delete('focus');
+      url.searchParams.delete('tutorial');
+      history.replaceState(null, '', url);
+    }
+  }
   // A save carried over from the other plant.
   const pending = takePendingLoad(meta.modelId);
   if (pending) void load(pending.snap, `Loaded ${pending.name}`).catch((err: unknown) => log(`Load failed: ${msg(err)}`, 'error'));

@@ -7,6 +7,8 @@ Two nuclear plants in one browser app, with the same control-room desk, and a gr
 
 - **[Grid control centre](#grid-control-centre):** both units on one grid with coal, hydro, gas, wind and solar, a tie-line to a neighbour, and a dispatcher's desk.
 
+- **[Reactor school](#reactor-school):** a course on how reactors work, taught through what the two units share and where they differ.
+
 Run a plant alone, or as a crew with people on other computers. The opening screen chooses the plant; each has its own operator guide ([Unit 1](docs/pwr-operator-guide.md), [Unit 2](docs/rbmk-operator-guide.md)).
 
 ## What both plants have
@@ -68,6 +70,26 @@ A trip lights dozens of windows at once. The alarm panel helps find the one that
 - **Scenarios and debrief:** fault scenarios ask for the right procedure to be entered. Each mark records what the plant showed at that moment, and a mark the plant contradicted (marked "as expected" while the check was failing) is flagged in the checklist and in the scenario's result.
 
 The procedures are written for these simulators, in the style of real ones; none is copied from a real plant.
+
+## Reactor school
+
+**Reactor school** on the opening screen is for someone who has never seen a reactor. Each chapter asks one question and shows how both units answer it:
+
+- **Cards** to read, with diagrams. The **Deeper** toggle adds the mathematics to every card.
+- **A bench** beside the text: a small simulation of the chapter's idea, using the plants' own physics.
+  - *The chain of neutrons* has a k slider and a source.
+  - *Boil the coolant* compares the void effect of Unit 1 and both of Unit 2's cores.
+  - *Point kinetics* uses either unit's delayed-neutron data, and the delayed neutrons can be switched off.
+- **Checks:** choice, number and bench questions, marked done when right, with as many tries as you like. (Only the final check of the course will be scored.)
+- **Two answers:** the chapter's comparison of the two plants.
+- **Try it on the plant:** opens Unit 1 or Unit 2 in a new window at the right screen, with the instruments highlighted, or starts the matching tutorial. A tutorial counts as done when you complete it there.
+
+Progress is kept in your browser. Chapters 1–3 are written:
+1. Fission and the chain reaction.
+2. Moderation.
+3. Delayed neutrons and the reactor period.
+
+The rest of the course is listed, and opens as it is written; see [PLAN.md](PLAN.md#c5-reactor-school).
 
 ## Grid control centre
 
@@ -214,6 +236,8 @@ npm run e2e:session    # two-browser shared-session check for both plants (needs
 | `src/sim/instructor/` | The instructor layer over any plant: malfunctions, triggers, instrument failures |
 | `src/sim/grid/` | The grid: generators, load, tie-line, AGC, load shedding, scenarios and scoring |
 | `src/plants/grid/` | The grid control centre: both units and the grid in one model, desk views, the dispatcher's screens |
+| `src/school/` | Reactor school: chapters as data, the benches model, progress |
+| `src/plants/school/` | Reactor school's reading view: overview, cards, checks, comparison, bridges, diagrams |
 | `src/plants/index.ts`, `models.ts` | The plant registry: interface definitions and models, each loaded on demand |
 | `src/plants/pwr/`, `src/plants/rbmk/` | Each plant's model (`sim/`), controllers, screens and own widgets (`ui/`), crew areas |
 | `src/ui/` | The shared shell: modern and retro renderers, screens as data, sounds, crew panel and join screen, the opening screen (`home/`) |
