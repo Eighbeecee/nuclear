@@ -12,6 +12,7 @@ export const PWR: PlantDef = {
   modelId: 'unit1-pwr',
   storage: 'unit1',
   ui: PLANT_UI,
+  catastrophe: (t) => (t['CORE.MELTED'] === true ? { title: 'The core has melted', cause: String(t['CORE.MELT.CAUSE'] ?? '') } : null),
   screens: SCREENS,
   session: SESSION_CONFIG,
   modernWidget: pwrModernWidget,

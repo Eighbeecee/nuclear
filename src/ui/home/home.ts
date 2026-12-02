@@ -6,6 +6,7 @@ import { PLANTS, plantInfo, type PlantInfo } from '../../plants';
 import { formatRoom, isRoomCode, normaliseRoom } from '../../engine/session/nostr';
 import { h, svg } from '../dom';
 import { formatSimTime } from '../format';
+import { DESIGNS, type CoreDesign } from '../../plants/rbmk/sim/params';
 
 const LAST_KEY = 'unit.last-plant';
 const GUIDES = 'https://github.com/Eighbeecee/nuclear/blob/HEAD/docs';
@@ -51,6 +52,52 @@ function setTheme(t: 'modern' | 'retro'): void {
   } catch {
     /* storage unavailable */
   }
+}
+
+// ---------------------------------------------------------------- Unit 2's core
+
+const CORE_KEY = 'unit2.core';
+const CORE_TEXT: Record<CoreDesign, string> = {
+  upgrade: 'As rebuilt after 1986: a small void effect, more absorbers, faster rods, a margin of at least 30 rods.',
+  '1986': 'The core of the accident: a large positive void effect, and rods that first add reactivity as they enter.',
+};
+
+function chosenCore(): CoreDesign {
+  try {
+    const v = localStorage.getItem(CORE_KEY);
+    return v && v in DESIGNS ? (v as CoreDesign) : 'upgrade';
+  } catch {
+    return 'upgrade';
+  }
+}
+
+/** The core choice on Unit 2's card: Unit 2 starts with the chosen core. */
+function corePicker(): HTMLElement {
+  const note = h('small', { className: 'home-core-note' });
+  const ids = Object.keys(DESIGNS) as CoreDesign[];
+  const order = ids.sort((a) => (a === 'upgrade' ? -1 : 1));
+  const segs = order.map((id) => {
+    const b = h('button', { type: 'button', className: 'home-seg' }, DESIGNS[id].label);
+    b.onclick = () => {
+      try {
+        localStorage.setItem(CORE_KEY, id);
+      } catch {
+        /* storage unavailable */
+      }
+      render();
+    };
+    return { id, b };
+  });
+  const render = () => {
+    const c = chosenCore();
+    for (const x of segs) {
+      x.b.classList.toggle('on', x.id === c);
+      x.b.setAttribute('aria-pressed', String(x.id === c));
+    }
+    note.textContent = CORE_TEXT[c];
+  };
+  render();
+  return h('div', { className: 'home-core' }, h('span', { className: 'home-core-label' }, 'Core'), h('div', { className: 'home-segs', role: 'group', ariaLabel: 'Unit 2 core' }, ...segs.map((x) => x.b)), note);
 }
 
 const go = (search: string) => {
@@ -133,7 +180,8 @@ export function mountHome(root: HTMLElement): void {
   const cards = PLANTS.map((p) => {
     const saved = quickSaveTime(p);
     const start = h('button', { type: 'button', className: 'home-start' }, START[p.id] ?? `Take the ${p.unit} desk`);
-    start.onclick = () => go(`?plant=${p.id}`);
+    // Unit 2 starts with the core chosen on its card.
+    start.onclick = () => go(p.id === 'rbmk' ? `?plant=rbmk&core=${chosenCore()}` : `?plant=${p.id}`);
     return h(
       'article',
       { className: `home-card plant-${p.id}${last?.id === p.id ? ' last' : ''}` },
@@ -142,6 +190,7 @@ export function mountHome(root: HTMLElement): void {
       h('h2', {}, p.name),
       h('p', { className: 'home-summary' }, p.summary),
       h('ul', { className: 'home-facts' }, ...p.facts.map((f) => h('li', {}, f))),
+      p.id === 'rbmk' ? corePicker() : null,
       h('div', { className: 'home-actions' }, start, saved ? h('span', { className: 'home-saved' }, `Quick save at ${saved}`) : null),
       p.id === 'pwr' || p.id === 'rbmk' ? h('a', { className: 'home-guide', href: `${GUIDES}/${p.id}-operator-guide.md`, target: '_blank', rel: 'noopener' }, 'Operator guide ↗') : null,
     );

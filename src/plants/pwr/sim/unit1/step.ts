@@ -1,5 +1,7 @@
 /** One fixed step of the whole plant. */
 import { stepAnnunciator } from '../../../../control/annunciator';
+import { fuelCentreline } from '../core/core';
+import { axialPeak } from '../core/axial';
 import { levelProgram, MODE_AUTO, stepLevelCtl, stepPressureCtl } from '../../control/pzrControl';
 import { autoRodDemand } from '../../control/rodControl';
 import type { InputValues, StepContext } from '../../../../engine/types';
@@ -281,4 +283,25 @@ export function stepPlant(s: Unit1State, inputs: Readonly<InputValues>, dt: numb
   stepInvM(s, dt);
   stepTutorial(s, dt, ctx);
   stepAdvisor(s, dt);
+  stepMeltdown(s, dt, ctx);
+}
+
+/** Fuel centreline at which the uranium oxide starts to melt, °C. */
+export const FUEL_MELT_T = 2800;
+/** Cladding temperature beyond which the zirconium–steam reaction runs away (the 1204 °C limit), °C. */
+export const CLAD_RUNAWAY_T = 1200;
+
+/** Latch a meltdown when the fuel reaches its melting point or the cladding its runaway temperature. */
+function stepMeltdown(s: Unit1State, dt: number, ctx: StepContext): void {
+  if (s.meltdown) return;
+  const tcl = fuelCentreline(s.core, axialPeak(s.axial));
+  const clad = s.core.fuel.clad;
+  if (tcl < FUEL_MELT_T && clad < CLAD_RUNAWAY_T) return;
+  const cause =
+    tcl >= FUEL_MELT_T
+      ? `The fuel centreline reached ${Math.round(tcl)} °C: the uranium oxide is melting. Peak power ${Math.round(s.core.kinetics.n * 100)} % of rated.`
+      : `The cladding reached ${Math.round(clad)} °C: the zirconium is burning in steam and the core is melting.`;
+  s.meltdown = { cause, time: ctx.simTime + dt };
+  ctx.emit({ kind: 'message', text: `CORE MELT: ${cause}` });
+  ctx.emit({ kind: 'slowdown', reason: 'Core melt' });
 }

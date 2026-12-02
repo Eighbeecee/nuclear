@@ -151,7 +151,7 @@ A reactor whose steam takes reactivity away corrects itself: any surge of power 
       { topic: 'Void effect', pwr: 'Strongly negative: steam shuts it down', rbmk: 'Positive: about 6 β in the 1986 core with no absorber nearby, about 1 β after the upgrade' },
     ],
     bridges: [
-      { id: 'b2-rbmk', plant: 'rbmk', screen: 'reactor', focus: ['RX.RHO.VOID', 'CORE.VOID.AVG'], label: 'Unit 2: the void reactivity, both cores', text: 'On Unit 2’s Reactor screen, read the void reactivity at power. Then use the Core panel to restart with the 1986 core and read it again: same steam, more reactivity.' },
+      { id: 'b2-rbmk', plant: 'rbmk', screen: 'reactor', core: 'both', focus: ['RX.RHO.VOID', 'CORE.VOID.AVG'], label: 'Unit 2: the void reactivity, both cores', text: 'Open Unit 2 with the upgraded core and read the void reactivity at power on the Reactor screen. Then open it with the 1986 core and read it again: same steam, more reactivity.' },
     ],
   },
   {
@@ -382,7 +382,7 @@ On the bench, three cores start at the same power and get the same small step of
       { topic: 'Power coefficient', pwr: 'Strongly negative at every power', rbmk: 'Upgraded core about −6 pcm/%; 1986 core about +2 pcm/% at low power, −2 at full' },
     ],
     bridges: [
-      { id: 'b5-rbmk', plant: 'rbmk', screen: 'reactor', focus: ['RX.RHO.VOID', 'RX.RHO.DOPPLER', 'CORE.DESIGN'], label: 'Unit 2: void and Doppler, both cores', text: 'On Unit 2’s Reactor screen, read the void and Doppler parts of the reactivity. Restart at low power with the 1986 core (Core panel) and watch how hard the regulators work to hold it.' },
+      { id: 'b5-rbmk', plant: 'rbmk', screen: 'reactor', core: 'both', focus: ['RX.RHO.VOID', 'RX.RHO.DOPPLER', 'CORE.DESIGN'], label: 'Unit 2: void and Doppler, both cores', text: 'Open Unit 2 with each core and read the void and Doppler parts of the reactivity on the Reactor screen. Restart the 1986 core at low power and watch how hard the regulators work to hold it.' },
       { id: 'b5-pwr', plant: 'pwr', screen: 'reactor', focus: ['RX.MTC', 'RX.DTC'], label: 'Unit 1: its coefficients', text: 'On Unit 1’s Reactor screen, read the moderator temperature and Doppler coefficients. Change the turbine load a little and watch the reactor follow without touching the rods.' },
     ],
   },
@@ -774,7 +774,7 @@ The replay on Unit 2 (below) shows the last minute, with the 1986 core, as it ha
     ],
     bridges: [
       { id: 'b10-replay', plant: 'rbmk', tutorial: 'replay-1986', label: 'Unit 2: 26 April 1986 (replay)', text: 'The last minute of Unit 4, replayed on Unit 2 with the 1986 core. The replay works the controls; a narration explains each moment as it is reached. Done when you reach its end.' },
-      { id: 'b10-azupgrade', plant: 'rbmk', screen: 'reactor', focus: ['CORE.DESIGN', 'NI.POWER.PCT', 'ROD.ORM'], label: 'Unit 2: AZ-5 in both cores', text: 'With the Core panel, restart at low power with the upgraded core and press AZ-5: power falls from the first second. Then try the 1986 core at low power with its full margin: a brief rise, then down.' },
+      { id: 'b10-azupgrade', plant: 'rbmk', screen: 'reactor', core: 'both', focus: ['CORE.DESIGN', 'NI.POWER.PCT', 'ROD.ORM'], label: 'Unit 2: AZ-5 in both cores', text: 'Open Unit 2 with the upgraded core, restart at low power and press AZ-5: power falls from the first second. Then open it with the 1986 core and do the same, with its full margin: a brief rise, then down.' },
       { id: 'b10-csf', plant: 'pwr', screen: 'protection', focus: ['RPS.TRIPPED', 'RPS.TRIP_CAUSE'], label: 'Unit 1: a trip and the safety functions', text: 'On Unit 1’s Protection screen, trip the reactor by hand at power and read the first-out trip cause. Then open the Procedures screen and watch the six critical safety functions as the plant settles.' },
     ],
   },

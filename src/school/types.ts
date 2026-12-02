@@ -34,6 +34,8 @@ export interface Bridge {
   tutorial?: string;
   /** Indications to highlight when the plant opens. */
   focus?: string[];
+  /** Unit 2 only: open it with this core, or offer a button for each ('both'). */
+  core?: 'upgrade' | '1986' | 'both';
   label: string;
   text: string;
 }

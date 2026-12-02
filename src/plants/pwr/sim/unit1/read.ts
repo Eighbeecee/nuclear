@@ -54,6 +54,8 @@ export function readPlant(s: Unit1State, out: TagValues): void {
   out['NI.AFD.TARGET'] = (AFD_TARGET * powerRangePct(n)) / 100;
   out['CORE.AXIAL'] = JSON.stringify(s.axial.power.map((v) => Math.round(v * 1000) / 1000));
   out['CORE.CLAD.T'] = c.fuel.clad;
+  out['CORE.MELTED'] = Boolean(s.meltdown);
+  out['CORE.MELT.CAUSE'] = s.meltdown?.cause ?? '';
   out['CORE.TIN'] = rcs.t[LP]!;
   out['CORE.TOUT'] = rcs.t[CORE]!;
   out['CORE.SUBCOOLING'] = tsat(s.pzr.p) - rcs.t[CORE]!;

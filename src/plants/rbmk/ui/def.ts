@@ -5,13 +5,13 @@ import { PLANT_UI } from './plant';
 import { axialMeters, rodDialPanel, rodLightPanel, selectedRodsPanel, zonePowerPanel } from './rbmkDesk';
 import { axialShapeWidget, rbmkMimic, rodMapWidget, selectedRodsWidget, zoneMapWidget } from './rbmkWidgets';
 import { SCREENS } from './screens';
-import { coreDesignWidget } from './coreDesign';
 
 export const RBMK: PlantDef = {
   id: 'rbmk',
   modelId: 'unit2-rbmk',
   storage: 'unit2',
   ui: PLANT_UI,
+  catastrophe: (t) => (t['CORE.DESTROYED'] === true ? { title: 'The reactor has exploded', cause: String(t['CORE.DAMAGE'] ?? '') } : null),
   screens: SCREENS,
   session: SESSION_CONFIG,
   modernWidget(w, ctx) {
@@ -28,8 +28,6 @@ export const RBMK: PlantDef = {
         return rodDialPanel(ctx);
       case 'mimic':
         return rbmkMimic(ctx);
-      case 'coreDesign':
-        return coreDesignWidget(ctx);
       default:
         return undefined;
     }

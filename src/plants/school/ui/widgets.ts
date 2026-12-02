@@ -319,8 +319,16 @@ function bridges(ch: Chapter): Rendered {
     box.replaceChildren(
       ...ch.bridges.map((b) => {
         const done = bridgeDone(c, b);
-        const open = h('button', { type: 'button', className: 'w-btn primary' }, b.tutorial ? 'Open and start the tutorial' : 'Open the plant');
-        open.onclick = () => openBridge(b);
+        // A bridge that compares Unit 2's cores offers one button for each.
+        const opens =
+          b.core === 'both'
+            ? (['upgrade', '1986'] as const).map((core) => {
+                const o = h('button', { type: 'button', className: 'w-btn primary' }, core === 'upgrade' ? 'Open with the upgraded core' : 'Open with the 1986 core');
+                o.onclick = () => openBridge(b, core);
+                return o;
+              })
+            : [h('button', { type: 'button', className: 'w-btn primary' }, b.tutorial ? 'Open and start the tutorial' : 'Open the plant')];
+        if (b.core !== 'both') opens[0]!.onclick = () => openBridge(b);
         const mark = h('button', { type: 'button', className: 'w-btn' }, done ? 'Mark not done' : 'I’ve done it');
         mark.onclick = () =>
           updateChapter(ch.id, (x) => {
@@ -330,7 +338,7 @@ function bridges(ch: Chapter): Rendered {
           'div',
           { className: `sc-bridge${done ? ' done' : ''}` },
           h('div', {}, h('b', {}, `${done ? '✓ ' : ''}${b.label}`), richText(b.text)),
-          h('div', { className: 'sc-bridge-btns' }, open, b.tutorial && done ? null : mark),
+          h('div', { className: 'sc-bridge-btns' }, ...opens, b.tutorial && done ? null : mark),
         );
       }),
     );
@@ -341,14 +349,15 @@ function bridges(ch: Chapter): Rendered {
 }
 
 /** Open a plant in a new window at a bridge's screen, focus and tutorial. */
-function openBridge(b: Bridge): void {
+function openBridge(b: Bridge, core = b.core === 'both' ? undefined : b.core): void {
   const url = new URL(location.href);
   url.search = '';
   url.searchParams.set('plant', b.plant);
+  if (core) url.searchParams.set('core', core);
   if (b.screen) url.searchParams.set('screen', b.screen);
   if (b.focus?.length) url.searchParams.set('focus', b.focus.join(','));
   if (b.tutorial) url.searchParams.set('tutorial', b.tutorial);
-  window.open(url.toString(), `school-${b.id}`, 'popup,width=1400,height=900');
+  window.open(url.toString(), `school-${b.id}${core ? `-${core}` : ''}`, 'popup,width=1400,height=900');
 }
 
 // ---------------------------------------------------------------- final check

@@ -46,8 +46,6 @@ export type Widget =
   | { kind: 'zoneMap' }
   /** Every rod's position on a small dial, in its lattice place. */
   | { kind: 'rodDials' }
-  /** The core design (1986 or upgraded), with a restart into the other. */
-  | { kind: 'coreDesign' }
   // Grid control centre (C4)
   /** Large frequency meter with the band, the deviation and its rate of change. */
   | { kind: 'freqMeter' }
