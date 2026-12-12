@@ -5,6 +5,10 @@
  * for the vertical instability.
  */
 import type { InputValues, StepContext } from '../../../engine/types';
+import type { AnnunciatorState } from '../../../control/annunciator';
+import { newGameState } from '../../../sim/game/game';
+import type { GameState } from '../../../sim/game/types';
+import type { ProcState } from '../../../sim/procedures/runtime';
 import { newBalance, type BalanceState } from './balance';
 import { newMachine, type MachineState } from './machine';
 import * as P from './params';
@@ -53,6 +57,14 @@ export interface FusionState {
   m: MachineState;
   /** The balance of plant: fuel cycle, blanket and helium, turbine-generator (stage 3). */
   b: BalanceState;
+  /** The game layer (scenarios, tutorials, faults, grid mode, advisor), the annunciator, procedure placekeeping (stage 4). */
+  game: GameState;
+  ann?: AnnunciatorState;
+  procs?: ProcState;
+  /** Which protections are armed, from the last step's switches (for the alarms). */
+  armed?: { spi: boolean; qp: boolean; vs: boolean };
+  /** Grid auto-dispatch's trim on the burn setpoint, MW of fusion. */
+  dispatchTrim?: number;
   /** Pseudo-random state for vertical disturbances (deterministic). */
   rng: number;
   notices: Record<string, boolean>;
@@ -89,7 +101,7 @@ const emptyDerived = (): Derived => ({
 export function noPlasma(): FusionState {
   return {
     time: 0, mode: 'none', W: 0, n: 0, ip: 0, fT: 0, fHe: 0, fImp: P.IMP_INTRINSIC, z: 0, flux: P.FLUX_MAX, peakIp: 0,
-    ctl: { fuel: 0, densInt: 0, burnInt: 0 }, disruptivity: 0, collapse: 0, wallUsed: 0, lastDisruption: null, disruptions: 0, damaged: '', rng: 12345, notices: {}, d: emptyDerived(), m: newMachine(true), b: newBalance(false),
+    ctl: { fuel: 0, densInt: 0, burnInt: 0 }, disruptivity: 0, collapse: 0, wallUsed: 0, lastDisruption: null, disruptions: 0, damaged: '', rng: 12345, notices: {}, d: emptyDerived(), m: newMachine(true), b: newBalance(false), game: newGameState(),
   };
 }
 
@@ -170,23 +182,29 @@ export function stepPlasma(s: FusionState, inputs: Readonly<InputValues>, dt: nu
   const tauP = (s.mode === 'H' ? P.TAU_P_H : P.TAU_P_L) / pump;
   const nG = greenwald(s.ip);
   const mode = num(inputs, 'DENS.MODE');
+  // Ramping down, the controllers guard against the limit where the current will be one particle time from now:
+  // the pumps cannot take the density out faster than that.
+  const ipAhead = ipSet < s.ip ? Math.max(ipSet, s.ip - rate * tauP) : s.ip;
+  const nGAhead = greenwald(ipAhead);
   const pfusNow = s.d.pfus;
+  // The controllers see the interferometer's density (a fault can make it read low).
+  const nMeas = s.n * (s.game?.faults['DENS_LOW'] ? 0.85 : 1);
   let nSet = num(inputs, 'DENS.SP');
   if (mode === DENS_BURN) {
     // Burn control: an outer loop sets the density to hold fusion power, within a guard below the Greenwald limit.
-    const guard = P.BURN_DENSITY_GUARD * nG;
+    const guard = P.BURN_DENSITY_GUARD * nGAhead;
     const err = (num(inputs, 'BURN.SP') - pfusNow) / P.PFUS_RATED;
     // Slow on purpose: pushing density faster than the plasma heats cools it, and below about 10 keV more density burns less.
     s.ctl.burnInt = Math.max(0, Math.min(guard, s.ctl.burnInt + 0.015 * err * dt));
     nSet = Math.max(0, Math.min(guard, s.ctl.burnInt + 0.1 * err));
   } else {
-    s.ctl.burnInt = s.n;
+    s.ctl.burnInt = nMeas;
     // Density control keeps clear of the limit, which moves with the current (it follows the current up and down).
-    nSet = Math.min(nSet, P.DENSITY_GUARD * nG);
+    nSet = Math.min(nSet, P.DENSITY_GUARD * nGAhead);
   }
   if (mode === DENS_MANUAL) s.ctl.fuel = Math.max(0, num(inputs, 'FUEL.RATE'));
   else {
-    const err = nSet - s.n;
+    const err = nSet - nMeas;
     s.ctl.densInt = Math.max(0, Math.min(4, s.ctl.densInt + 0.5 * err * dt));
     s.ctl.fuel = Math.max(0, Math.min(4, s.ctl.densInt + 2 * err + (s.n * P.VOLUME * 1e20) / tauP / 1e22));
   }

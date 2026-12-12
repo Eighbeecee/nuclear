@@ -141,7 +141,15 @@ export function stepMachineBefore(m: MachineState, inputs: Readonly<InputValues>
  * After the plasma: heat into the coils and the cryoplant, quench detection
  * and protection, the divertor and its ELMs, and protection requests.
  */
-export function stepMachineAfter(m: MachineState, plasma: { on: boolean; hmode: boolean; pfus: number; ploss: number; W: number; fImp: number }, inputs: Readonly<InputValues>, dt: number, ctx: StepContext): string {
+export function stepMachineAfter(
+  m: MachineState,
+  plasma: { on: boolean; hmode: boolean; pfus: number; ploss: number; W: number; fImp: number },
+  inputs: Readonly<InputValues>,
+  dt: number,
+  ctx: StepContext,
+  /** A coil whose shield is damaged takes this multiple of its nuclear heating (a fault). */
+  hotspot: { coil: number; factor: number } | null = null,
+): string {
   const say = (text: string) => ctx.emit({ kind: 'message', text });
   const mag = m.mag;
   let damaged = '';
@@ -151,7 +159,7 @@ export function stepMachineAfter(m: MachineState, plasma: { on: boolean; hmode: 
   const nuclear = (P.COIL_NUCLEAR_PER_100MW * Math.max(0, plasma.pfus)) / 100;
   let toHelium = 0;
   for (let i = 0; i < P.TF_COILS; i++) {
-    const q = P.COIL_STATIC / P.TF_COILS + (nuclear * COIL_SHARE[i]!) / SHARE_SUM;
+    const q = P.COIL_STATIC / P.TF_COILS + ((nuclear * COIL_SHARE[i]!) / SHARE_SUM) * (hotspot && hotspot.coil === i ? hotspot.factor : 1);
     const out = P.COIL_H * (mag.coilT[i]! - mag.heT);
     // A quenching coil heats itself: its current flows through normal metal.
     const ohmic = i === mag.quench && mag.B > 0.05 ? 40 * (mag.B / P.B0) ** 2 : 0;

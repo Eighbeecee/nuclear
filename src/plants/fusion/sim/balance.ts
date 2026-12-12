@@ -17,6 +17,8 @@ export interface BalanceState {
     burn: number;
     bred: number;
     injected: number;
+    /** Whether the tritium plant ran this step. */
+    plantRunning: boolean;
   };
   he: {
     /** Helium outlet and blanket structure temperatures, °C; dump valve opening (0–1) and its integrator. */
@@ -47,7 +49,7 @@ export interface BalanceState {
 
 export function newBalance(atPower: boolean, mwe = 0): BalanceState {
   return {
-    fuel: { store: 1.0, process: 0, blanket: 0, burn: 0, bred: 0, injected: 0 },
+    fuel: { store: 1.0, process: 0, blanket: 0, burn: 0, bred: 0, injected: 0, plantRunning: true },
     he: { tOut: atPower ? P.HE_T_OUT : P.HE_T_FLOOR, tStruct: atPower ? P.HE_T_OUT + 50 : P.HE_T_FLOOR, dump: 0, dumpInt: 0, decay: 0, flow: 1, qBlanket: 0, qToHelium: 0, qDumped: 0 },
     tg: { rpm: atPower ? P.TG_RPM : 0, breaker: atPower, tripped: false, mwe, eff: atPower ? P.BRAYTON_EFF : 0 },
     house: 0,
@@ -85,6 +87,7 @@ export function stepBalance(b: BalanceState, pp: PlasmaPower, inputs: Readonly<I
   f.bred = f.burn * breedingRatio(Number(inputs['LI6.ENRICH'] ?? 60));
   f.injected = pp.tFuelling * P.T_MASS;
   const plantRunning = on('TPLANT.RUN');
+  f.plantRunning = plantRunning;
   const returned = plantRunning ? f.process / P.T_PROCESS_TAU : 0;
   const extracted = f.blanket / P.T_EXTRACT_TAU;
   f.process = Math.max(0, f.process + (f.injected - f.burn - returned) * dt);

@@ -5,6 +5,33 @@ import { breedingRatio, newBalance, stepBalance } from './balance';
 import { coilTcs, fieldEnergy, newMachine, stepMachineAfter, stepMachineBefore } from './machine';
 import { DENS_AUTO, DENS_BURN, DENS_MANUAL, noPlasma, stepPlasma, tritiumFeed, type FusionState } from './plasma';
 import { storedEnergy } from './physics';
+import { alarmCommand, alarmExtras, annunciatorTagDefs, initAnnunciator, readAnnunciator, stepAnnunciator } from '../../../control/annunciator';
+import { GAME_INPUTS, gameCommand, gameExtras, gameTagDefs, newGameState, readGame, stepGame } from '../../../sim/game/game';
+import { autoDispatchSetpoint } from '../../../sim/game/grid';
+import type { GameDefs } from '../../../sim/game/types';
+import { newProcState, PROC_TAG, procedureCommand, procSummary } from '../../../sim/procedures/runtime';
+import { PROCEDURES } from '../procedures';
+import { activeAlarms, ALARM_CONFIG, ALARMS, expectedAlarms } from './alarms';
+import { ADVISOR_RULES } from './advisor';
+import { effectiveInputs, fault, FAULTS, measuredDensity, oneShotFault } from './faults';
+import { FUSION_PER_MWE, GRID } from './grid';
+import { SCENARIOS } from './scenarios';
+import { TUTORIALS } from './tutorials';
+
+/** Unit 3's game content: scenarios, tutorials, faults, advisor and grid mode (stage 4). */
+export const GAME: GameDefs<FusionState> = {
+  game: (s) => (s.game ??= newGameState()),
+  read: (s, out) => readFusion(s, out),
+  init: (ic) => ({ state: fusionInit(ic), inputs: defaultInputs(ic) }),
+  // After a disruption, until a new plasma is made.
+  tripped: (s) => s.mode === 'none' && s.disruptions > 0,
+  oneShotFault,
+  scenarios: SCENARIOS,
+  tutorials: TUTORIALS,
+  advisor: ADVISOR_RULES,
+  faults: FAULTS,
+  grid: GRID,
+};
 
 const PL = 'Plasma';
 const FU = 'Fusion';
@@ -63,6 +90,9 @@ export const TAGS: TagDef[] = [
   { id: 'WALL.LIFE', label: 'First-wall life left', group: PR, unit: '%', precision: 1, min: 0, max: 100 },
   { id: 'MACHINE.DAMAGED', label: 'Machine damaged', group: PR },
   { id: 'MACHINE.DAMAGE', label: 'Damage', group: PR },
+  ...annunciatorTagDefs(ALARMS),
+  PROC_TAG,
+  ...gameTagDefs(GAME),
   { id: 'PROT.LAST', label: 'Last protective action', group: PR },
   // Magnets and cryoplant (stage 2)
   { id: 'MAG.B', label: 'Toroidal field', group: MG, unit: 'T', precision: 3, min: 0, max: 6.5 },
@@ -113,6 +143,8 @@ export const TAGS: TagDef[] = [
   { id: 'FUEL.TBR', label: 'Breeding ratio', group: FC, precision: 3, min: 0.9, max: 1.2 },
   { id: 'FUEL.T.DAYS', label: 'Store would last (no breeding)', group: FC, unit: 'days', precision: 1, min: 0, max: 99 },
   { id: 'FUEL.T.SHORT', label: 'Tritium short: fuelling with deuterium only', group: FC },
+  { id: 'FUEL.T.PLANT', label: 'Tritium plant running', group: FC },
+  { id: 'PROT.SPI.ARMED', label: 'Disruption mitigation armed', group: PR },
   // Blanket and helium (stage 3)
   { id: 'BLK.Q', label: 'Heat into the blanket', group: BL, unit: 'MW', precision: 0, min: 0, max: 2800 },
   { id: 'BLK.DECAY', label: 'Activation decay heat', group: BL, unit: 'MW', precision: 1, min: 0, max: 40 },
@@ -174,6 +206,8 @@ export const INPUTS: InputDef[] = [
   { id: 'GEN.SYNC', label: 'Synchronise the generator', group: TG, kind: 'switch', default: false },
   { id: 'TG.LOAD', label: 'Load limit', group: TG, kind: 'analog', unit: 'MWe', min: 0, max: 1100, step: 10, default: 1100, precision: 0 },
   { id: 'TG.TRIP', label: 'Trip the turbine', group: TG, kind: 'button', default: false },
+  { id: 'ALARM.ACK', label: 'Acknowledge alarms', group: PR, kind: 'button', default: false },
+  ...GAME_INPUTS,
 ];
 
 /** Starting states: inputs, and the plasma (settled by running the model) for those with one. */
@@ -232,6 +266,8 @@ export function fusionInit(ic: InitialCondition): FusionState {
   }
   s.flux = st.flux;
   s.time = 0;
+  s.game = newGameState();
+  s.ann = initAnnunciator(ALARMS, activeAlarms(s));
   s.notices = {};
   s.disruptions = 0;
   s.lastDisruption = null;
@@ -245,9 +281,10 @@ export function readFusion(s: FusionState, out: TagValues): void {
   out['PLASMA.MODE'] = s.mode === 'none' ? 'No plasma' : s.mode === 'H' ? 'H-mode' : 'L-mode';
   out['PLASMA.IP'] = s.ip;
   out['PLASMA.T'] = on ? d.T : 0;
-  out['PLASMA.N'] = s.n;
+  // What the interferometer reads (a fault can make it read low).
+  out['PLASMA.N'] = measuredDensity(s);
   out['PLASMA.NG'] = d.greenwald;
-  out['PLASMA.NGFRAC'] = d.greenwald > 0 ? s.n / d.greenwald : 0;
+  out['PLASMA.NGFRAC'] = d.greenwald > 0 ? measuredDensity(s) / d.greenwald : 0;
   out['PLASMA.W'] = s.W;
   out['PLASMA.TAUE'] = d.tauE;
   out['PLASMA.BETAN'] = d.betaN;
@@ -287,6 +324,9 @@ export function readFusion(s: FusionState, out: TagValues): void {
   out['MACHINE.DAMAGED'] = Boolean(s.damaged);
   out['MACHINE.DAMAGE'] = s.damaged;
   readMachine(s, out);
+  if (s.ann) readAnnunciator(s.ann, ALARMS, activeAlarms(s), out, s.time);
+  out['PROC.STATE'] = procSummary(s.procs);
+  readGame(GAME, s, out);
 }
 
 function readMachine(s: FusionState, out: TagValues): void {
@@ -349,6 +389,8 @@ function readBalance(s: FusionState, out: TagValues): void {
   out['FUEL.TBR'] = f.burn > 0 ? f.bred / f.burn : breedingRatio(60);
   out['FUEL.T.DAYS'] = f.burn > 0 ? Math.min(99, f.store / (f.burn * 86400)) : 99;
   out['FUEL.T.SHORT'] = f.store <= T_STORE_MIN;
+  out['FUEL.T.PLANT'] = f.plantRunning;
+  out['PROT.SPI.ARMED'] = s.armed?.spi ?? true;
   const h = b.he;
   out['BLK.Q'] = h.qBlanket;
   out['BLK.DECAY'] = h.decay;
@@ -371,19 +413,31 @@ function readBalance(s: FusionState, out: TagValues): void {
 }
 
 /** One plant step: the machine ahead of the plasma, the plasma, then the machine's response. */
-export function stepFusion(s: FusionState, inputs: Readonly<InputValues>, dt: number, ctx: StepContext): void {
-  // Saves from before stage 2 have no machine: give them one at field.
+export function stepFusion(s: FusionState, operatorInputs: Readonly<InputValues>, dt: number, ctx: StepContext): void {
+  // Saves from earlier stages lack the machine, the plant, or the game: fill them in.
   if (!s.m) s.m = newMachine(true);
-  if (s.damaged) {
-    s.time += dt;
-    return;
-  }
+  if (!s.b) s.b = newBalance(s.d.pfus > 100, 0);
+  if (!s.game) s.game = newGameState();
+  if (!s.ann) s.ann = initAnnunciator(ALARMS, activeAlarms(s), s.time);
+  // Grid auto-dispatch sets the burn (the turbine follows the heat), trimmed on the output.
+  const dispatch = autoDispatchSetpoint(GAME, s, operatorInputs);
+  if (dispatch === null) s.dispatchTrim = 0;
+  else s.dispatchTrim = Math.max(-300, Math.min(300, (s.dispatchTrim ?? 0) + ((dispatch - s.b.tg.mwe) * dt) / 60));
+  const inputs = effectiveInputs(s, operatorInputs, dispatch === null ? null : Math.max(0, dispatch * FUSION_PER_MWE + (s.dispatchTrim ?? 0)));
+  s.armed = { spi: Boolean(inputs['SPI.ARMED']), qp: Boolean(inputs['QP.ARMED']), vs: Boolean(inputs['VS.AUTO']) };
+  if (s.damaged) s.time += dt;
+  else stepPlant(s, inputs, dt, ctx);
+  stepAnnunciator(s.ann, ALARM_CONFIG, activeAlarms(s), Boolean(inputs['ALARM.ACK']), ctx.emit, { t: s.time, expected: expectedAlarms(s, inputs) });
+  stepGame(GAME, s, inputs, dt, ctx);
+}
+
+/** The machine ahead of the plasma, the plasma, then the machine's and the plant's response. */
+function stepPlant(s: FusionState, inputs: Readonly<InputValues>, dt: number, ctx: StepContext): void {
   stepMachineBefore(s.m, inputs, dt, ctx);
   stepPlasma(s, inputs, dt, ctx);
   if (s.damaged) return;
-  const damage = stepMachineAfter(s.m, { on: s.mode !== 'none', hmode: s.mode === 'H', pfus: s.d.pfus, ploss: s.d.ploss, W: s.W, fImp: s.fImp }, inputs, dt, ctx);
-  // Saves from before stage 3 have no balance of plant: give them one, running if there is a burn.
-  if (!s.b) s.b = newBalance(s.d.pfus > 100, 0);
+  const hotspot = fault(s, 'COIL_HOTSPOT') ? { coil: 6, factor: 4 } : null;
+  const damage = stepMachineAfter(s.m, { on: s.mode !== 'none', hmode: s.mode === 'H', pfus: s.d.pfus, ploss: s.d.ploss, W: s.W, fImp: s.fImp }, inputs, dt, ctx, hotspot);
   const trains = (inputs['CRYO.A.RUN'] ? 1 : 0) + (inputs['CRYO.B.RUN'] ? 1 : 0);
   const wallplug = s.m.heat.ecrh / ECRH_EFFICIENCY + s.m.heat.nbiP / NBI_EFFICIENCY;
   const request = stepBalance(
@@ -423,5 +477,18 @@ export function createFusionModel(): PlantModel<FusionState> {
     initInputs: (ic) => defaultInputs(ic),
     step: stepFusion,
     read: readFusion,
+    command: (s: FusionState, _inputs: InputValues, name: string, args: unknown, ctx: StepContext) => {
+      if (alarmCommand((s.ann ??= initAnnunciator(ALARMS, activeAlarms(s), s.time)), ALARMS, name, args, s.time, ctx.emit)) return;
+      const readTags = () => {
+        const out: TagValues = {};
+        readFusion(s, out);
+        return out;
+      };
+      if (procedureCommand((s.procs ??= newProcState()), PROCEDURES, name, args, s.time, ctx.emit, readTags)) return;
+      const r = gameCommand(GAME, s, name, args, ctx);
+      if (!r.handled) throw new Error(`Unknown command: ${name}`);
+      return r.result;
+    },
+    extras: () => ({ procedures: PROCEDURES, ...gameExtras(GAME), ...alarmExtras(ALARM_CONFIG) }),
   };
 }

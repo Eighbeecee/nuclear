@@ -77,7 +77,7 @@ The procedures are written for these simulators, in the style of real ones; none
 
 ## Unit 3: fusion tokamak
 
-A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](PLAN.md#c6-unit-3-a-fusion-plant)). Stages 1 (the plasma), 2 (the machine) and 3 (the plant) are done. Open it from the opening screen or with `?plant=fusion`.
+A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](PLAN.md#c6-unit-3-a-fusion-plant)). Stages 1–4 (the plasma, the machine, the plant, and its content) are done. Open it from the opening screen or with `?plant=fusion`.
 
 - **The machine:**
   - 4 m major radius, 6 T superconducting field;
@@ -138,7 +138,23 @@ A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](
     - the power flow from heating to the grid (bands to scale, the house load returning);
     - the tritium ledger.
   - **Screens:** Overview, Plasma, Magnets & cryo, Heating & CD, Fuel cycle, Blanket & power, Divertor & protection, Trends.
-- **Still to come (stages 4–5):** alarms, procedures, tutorials and scenarios; then a grid desk and a school chapter.
+- **Content,** as on Units 1 and 2:
+  - **Alarms:** 29 windows with priorities. A plasma termination and a fast discharge each have a first-out group, and windows that follow from others are marked as consequences.
+  - **Procedures:**
+    - normal: start-up to burn, ramp-down to a soft landing;
+    - emergency: response to a plasma termination;
+    - abnormal: loss of coil margin or quench, loss of helium circulation, tritium plant outage.
+  - **Tutorials:**
+    1. The vessel and the magnets.
+    2. A first plasma.
+    3. H-mode.
+    4. Igniting the burn and going on line.
+    5. A soft landing.
+  - **Scenarios:** a first burn, the solenoid running dry, gyrotrons arcing, a refrigerator train tripping, a damaged coil shield, a lying density instrument, ELMs on a hot divertor, a circulator trip, a tritium plant outage, a turbine trip.
+  - **Faults:** 10, three of them one-shot. The density interferometer fault fools the readout and density control, but not burn control, which holds the fusion power whatever the density reads.
+  - **Instructor:** two lessons (a refrigerator train lost, a circulator trip), six field actions, and solo practice.
+  - **Advisor hints;** and **grid mode**, where auto-dispatch drives the burn setpoint because the turbine follows the heat.
+- **Still to come (stage 5):** a desk at the grid control centre, and a school chapter.
 
 ## Reactor school
 

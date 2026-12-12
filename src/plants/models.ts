@@ -9,6 +9,8 @@ export async function loadPlantModel(id: string): Promise<PlantModel<unknown>> {
       return withInstructor(await loadBare(id), (await import('./pwr/instructor')).PWR_INSTRUCTOR);
     case 'rbmk':
       return withInstructor(await loadBare(id), (await import('./rbmk/instructor')).RBMK_INSTRUCTOR);
+    case 'fusion':
+      return withInstructor(await loadBare(id), (await import('./fusion/instructor')).FUSION_INSTRUCTOR);
     case 'school':
       return (await import('../school/benches')).createSchoolModel() as PlantModel<unknown>;
     case 'grid':

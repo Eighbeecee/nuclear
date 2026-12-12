@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0–C5 are complete (what each has done is under its milestone below). C6, a fusion plant, is under way: stages 1–3 are done.
+**Progress:** C0–C5 are complete (what each has done is under its milestone below). C6, a fusion plant, is under way: stages 1–4 are done.
 
 ## Milestones: one combined simulator, crew features, a course, and a fusion plant (C0–C6)
 
@@ -774,7 +774,32 @@ The ramp-down reverses it, ending in a soft landing, because a hard stop is a di
   - one circulator and none;
   - the tritium burn rate, the breeding ratio, a stopped tritium plant, an empty store.
 
-**Next:** stage 4, content: alarms with priorities and first-out, procedures, the five tutorials, the scenarios, faults and instructor events, advisor rules, and the end-of-run screen.
+**What stage 4 built.**
+- **The game layer:** `GAME` in `sim/index.ts` brings scenarios, tutorials, faults, the advisor and grid mode, as on the other units.
+  - `stepFusion` now applies the fault overrides and grid auto-dispatch to the inputs. It then steps the plant, the annunciator and the game layer, and the annunciator and game layer keep running after the machine is wrecked.
+- **Faults** (`faults.ts`), 10 of them:
+  - equipment stopped whatever its switch says: refrigerator train A, circulator 1, the vertical controller, the RMP coils, the tritium plant;
+  - one-shots: three gyrotrons, both beams, the turbine;
+  - a damaged coil shield: coil 7 takes four times its neutron heating;
+  - the density interferometer reading 15 % low: the readout and density control see it, the physics and the disruption predictor do not.
+- **Alarms** (`alarms.ts`): 29 windows, priorities, first-out for a termination and for a fast discharge, consequences, and the windows explained by the operator's own switches.
+- **Procedures** (`procedures.ts`): NOP-START, NOP-LAND, EOP-TERM, AOP-MAGNET, AOP-BLANKET, AOP-TRITIUM.
+- **Tutorials:** 5, each with a playthrough test. **Scenarios:** 10. **Advisor:** 9 rules. **Grid mode:** two profiles, with auto-dispatch setting the burn at about 1.89 MW of fusion per MWe, plus a trim.
+- **Instructor:** two lessons, six field actions, practice tags, and the procedures for each fault. The Learn & scenarios, Procedures and Grid screens.
+- **Learned from the playthroughs:**
+  - **Taking tritium out under burn control is a radiative collapse.** Without alpha heating the plasma falls to L-mode, burn control raises the density, and the neon radiates more than the heating supplies. The ramp-down goes to density control, less density and less neon first.
+  - **A ramp-down at 0.2 MA/s outruns the pumps.** The density limit falls faster than the density can be pumped out, so both controllers now guard against the limit where the current will be one particle-confinement time ahead.
+  - **Burn control is immune to a lying density instrument,** because it controls fusion power, so that fault matters under density control. The instructor's second lesson became a circulator trip.
+  - **With the solenoid spent, a plasma at 11 MA does not disrupt.** It relaxes over minutes to a fully non-inductive burn at about 9.5 MA, with burn control's guard following the falling limit. That scenario now asks for a planned landing before the flux runs out.
+- **Tests (32 new):**
+  - content soundness: procedures, tutorials, scenarios, the instructor;
+  - alarms: quiet at full power; first-out on a termination;
+  - faults: the interferometer under density control and under burn control, the coil shield, the one-shots;
+  - five tutorial playthroughs; every scenario starting;
+  - four scenarios solved, plus one failed by doing nothing;
+  - grid auto-dispatch following its target.
+
+**Next:** stage 5, a third desk at the grid control centre (the composite model takes a third member), the school's chapter 12, and an operator guide for Unit 3.
 
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).

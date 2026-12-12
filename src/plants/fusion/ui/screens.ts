@@ -357,4 +357,47 @@ export const SCREENS: Screen[] = [
       },
     ],
   },
+  {
+    id: 'scenarios',
+    title: 'Learn & scenarios',
+    key: '9',
+    panels: [
+      { title: 'Tutorials', span: 3, widgets: [{ kind: 'tutorials' }] },
+      { title: 'Current scenario', widgets: [{ kind: 'scenario' }] },
+      { title: 'Scenario library', span: 2, widgets: [{ kind: 'scenarioList' }] },
+      { title: 'Hidden-fault practice', widgets: [{ kind: 'practice' }] },
+      { title: 'Fault injection (sandbox)', widgets: [{ kind: 'faults' }] },
+    ],
+  },
+  {
+    id: 'procedures',
+    title: 'Procedures',
+    key: 'p',
+    panels: [{ title: 'Procedures', span: 3, widgets: [{ kind: 'procedures' }] }],
+  },
+  {
+    id: 'grid',
+    title: 'Grid',
+    key: 'g',
+    panels: [
+      { title: 'Grid session', widgets: [{ kind: 'gridSession' }] },
+      {
+        title: 'Dispatch',
+        widgets: [
+          { kind: 'value', tag: 'GRID.TARGET', big: true },
+          { kind: 'value', tag: 'GEN.MWE', label: 'Generator output', big: true },
+          { kind: 'value', tag: 'GRID.DEVIATION', warn: [-20, 20], alarm: [-60, 60] },
+          { kind: 'value', tag: 'GRID.NEXT.TARGET' },
+          { kind: 'value', tag: 'GRID.NEXT.IN' },
+          { kind: 'value', tag: 'GRID.PRICE' },
+          { kind: 'switch', input: 'GRID.AUTO_DISPATCH' },
+          { kind: 'slider', input: 'BURN.SP', readback: 'FUS.P' },
+          { kind: 'note', text: 'The turbine follows the heat: change output with the burn setpoint (about 1.9 MW of fusion per MWe). Auto-dispatch drives it for you, with fuelling in burn control.' },
+        ],
+      },
+      { title: 'Forecast', span: 2, widgets: [{ kind: 'gridForecast' }] },
+      { title: 'Score', widgets: [{ kind: 'gridScore' }] },
+      { title: 'Output', span: 2, widgets: [{ kind: 'trend', title: 'Output and dispatch', unit: 'MWe', min: 0, pens: [{ tag: 'GEN.MWE' }, { tag: 'GRID.TARGET' }] }] },
+    ],
+  },
 ];
