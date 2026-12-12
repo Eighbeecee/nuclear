@@ -61,6 +61,21 @@ export type Widget =
   | { kind: 'gridOrders' }
   /** Grid scenarios, the one running, and its result. */
   | { kind: 'gridScenarios' }
+  // Unit 3, the fusion plant (C6)
+  /** The vessel's cross-section with the live plasma: shape, position, glow and the divertor strike points. */
+  | { kind: 'plasmaSection' }
+  /** The operating envelope: βN against q95, density against current with the Greenwald limit, and the disruptivity. */
+  | { kind: 'envelope' }
+  /** The unit's state at a glance: field, cryoplant, plasma, burn, heating, protection, divertor (a status strip). */
+  | { kind: 'unitStatus' }
+  /** The 16 field coils in their ring, coloured by temperature margin, with the field and its energy. */
+  | { kind: 'magnetRing' }
+  /** The gyrotrons and beams as a bank of tiles: power and state; click to switch a unit. */
+  | { kind: 'heatingBank' }
+  /** Where the power goes: heating, fusion, blanket, the turbine, the house load and the grid, band widths in proportion. */
+  | { kind: 'powerFlow' }
+  /** The tritium ledger: the store, processing and the blanket, and the flows between them. */
+  | { kind: 'tritiumLedger' }
   // Reactor school (C5)
   /** A part of a chapter: its reading cards, checks, comparison, bridges, or the course overview and bench diagrams. */
   | { kind: 'school'; part: 'overview' | 'cards' | 'checks' | 'compare' | 'bridges' | 'final' | 'certificate' | 'modCurve' | 'rodCurve'; chapter?: string }

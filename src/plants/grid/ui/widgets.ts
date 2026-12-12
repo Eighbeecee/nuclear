@@ -6,6 +6,7 @@
  * Most read the SYS.STATE tag (the grid as JSON); every action is a `sys.*`
  * command.
  */
+import { UNIT_LABEL, type GridUnitId } from '../../../sim/grid/types';
 import type { UiContext } from '../../../ui/context';
 import { h, svg } from '../../../ui/dom';
 import type { Widget } from '../../../ui/layout/types';
@@ -32,7 +33,7 @@ interface GenNow {
   onAgc: boolean;
 }
 interface UnitNow {
-  id: 'u1' | 'u2';
+  id: GridUnitId;
   label: string;
   mwe: number;
   online: boolean;
@@ -42,7 +43,7 @@ interface UnitNow {
 }
 interface OrderNow {
   id: number;
-  unit: 'u1' | 'u2';
+  unit: GridUnitId;
   target: number;
   issuedAt: number;
   by: number;
@@ -194,10 +195,11 @@ function unitsTable(ctx: UiContext): Rendered {
   );
   const rows = new Map<string, { status: HTMLElement; out: HTMLElement; bar: HTMLElement; act: HTMLElement; sp?: HTMLInputElement; agc?: HTMLInputElement; extra?: HTMLElement }>();
   const send = (name: string, args?: unknown) => ctx.client.command(name, args);
-  // The two units first: orders, not setpoints.
+  // The units first: orders, not setpoints.
   for (const u of [
     { id: 'u1', label: 'Unit 1 (PWR)', rated: 1000, cost: 12 },
     { id: 'u2', label: 'Unit 2 (RBMK)', rated: 971, cost: 14 },
+    { id: 'u3', label: 'Unit 3 (fusion)', rated: 1058, cost: 6 },
   ]) {
     const status = h('td', {});
     const bar = h('span', { className: 'g-bar' });
@@ -330,6 +332,7 @@ function oneLine(ctx: UiContext): Rendered {
   const top = [
     { id: 'u1', label: 'Unit 1', kind: 'nuclear' },
     { id: 'u2', label: 'Unit 2', kind: 'nuclear' },
+    { id: 'u3', label: 'Unit 3', kind: 'nuclear' },
     ...cat.gens.map((g) => ({ id: g.id, label: g.label.replace('Gas turbine', 'GT'), kind: g.kind })),
   ];
   const step = (W - 80) / top.length;
@@ -496,7 +499,7 @@ function ordersList(ctx: UiContext): Rendered {
             'li',
             { className: `o-${o.status}` },
             h('time', {}, o.issuedClock),
-            ` ${o.unit === 'u1' ? 'Unit 1' : 'Unit 2'}: ${Math.round(o.target)} MW by ${o.byClock} — `,
+            ` ${UNIT_LABEL[o.unit]}: ${Math.round(o.target)} MW by ${o.byClock} — `,
             h('b', {}, o.status === 'replaced' ? 'replaced' : o.status === 'met' ? 'met' : o.status === 'late' ? (o.metAt !== undefined ? 'met late' : 'late') : 'under way'),
             o.ackedAt === undefined && o.status !== 'replaced' ? h('small', {}, ' (not acknowledged)') : null,
           ),
@@ -515,7 +518,7 @@ function scenarios(ctx: UiContext): Rendered {
   const cards = new Map<string, HTMLElement>();
   for (const s of cat.scenarios) {
     const b = h('button', { type: 'button', className: 'w-btn primary' }, 'Start');
-    b.onclick = () => confirm(`Start “${s.title}”? Both units and the grid restart.`) && ctx.client.command('sys.scenario.start', { id: s.id });
+    b.onclick = () => confirm(`Start “${s.title}”? The units and the grid restart.`) && ctx.client.command('sys.scenario.start', { id: s.id });
     const hh = Math.floor(s.startHour);
     const mm = Math.round((s.startHour - hh) * 60);
     const card = h(

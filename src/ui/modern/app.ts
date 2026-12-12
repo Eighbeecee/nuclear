@@ -72,13 +72,18 @@ interface MountedScreen {
   tab: HTMLButtonElement;
 }
 
-export type Theme = 'modern' | 'retro';
+export type Theme = 'modern' | 'retro' | 'glass';
+
+/** A starting state's name: the plant's own, else the shared one. */
+const icLabel = (ic: InitialCondition): string => plant().icLabels?.[ic] ?? INITIAL_CONDITION_LABELS[ic];
 const THEME_KEY = () => plantKey('theme');
 
 /** Theme for this window: its own choice, else the last one chosen anywhere, else modern. */
 export function windowTheme(): Theme {
   try {
     const t = sessionStorage.getItem(THEME_KEY()) ?? localStorage.getItem(THEME_KEY());
+    // A plant with its own Glass theme opens in it unless this window chose the modern HMI.
+    if (plant().glass) return t === 'modern' ? 'modern' : 'glass';
     return t === 'retro' ? 'retro' : 'modern';
   } catch {
     return 'modern';
@@ -182,13 +187,13 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   }
 
   const icSelect = h('select', { title: 'Starting state', className: 'hdr-select' });
-  for (const ic of meta.initialConditions) icSelect.append(h('option', { value: ic }, INITIAL_CONDITION_LABELS[ic]));
+  for (const ic of meta.initialConditions) icSelect.append(h('option', { value: ic }, icLabel(ic)));
   const resetBtn = h('button', { type: 'button', className: 'hdr-btn' }, 'Restart');
   resetBtn.onclick = () => {
     const ic = icSelect.value as InitialCondition;
-    if (confirm(`Restart the plant at "${INITIAL_CONDITION_LABELS[ic]}"? Unsaved progress will be lost.`)) {
+    if (confirm(`Restart the plant at "${icLabel(ic)}"? Unsaved progress will be lost.`)) {
       client.reset(ic);
-      log(`Restarted at ${INITIAL_CONDITION_LABELS[ic]}`, 'info', 0);
+      log(`Restarted at ${icLabel(ic)}`, 'info', 0);
     }
   };
   const fileInput = h('input', { type: 'file', accept: '.json,application/json' });
@@ -228,11 +233,11 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   // Theme switch: rebuild this window's interface in the other theme (the plant keeps running).
   const themeBtn = h(
     'button',
-    { type: 'button', className: 'hdr-btn', title: 'Switch between the modern HMI and the retro control panel (this window)' },
-    theme === 'retro' ? '▣ Switch to modern HMI (T)' : '◉ Switch to retro panel (T)',
+    { type: 'button', className: 'hdr-btn', title: plant().glass ? 'Switch between Glass and the plain modern HMI (this window)' : 'Switch between the modern HMI and the retro control panel (this window)' },
+    theme === 'retro' ? '▣ Switch to modern HMI (T)' : theme === 'glass' ? '▣ Switch to plain HMI (T)' : plant().glass ? '◈ Switch to Glass (T)' : '◉ Switch to retro panel (T)',
   );
   themeBtn.onclick = () => {
-    saveTheme(theme === 'retro' ? 'modern' : 'retro');
+    saveTheme(theme !== 'modern' ? 'modern' : plant().glass ? 'glass' : 'retro');
     dispose();
     mountApp(root, client, meta, opts);
   };
@@ -368,7 +373,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
     for (const p of sc.panels) {
       const body = h('div', { className: 'panel-body' });
       for (const w of p.widgets) {
-        const r = renderWidget(w, ctx, trends, theme);
+        const r = renderWidget(w, ctx, trends, theme === 'retro' ? 'retro' : 'modern');
         widgets.push(r);
         body.append(r.el);
       }
@@ -458,7 +463,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
         restart: () => {
           const ic = icSelect.value as InitialCondition;
           client.reset(ic);
-          log(`Restarted at ${INITIAL_CONDITION_LABELS[ic]}`, 'info', 0);
+          log(`Restarted at ${icLabel(ic)}`, 'info', 0);
         },
         quickLoad: () => void quickLoad(),
         hasQuickSave: () => {

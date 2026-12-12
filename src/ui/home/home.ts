@@ -168,7 +168,22 @@ function schoolPicture(): SVGSVGElement {
   return s;
 }
 
-const PICTURE: Record<string, () => SVGSVGElement> = { pwr: pwrPicture, rbmk: rbmkPicture, grid: gridPicture, school: schoolPicture };
+/** Unit 3: the tokamak's cross-section, the plasma glowing inside its vessel and field coil. */
+function fusionPicture(): SVGSVGElement {
+  const s = svg('svg', { viewBox: '0 0 240 120', class: 'home-pic', role: 'img', 'aria-label': 'Tokamak cross-section' });
+  const d = (cx: number, cy: number, a: number, k: number) => `M ${cx + a} ${cy} C ${cx + a} ${cy - k * a * 1.1}, ${cx - a * 0.6} ${cy - k * a}, ${cx - a} ${cy} C ${cx - a * 0.6} ${cy + k * a}, ${cx + a} ${cy + k * a * 1.1}, ${cx + a} ${cy} Z`;
+  s.append(
+    svg('path', { d: d(124, 60, 46, 1.05), class: 'hp-tf' }),
+    svg('rect', { x: 60, y: 14, width: 9, height: 92, rx: 2, class: 'hp-cs' }),
+    svg('path', { d: d(124, 60, 34, 1.15), class: 'hp-vessel' }),
+    svg('path', { d: d(126, 58, 24, 1.3), class: 'hp-plasma' }),
+    svg('circle', { cx: 112, cy: 98, r: 2.5, class: 'hp-strike' }),
+    svg('circle', { cx: 134, cy: 99, r: 2.5, class: 'hp-strike' }),
+  );
+  return s;
+}
+
+const PICTURE: Record<string, () => SVGSVGElement> = { pwr: pwrPicture, rbmk: rbmkPicture, fusion: fusionPicture, grid: gridPicture, school: schoolPicture };
 const START: Record<string, string> = { grid: 'Take the dispatcher’s desk', school: 'Open the course' };
 
 // ---------------------------------------------------------------- screen
@@ -239,7 +254,7 @@ export function mountHome(root: HTMLElement): void {
         'header',
         { className: 'home-head' },
         h('h1', {}, 'Control room'),
-        h('p', {}, 'Two reactor simulators with the same desk, a grid control centre that both feed, and a course on how reactors work. Run a plant alone, or as a crew with people on other computers.'),
+        h('p', {}, 'Two fission reactors and a fusion plant, a grid control centre that all three feed, and a course on how reactors work. Run a plant alone, or as a crew with people on other computers.'),
         last
           ? null
           : h('p', { className: 'home-new' }, 'New here? ', h('a', { href: '?plant=school' }, 'Start with Reactor school →'), ' It teaches the physics behind both plants, then sends you to the controls.'),

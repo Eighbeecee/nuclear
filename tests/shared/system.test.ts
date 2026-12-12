@@ -19,13 +19,15 @@ function rig(ic: 'power-100' | 'power-50' = 'power-100') {
   return { engine, events, runTo, cmd, tags, sys: () => (engine.state as SystemState).sys, nadir: () => nadir };
 }
 
-describe('the grid with both units', () => {
-  it('starts balanced: both units on line at full power, frequency nominal', () => {
+describe('the grid with its units', () => {
+  it('starts balanced: the units on line at full power, frequency nominal', () => {
     const r = rig();
     r.runTo(120);
     const t = r.tags();
     expect(t['U1.GEN.MWE']).toBeGreaterThan(900);
     expect(Number(t['SYS.U2.MWE'])).toBeGreaterThan(850);
+    expect(Number(t['SYS.U3.MWE'])).toBeGreaterThan(1000);
+    expect(Number(t['U3.FUS.P'])).toBeGreaterThan(1900);
     expect(Math.abs(Number(t['SYS.FREQ.DEV']))).toBeLessThan(0.05);
     // Unit turbines turn at their own rated speed times the grid frequency.
     expect(t['U2.TG.1.SPEED']).toBeCloseTo(3000 * Number(t['SYS.FREQ']) / 50, 0);
@@ -62,10 +64,27 @@ describe('the grid with both units', () => {
     expect(order.ackedAt).toBeDefined();
   });
 
+  it('Unit 3 follows an order by its fusion power setpoint', () => {
+    const r = rig();
+    r.runTo(10);
+    r.cmd('sys.order', { unit: 'u3', target: 800, minutes: 15 });
+    r.runTo(20);
+    expect(Number(r.engine.inputs['U3.BURN.SP'])).toBeCloseTo(800 * (2000 / 1058), 0);
+    r.runTo(400);
+    expect(Number(r.tags()['SYS.U3.MWE'])).toBeLessThan(830);
+    expect(Math.abs(Number(r.tags()['SYS.FREQ.DEV']))).toBeLessThan(0.05);
+    expect(r.sys().orders.at(-1)).toMatchObject({ unit: 'u3', status: 'met' });
+    // The crew off: the order stands, the unit holds.
+    r.cmd('sys.auto', { unit: 'u3', on: false });
+    expect(r.engine.inputs['SYS.U3.AUTO']).toBe(false);
+  });
+
   it('routes unit commands and caps the speed at 20×', () => {
     const r = rig();
     r.cmd('u1.fault.set', { id: 'RCP1_TRIP', active: true });
     expect(r.tags()['U1.FAULT.RCP1_TRIP']).toBe(true);
+    r.cmd('u3.fault.set', { id: 'CRYO_A_TRIP', active: true });
+    expect(r.tags()['U3.FAULT.CRYO_A_TRIP']).toBe(true);
     r.cmd('u2.instr.add', { kind: 'instrument', tag: 'DRUM.1.LEVEL', mode: 'low' });
     expect(String(r.tags()['U2.INSTR.STATE'])).toContain('DRUM.1.LEVEL');
     r.engine.setTimeScale(100);
@@ -130,6 +149,11 @@ describe('the grid with both units', () => {
     expect(v.out({ type: 'setInput', id: 'REG.SP', value: 1000 })).toEqual({ type: 'setInput', id: 'U2.REG.SP', value: 1000 });
     expect(v.out({ type: 'command', name: 'order.ack' })).toEqual({ type: 'command', name: 'sys.order.ack', args: { unit: 'u2' } });
     expect(v.out({ type: 'reset', ic: 'power-100' })).toMatch(/dispatcher desk/);
+    const v3 = deskView('u3');
+    expect(v3.meta(raw).modelId).toBe('unit3-fusion');
+    const f3 = v3.frame({ simTime: 2, timeScale: 1, paused: false, lagging: false, actualRate: 1, initialCondition: 'power-100', tags: r.tags(), inputs: r.engine.inputs, events: [] });
+    expect(f3.tags['FUS.P']).toBe(r.tags()['U3.FUS.P']);
+    expect(v3.out({ type: 'setInput', id: 'BURN.SP', value: 1500 })).toEqual({ type: 'setInput', id: 'U3.BURN.SP', value: 1500 });
   });
 
   it('the dispatcher tutorial can be played through', () => {

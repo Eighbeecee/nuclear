@@ -9,6 +9,8 @@ export async function loadPlantModel(id: string): Promise<PlantModel<unknown>> {
       return withInstructor(await loadBare(id), (await import('./pwr/instructor')).PWR_INSTRUCTOR);
     case 'rbmk':
       return withInstructor(await loadBare(id), (await import('./rbmk/instructor')).RBMK_INSTRUCTOR);
+    case 'fusion':
+      return withInstructor(await loadBare(id), (await import('./fusion/instructor')).FUSION_INSTRUCTOR);
     case 'school':
       return (await import('../school/benches')).createSchoolModel() as PlantModel<unknown>;
     case 'grid':
@@ -25,6 +27,8 @@ async function loadBare(id: string): Promise<PlantModel<unknown>> {
       return (await import('./pwr/sim/unit1/index')).createUnit1Model() as PlantModel<unknown>;
     case 'rbmk':
       return (await import('./rbmk/sim/index')).createUnit2Model() as PlantModel<unknown>;
+    case 'fusion':
+      return (await import('./fusion/sim/index')).createFusionModel() as PlantModel<unknown>;
     default:
       throw new Error(`Unknown plant: ${id}`);
   }

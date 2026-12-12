@@ -7,10 +7,10 @@
 import type { InitialCondition } from '../../engine/types';
 import { FREQ_BAND, RESERVE_REQUIRED } from './fleet';
 import { log, type GridOptions } from './grid';
-import type { GridResult, GridState } from './types';
+import { GRID_UNITS, UNIT_LABEL, type GridResult, type GridState, type GridUnitId } from './types';
 
 export type GridEvent =
-  | { at: number; kind: 'unitFault'; unit: 'u1' | 'u2'; fault: string }
+  | { at: number; kind: 'unitFault'; unit: GridUnitId; fault: string }
   | { at: number; kind: 'windCollapse'; to: number; over: number }
   | { at: number; kind: 'tieTrip' }
   | { at: number; kind: 'loadStep'; mw: number }
@@ -24,7 +24,8 @@ export interface GridScenarioDef {
   /** What the dispatcher should achieve, for the briefing. */
   goals: string[];
   minutes: number;
-  ic: { u1: InitialCondition; u2: InitialCondition };
+  /** Unit 3 starts like Unit 1 unless given. */
+  ic: { u1: InitialCondition; u2: InitialCondition; u3?: InitialCondition };
   grid: GridOptions;
   /** Adjust the grid after it is built (and balanced). */
   setup?(sys: GridState): void;
@@ -38,7 +39,7 @@ export const GRID_SCENARIOS: GridScenarioDef[] = [
     id: 'morning-ramp',
     title: 'Morning ramp',
     summary: 'From 05:30 the load climbs by about 1300 MW in three hours. The units start at half power.',
-    goals: ['Bring both units up with orders, and start gas in time for the peak', 'Keep frequency within ±0.2 Hz and the reserve above 600 MW'],
+    goals: ['Bring the units up with orders, and start gas in time for the peak', 'Keep frequency within ±0.2 Hz and the reserve above 600 MW'],
     minutes: 150,
     ic: { u1: 'power-50', u2: 'power-50' },
     grid: { f0: 50, startHour: 5.5, seed: 11 },
@@ -80,7 +81,7 @@ export const GRID_SCENARIOS: GridScenarioDef[] = [
   {
     id: 'black-start',
     title: 'Black start from hydro',
-    summary: 'The area is black at 07:00: every generator is off and both units have tripped. The hydro station can start without the grid.',
+    summary: 'The area is black at 07:00: every generator is off and all three units have tripped. The hydro station can start without the grid.',
     goals: ['Start the hydro, then pick up load in small blocks', 'Start the gas turbines once the grid is live', 'Have half the customers back within 90 minutes'],
     minutes: 90,
     ic: { u1: 'hot-standby', u2: 'hot-standby' },
@@ -91,12 +92,12 @@ export const GRID_SCENARIOS: GridScenarioDef[] = [
 ];
 
 /** Grid-side scenario events now due; the unit faults are returned for the caller to inject. */
-export function scenarioEvents(sys: GridState, emit: (text: string) => void): { unit: 'u1' | 'u2'; fault: string }[] {
+export function scenarioEvents(sys: GridState, emit: (text: string) => void): { unit: GridUnitId; fault: string }[] {
   const run = sys.scenario;
   if (!run || run.status !== 'running') return [];
   const def = GRID_SCENARIOS.find((d) => d.id === run.id);
   if (!def) return [];
-  const out: { unit: 'u1' | 'u2'; fault: string }[] = [];
+  const out: { unit: GridUnitId; fault: string }[] = [];
   while (run.next < def.events.length && sys.t >= def.events[run.next]!.at) {
     const e = def.events[run.next++]!;
     switch (e.kind) {
@@ -162,7 +163,7 @@ export function gridResult(sys: GridState, restoration = false): GridResult {
     const ratio = sc.refCost > 0 ? sc.cost / sc.refCost : 1;
     lines.push({ label: 'Cost', detail: `${Math.round(ratio * 100)} % of the merit-order cost`, points: Math.round(20 * lin(ratio, 1.05, 1.5)), max: 20 });
   }
-  const units = (['u1', 'u2'] as const).map((unit) => {
+  const units = GRID_UNITS.map((unit) => {
     const os = sys.orders.filter((o) => o.unit === unit && o.status !== 'replaced');
     return {
       unit,
@@ -174,7 +175,7 @@ export function gridResult(sys: GridState, restoration = false): GridResult {
   const total = units.reduce((a, u) => a + u.orders, 0);
   if (total) {
     const got = units.reduce((a, u) => a + u.acked + u.met, 0);
-    lines.push({ label: 'Unit orders', detail: units.map((u) => `${u.unit === 'u1' ? 'Unit 1' : 'Unit 2'}: ${u.met}/${u.orders} met, ${u.acked}/${u.orders} acknowledged within a minute`).join('; '), points: Math.round((10 * got) / (2 * total)), max: 10 });
+    lines.push({ label: 'Unit orders', detail: units.filter((u) => u.orders).map((u) => `${UNIT_LABEL[u.unit]}: ${u.met}/${u.orders} met, ${u.acked}/${u.orders} acknowledged within a minute`).join('; '), points: Math.round((10 * got) / (2 * total)), max: 10 });
   }
   const max = lines.reduce((a, l) => a + l.max, 0);
   const got = lines.reduce((a, l) => a + l.points, 0);

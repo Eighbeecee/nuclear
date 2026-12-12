@@ -10,6 +10,7 @@ import { PLANTS, plantForModel, plantInfo, type PlantInfo } from './plants';
 import { SESSION_CONFIG as PWR_AREAS } from './plants/pwr/sessionAreas';
 import { SESSION_CONFIG as RBMK_AREAS } from './plants/rbmk/sessionAreas';
 import { SESSION_CONFIG as GRID_AREAS } from './plants/grid/sessionAreas';
+import { SESSION_CONFIG as FUSION_AREAS } from './plants/fusion/sessionAreas';
 import { DESKS, deskView, isDesk, type Desk } from './plants/grid/desk';
 import { mountDebugView } from './ui/debug/debugView';
 import { mountHome, rememberPlant } from './ui/home/home';
@@ -20,7 +21,7 @@ import { bootJoin } from './ui/session/joinScreen';
 
 const root = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
-const AREAS: Record<string, SessionConfig> = { pwr: PWR_AREAS, rbmk: RBMK_AREAS, grid: GRID_AREAS, school: { areas: [], openInputs: [], openCommands: [] } };
+const AREAS: Record<string, SessionConfig> = { pwr: PWR_AREAS, rbmk: RBMK_AREAS, grid: GRID_AREAS, fusion: FUSION_AREAS, school: { areas: [], openInputs: [], openCommands: [] } };
 /** A grid session's desk for this window (C4): the dispatcher unless the link says otherwise. */
 const deskParam = params.get('desk');
 
@@ -56,7 +57,7 @@ async function usePlant(info: PlantInfo): Promise<void> {
 }
 
 /** The plant interface a desk shows: a unit desk is that unit's own interface. */
-const deskPlant = (desk: Desk): PlantInfo => plantInfo(desk === 'u1' ? 'pwr' : desk === 'u2' ? 'rbmk' : 'grid')!;
+const deskPlant = (desk: Desk): PlantInfo => plantInfo(({ u1: 'pwr', u2: 'rbmk', u3: 'fusion', grid: 'grid' } as const)[desk])!;
 
 /** Rebuild Unit 2 with `core` ('upgrade' or '1986') unless it already has it; it restarts at its present starting state. */
 function applyCore(client: SimClient, core: string): void {
@@ -89,7 +90,7 @@ async function startPlant(info: PlantInfo): Promise<void> {
 }
 
 /**
- * A grid session (C4): both units and the grid in one shared simulation. This
+ * A grid session (C4): the units and the grid in one shared simulation. This
  * window sits at one desk; moving to another keeps the simulation running
  * (the shared worker holds it while any window is open).
  */

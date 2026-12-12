@@ -18,7 +18,7 @@
  * Everything is deterministic (a seeded random walk for load and wind).
  */
 import { BIAS_MW_PER_HZ, FREQ_BAND, GENS, HYDRO_WATER, LOAD_DAMPING, RESERVE_REQUIRED, TIE, UFLS_BLOCK, UFLS_STAGES, VOLL, profileLoad, solarForecast, windForecast } from './fleet';
-import type { GenDef, GridState, Order, UnitLink } from './types';
+import { GRID_UNITS, UNIT_LABEL, type GenDef, type GridState, type GridUnitId, type Order, type UnitLink } from './types';
 
 const AGC_PERIOD = 2;
 /** The neighbour's frequency response as seen through the tie, MW per unit frequency. */
@@ -41,6 +41,8 @@ export interface GridOptions {
   seed?: number;
   /** Load scale on the daily profile. */
   scale?: number;
+  /** Flat load on top of the profile, MW (the industry that came with Unit 3). */
+  baseLoad?: number;
   /** Start with the grid dead (black start). */
   dead?: boolean;
   tie?: boolean;
@@ -66,14 +68,14 @@ export function newGrid(o: GridOptions = {}): GridState {
     genMW: 0,
     reserve: 0,
     costRate: 0,
-    load: { scale: o.scale ?? 1, noise: 0, step: 0, connected: 1, ufls: 0, manual: 0 },
+    load: { scale: o.scale ?? 1, base: o.baseLoad ?? 0, noise: 0, step: 0, connected: 1, ufls: 0, manual: 0 },
     weather: { windError: 0, windEvent: 1, cloud: 0.1 },
     tie: { connected: o.tie ?? true, scheduled: 0, flow: 0, angle: 0, limit: TIE.limit, overload: 0 },
     agc: { on: true, integral: 0, next: 0 },
     uflsArmed: true,
     orders: [],
     orderSeq: 0,
-    autoCrew: { u1: true, u2: true },
+    autoCrew: { u1: true, u2: true, u3: true },
     score: { seconds: 0, inBand: 0, reserveOk: 0, ens: 0, cost: 0, refCost: 0, worstDev: 0 },
     log: [],
     scenario: null,
@@ -105,7 +107,7 @@ export function renewables(sys: GridState): { wind: number; solar: number } {
 
 /** The load as it stands, before shedding and damping, MW. */
 export function demand(sys: GridState, t = sys.t): number {
-  return profileLoad(hourOf(sys, t)) * sys.load.scale * (1 + sys.load.noise) + sys.load.step;
+  return (profileLoad(hourOf(sys, t)) * sys.load.scale + sys.load.base) * (1 + sys.load.noise) + sys.load.step;
 }
 
 /** Fraction of load in service (feeders connected, less shed blocks). */
@@ -308,7 +310,7 @@ export function stepGrid(sys: GridState, units: readonly UnitLink[], dt: number,
     }
     if (o.status === 'open' && sys.t > o.by) {
       o.status = 'late';
-      log(sys, `${o.unit === 'u1' ? 'Unit 1' : 'Unit 2'} did not reach ${Math.round(o.target)} MW in time`, emit);
+      log(sys, `${UNIT_LABEL[o.unit]} did not reach ${Math.round(o.target)} MW in time`, emit);
     }
   }
 
@@ -411,7 +413,7 @@ export function dayClock(sys: GridState, t = sys.t): string {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-const UNIT_LABEL = { u1: 'Unit 1', u2: 'Unit 2' } as const;
+const unitOf = (v: unknown): GridUnitId => (GRID_UNITS as readonly unknown[]).includes(v) ? (v as GridUnitId) : 'u1';
 
 /**
  * Dispatcher commands, all under `sys.`:
@@ -490,7 +492,7 @@ export function gridCommand(sys: GridState, name: string, args: unknown, units: 
       return true;
     }
     case 'sys.order': {
-      const unit = a.unit === 'u2' ? 'u2' : 'u1';
+      const unit = unitOf(a.unit);
       const u = units.find((x) => x.id === unit);
       const target = Math.max(0, Math.min(u?.rated ?? 1100, Number(a.target) || 0));
       const minutes = Math.max(1, Math.min(240, Number(a.minutes) || 15));
@@ -503,7 +505,7 @@ export function gridCommand(sys: GridState, name: string, args: unknown, units: 
       return true;
     }
     case 'sys.order.ack': {
-      const unit = a.unit === 'u2' ? 'u2' : 'u1';
+      const unit = unitOf(a.unit);
       let n = 0;
       for (const o of sys.orders) {
         if (o.unit !== unit || o.ackedAt !== undefined || o.status === 'replaced') continue;
@@ -537,7 +539,7 @@ export function gridCommand(sys: GridState, name: string, args: unknown, units: 
       return true;
     }
     case 'sys.auto': {
-      const unit = a.unit === 'u2' ? 'u2' : 'u1';
+      const unit = unitOf(a.unit);
       sys.autoCrew[unit] = a.on !== false;
       log(sys, `${UNIT_LABEL[unit]}: ${sys.autoCrew[unit] ? 'automatic crew follows orders' : 'crew on the desk'}`, emit);
       return true;
@@ -548,7 +550,7 @@ export function gridCommand(sys: GridState, name: string, args: unknown, units: 
 }
 
 /** The open order for a unit, if any (the latest not replaced). */
-export function currentOrder(sys: GridState, unit: 'u1' | 'u2'): Order | undefined {
+export function currentOrder(sys: GridState, unit: GridUnitId): Order | undefined {
   for (let i = sys.orders.length - 1; i >= 0; i--) {
     const o = sys.orders[i]!;
     if (o.unit === unit && o.status !== 'replaced') return o;

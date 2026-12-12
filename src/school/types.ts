@@ -27,7 +27,7 @@ export type Question =
 /** A short task on a real plant. */
 export interface Bridge {
   id: string;
-  plant: 'pwr' | 'rbmk' | 'grid';
+  plant: 'pwr' | 'rbmk' | 'fusion' | 'grid';
   /** The screen to open. */
   screen?: string;
   /** A tutorial (or replay) to start; the bridge is done when it is completed. */
@@ -65,12 +65,12 @@ export interface Chapter {
   /** Not yet written: listed in the course, but not open. */
   coming?: boolean;
   cards: Card[];
-  /** The bench this chapter uses (see `BENCHES`); chapters 10–11 work on the plants instead. */
+  /** The bench this chapter uses (see `BENCHES`); chapters 10–11 work on the plants instead, 12 on the burn bench. */
   bench?: string;
   /** The course's final check (chapter 11). */
   final?: FinalCheck;
   checks: Question[];
-  /** Two answers to the same question. */
-  compare: { topic: string; pwr: string; rbmk: string }[];
+  /** Two answers to the same question (three when Unit 3 answers too). */
+  compare: { topic: string; pwr: string; rbmk: string; fusion?: string }[];
   bridges: Bridge[];
 }

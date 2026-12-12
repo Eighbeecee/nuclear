@@ -56,9 +56,14 @@ export interface GenState {
   tripped?: boolean;
 }
 
-/** One of the two units, as the grid sees it each step. */
+/** The area's nuclear units: Unit 1 (PWR), Unit 2 (RBMK), Unit 3 (fusion). */
+export type GridUnitId = 'u1' | 'u2' | 'u3';
+export const GRID_UNITS: readonly GridUnitId[] = ['u1', 'u2', 'u3'];
+export const UNIT_LABEL: Record<GridUnitId, string> = { u1: 'Unit 1', u2: 'Unit 2', u3: 'Unit 3' };
+
+/** One of the units, as the grid sees it each step. */
 export interface UnitLink {
-  id: 'u1' | 'u2';
+  id: GridUnitId;
   label: string;
   /** Electrical output, MW. */
   mwe: number;
@@ -75,7 +80,7 @@ export interface UnitLink {
 /** An instruction to a unit's crew. */
 export interface Order {
   id: number;
-  unit: 'u1' | 'u2';
+  unit: GridUnitId;
   /** Target output, MW. */
   target: number;
   issuedAt: number;
@@ -122,7 +127,7 @@ export interface GridScenarioRun {
 export interface GridResult {
   score: number;
   lines: { label: string; detail: string; points: number; max: number }[];
-  units: { unit: 'u1' | 'u2'; orders: number; acked: number; met: number }[];
+  units: { unit: GridUnitId; orders: number; acked: number; met: number }[];
 }
 
 export interface GridState {
@@ -157,6 +162,8 @@ export interface GridState {
   load: {
     /** Scale on the daily profile. */
     scale: number;
+    /** Flat industrial load on top of the profile, MW. */
+    base: number;
     /** Slow random walk, fraction. */
     noise: number;
     /** Step change from events, MW. */
@@ -178,7 +185,7 @@ export interface GridState {
   orders: Order[];
   orderSeq: number;
   /** Automatic crews follow orders for the units. */
-  autoCrew: { u1: boolean; u2: boolean };
+  autoCrew: Record<GridUnitId, boolean>;
   score: GridScore;
   log: GridLogEntry[];
   scenario: GridScenarioRun | null;

@@ -301,11 +301,12 @@ function question(ch: Chapter, q: Question, ctx: UiContext): Rendered {
 // ---------------------------------------------------------------- compare
 
 function compare(ch: Chapter): Rendered {
+  const three = ch.compare.some((r) => r.fusion);
   const el = h(
     'table',
     { className: 'sc-compare' },
-    h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Unit 1 (PWR)'), h('th', {}, 'Unit 2 (RBMK)'))),
-    h('tbody', {}, ...ch.compare.map((r) => h('tr', {}, h('th', {}, r.topic), h('td', {}, r.pwr), h('td', {}, r.rbmk)))),
+    h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Unit 1 (PWR)'), h('th', {}, 'Unit 2 (RBMK)'), three ? h('th', {}, 'Unit 3 (fusion)') : null)),
+    h('tbody', {}, ...ch.compare.map((r) => h('tr', {}, h('th', {}, r.topic), h('td', {}, r.pwr), h('td', {}, r.rbmk), three ? h('td', {}, r.fusion ?? '') : null))),
   );
   return { el, update() {} };
 }
