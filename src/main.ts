@@ -10,6 +10,7 @@ import { PLANTS, plantForModel, plantInfo, type PlantInfo } from './plants';
 import { SESSION_CONFIG as PWR_AREAS } from './plants/pwr/sessionAreas';
 import { SESSION_CONFIG as RBMK_AREAS } from './plants/rbmk/sessionAreas';
 import { SESSION_CONFIG as GRID_AREAS } from './plants/grid/sessionAreas';
+import { SESSION_CONFIG as FUSION_AREAS } from './plants/fusion/sessionAreas';
 import { DESKS, deskView, isDesk, type Desk } from './plants/grid/desk';
 import { mountDebugView } from './ui/debug/debugView';
 import { mountHome, rememberPlant } from './ui/home/home';
@@ -20,7 +21,7 @@ import { bootJoin } from './ui/session/joinScreen';
 
 const root = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
-const AREAS: Record<string, SessionConfig> = { pwr: PWR_AREAS, rbmk: RBMK_AREAS, grid: GRID_AREAS, school: { areas: [], openInputs: [], openCommands: [] } };
+const AREAS: Record<string, SessionConfig> = { pwr: PWR_AREAS, rbmk: RBMK_AREAS, grid: GRID_AREAS, fusion: FUSION_AREAS, school: { areas: [], openInputs: [], openCommands: [] } };
 /** A grid session's desk for this window (C4): the dispatcher unless the link says otherwise. */
 const deskParam = params.get('desk');
 

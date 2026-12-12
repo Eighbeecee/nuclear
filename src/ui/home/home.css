@@ -83,3 +83,10 @@
 .home-core-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .home-core .home-seg { font-size: 13px; padding: 6px 8px; }
 .home-core-note { color: var(--muted); font-size: 12px; line-height: 1.4; min-height: 2.8em; }
+
+/* Unit 3's picture: a tokamak's cross-section. */
+.hp-tf { fill: none; stroke: #4a6578; stroke-width: 5; }
+.hp-cs { fill: #2a3d4c; stroke: #4a6578; }
+.hp-vessel { fill: #060d16; stroke: #3ee0ff; stroke-opacity: 0.6; stroke-width: 1.2; }
+.hp-plasma { fill: #3ee0ff; fill-opacity: 0.55; stroke: #d6f3ff; stroke-width: 1; filter: drop-shadow(0 0 6px #3ee0ff); }
+.hp-strike { fill: #ffb547; filter: drop-shadow(0 0 3px #ffb547); }

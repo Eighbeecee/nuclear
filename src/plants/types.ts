@@ -4,12 +4,13 @@
  * to draw the widgets only it has.
  */
 import type { SessionConfig } from '../engine/session/policy';
+import type { InitialCondition } from '../engine/types';
 import type { UiContext } from '../ui/context';
 import type { PlantUi } from '../ui/layout/plantUi';
 import type { Screen, Widget } from '../ui/layout/types';
 import type { Rendered } from '../ui/modern/widgets';
 
-export type PlantId = 'pwr' | 'rbmk' | 'grid' | 'school';
+export type PlantId = 'pwr' | 'rbmk' | 'grid' | 'school' | 'fusion';
 
 export interface PlantDef {
   id: PlantId;
@@ -34,6 +35,10 @@ export interface PlantDef {
   noSidebar?: boolean;
   /** No developer Debug tab (the school). */
   noDebug?: boolean;
+  /** The plant's own screen-based theme, Glass, in place of the retro panel (Unit 3). T switches between Glass and the modern HMI. */
+  glass?: boolean;
+  /** Names for the starting states where the shared ones don't fit (Unit 3's power is fusion power). */
+  icLabels?: Partial<Record<InitialCondition, string>>;
   /** The plant's end-of-run failure (a core melt, a destroyed reactor), read from its tags: the screen fades to black with it. */
   catastrophe?(tags: Readonly<Record<string, unknown>>): { title: string; cause: string } | null;
 }

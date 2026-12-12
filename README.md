@@ -5,6 +5,8 @@ Two nuclear plants in one browser app, with the same control-room desk, and a gr
 - **[Unit 1 — PWR](docs/pwr.md):** a Western pressurized water reactor (3000 MWt, 1000 MWe). Rod banks and soluble boron, a pressurizer, two steam generators and one turbine. Strongly negative feedback.
 - **[Unit 2 — RBMK-1000](docs/rbmk.md):** a Soviet graphite-moderated channel reactor (3200 MWt, two 500 MWe turbines). 211 rods driven one by one or in groups, boiling in the core, and a positive void effect. Either the 1986 core or the upgraded one, chosen with Unit 2 on the opening screen. The April 1986 test is included.
 
+- **[Unit 3 — fusion tokamak](#unit-3-fusion-tokamak)** (in progress): a burning deuterium–tritium plasma of about 2060, 2000 MW of fusion power at Q ≈ 30, in its own screen-based *Glass* control room.
+
 - **[Grid control centre](#grid-control-centre):** both units on one grid with coal, hydro, gas, wind and solar, a tie-line to a neighbour, and a dispatcher's desk.
 
 - **[Reactor school](#reactor-school):** a course on how reactors work, taught through what the two units share and where they differ.
@@ -72,6 +74,35 @@ A trip lights dozens of windows at once. The alarm panel helps find the one that
 - **Scenarios and debrief:** fault scenarios ask for the right procedure to be entered. Each mark records what the plant showed at that moment, and a mark the plant contradicted (marked "as expected" while the check was failing) is flagged in the checklist and in the scenario's result.
 
 The procedures are written for these simulators, in the style of real ones; none is copied from a real plant.
+
+## Unit 3: fusion tokamak
+
+A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](PLAN.md#c6-unit-3-a-fusion-plant)). Stage 1, the plasma, is done. Open it from the opening screen or with `?plant=fusion`.
+
+- **The machine:**
+  - 4 m major radius, 6 T superconducting field;
+  - an 11 MA deuterium–tritium plasma making 2000 MW of fusion power from 60 MW of heating (Q ≈ 33).
+- **The physics,** at the same level as the fission units' point kinetics:
+  - a zero-dimensional plasma: the Bosch–Hale reactivity, the IPB98(y,2) confinement scaling, and the Martin L–H threshold with hysteresis;
+  - bremsstrahlung and seeded-neon radiation;
+  - helium ash and dilution;
+  - the bootstrap and driven current, and a central-solenoid flux budget that runs down unless the plasma carries its own current.
+- **Leaps,** each stated in the code: one profile shape (a peaking factor), an advanced confinement factor, a wall-slowed vertical instability, and a plasma resistance chosen so the flux lasts about an hour at full power.
+- **Limits:** density (Greenwald), beta (βN), kink (q95), radiation and vertical position each feed a disruptivity index.
+  - Past a limit the plasma *disrupts*: its energy goes into the wall in an instant.
+  - With mitigation armed, a predicted disruption is caught by shattered-pellet injection.
+  - An unmitigated disruption at full current makes a runaway-electron beam that burns through the wall and ends the run.
+- **Controls:**
+  - breakdown and the current ramp;
+  - electron-cyclotron and beam heating;
+  - fuelling in three modes: manual; density control, which stays below 85 % of the density limit; and burn control, which holds a fusion power setpoint by the density;
+  - tritium fraction, neon seeding and pumping;
+  - vertical control and the mitigation system.
+- **Starting states:** hot standby (no plasma), low power (an L-mode deuterium plasma), half and full power (burning H-mode).
+- **The Glass theme:** blue-black glass panels with corner brackets, cyan, amber and magenta, segmented bars. **T** switches to the plain modern HMI. Its displays:
+  - the vessel's cross-section with the live plasma: shape, glow, vertical position, divertor strike points, a flash on a disruption;
+  - the operating envelope: βN against q95, and density against current under the Greenwald line, with trails and the disruptivity.
+- **Still to come (stages 2–5):** magnets and cryogenics, heating systems that trip, the divertor, the fuel cycle and power conversion to the grid, alarms, procedures, tutorials and scenarios, a grid desk and a school chapter.
 
 ## Reactor school
 

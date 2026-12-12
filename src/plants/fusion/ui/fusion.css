@@ -1,0 +1,123 @@
+/*
+ * Glass (C6): Unit 3's screen-based control room. Still a control room of
+ * fixed panels, readouts, switches and alarm tiles, but drawn as screens:
+ * blue-black glass, corner brackets, thin vector lines, tabular numerals;
+ * cyan normal, amber caution, magenta alarm. Restyles the shared widgets
+ * through the theme tokens; nothing here is a different widget.
+ */
+.theme-glass {
+  --bg: #04070d;
+  --panel: rgba(10, 22, 38, 0.78);
+  --panel-2: rgba(18, 38, 62, 0.7);
+  --border: rgba(84, 200, 255, 0.18);
+  --text: #d6f3ff;
+  --muted: #6f93ab;
+  --accent: #3ee0ff;
+  --ok: #3ee0ff;
+  --warn: #ffb547;
+  --alarm: #ff3fb4;
+  --hot: #ff7a59;
+  --cold: #3ea8ff;
+  --off: #1d3346;
+  --trend-grid: rgba(84, 200, 255, 0.1);
+  --trend-text: #6f93ab;
+  --pen-1: #3ee0ff;
+  --pen-2: #ffb547;
+  --pen-3: #9d7bff;
+  --pen-4: #ff3fb4;
+  --pen-5: #7dff9e;
+  --pen-6: #ffffff;
+  --glass-line: rgba(62, 224, 255, 0.55);
+  background:
+    radial-gradient(1200px 600px at 70% -10%, rgba(40, 120, 200, 0.18), transparent 60%),
+    radial-gradient(900px 500px at 0% 110%, rgba(140, 60, 220, 0.12), transparent 60%),
+    linear-gradient(rgba(84, 200, 255, 0.035) 1px, transparent 1px) 0 0 / 100% 28px,
+    linear-gradient(90deg, rgba(84, 200, 255, 0.035) 1px, transparent 1px) 0 0 / 28px 100%,
+    var(--bg);
+  color: var(--text);
+  font-feature-settings: 'tnum' 1;
+}
+.theme-glass .hdr, .theme-glass .tabs, .theme-glass .sidebar { background: rgba(4, 12, 22, 0.88); backdrop-filter: blur(6px); }
+.theme-glass .hdr { border-bottom: 1px solid var(--glass-line); box-shadow: 0 1px 18px rgba(62, 224, 255, 0.12); }
+.theme-glass .hdr-brand { color: var(--accent); text-shadow: 0 0 10px rgba(62, 224, 255, 0.5); }
+.theme-glass .hdr-clock { color: var(--accent); }
+.theme-glass .tab { text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; }
+.theme-glass .tab.active { color: var(--accent); border-bottom-color: var(--accent); text-shadow: 0 0 8px rgba(62, 224, 255, 0.6); }
+
+/* Panels as screens: square corners lit by brackets. */
+.theme-glass .panel {
+  position: relative;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(18, 40, 66, 0.55), rgba(6, 14, 26, 0.85));
+  box-shadow: inset 0 0 40px rgba(62, 224, 255, 0.04), 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+.theme-glass .panel::before, .theme-glass .panel::after {
+  content: ''; position: absolute; width: 14px; height: 14px; pointer-events: none; border-color: var(--glass-line); border-style: solid;
+}
+.theme-glass .panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+.theme-glass .panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+.theme-glass .panel-title { color: var(--accent); letter-spacing: 0.2em; font-weight: 500; font-size: 11px; }
+.theme-glass .panel-title::before { content: '▍'; margin-right: 6px; opacity: 0.7; }
+
+/* Readouts, bars and controls. */
+.theme-glass .w-val { color: #eafaff; }
+.theme-glass .w-value.big .w-val { font-size: 28px; font-weight: 300; color: var(--accent); text-shadow: 0 0 12px rgba(62, 224, 255, 0.45); }
+.theme-glass .w-value.warn .w-val { color: var(--warn); text-shadow: 0 0 8px rgba(255, 181, 71, 0.4); }
+.theme-glass .w-value.alarm .w-val { color: var(--alarm); text-shadow: 0 0 10px rgba(255, 63, 180, 0.6); }
+.theme-glass .w-bar-track { height: 8px; border-radius: 0; background: repeating-linear-gradient(90deg, rgba(84, 200, 255, 0.12) 0 6px, transparent 6px 8px); }
+.theme-glass .w-bar-fill { border-radius: 0; background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 8px); box-shadow: 0 0 8px rgba(62, 224, 255, 0.4); }
+.theme-glass .w-bar-mark { background: var(--warn); }
+.theme-glass .w-btn, .theme-glass .w-toggle, .theme-glass .hdr-btn, .theme-glass .w-seg { border-radius: 2px; }
+.theme-glass .w-btn { background: rgba(62, 224, 255, 0.06); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; }
+.theme-glass .w-btn.danger { background: rgba(255, 63, 180, 0.1); box-shadow: inset 0 0 12px rgba(255, 63, 180, 0.15); }
+.theme-glass .w-toggle.on, .theme-glass .w-seg button.on { color: #02131c; box-shadow: 0 0 10px rgba(62, 224, 255, 0.4); }
+.theme-glass .w-num { border-radius: 0; background: rgba(0, 0, 0, 0.35); color: var(--accent); }
+.theme-glass .trend-canvas { background: rgba(0, 6, 14, 0.6); border-radius: 0; }
+
+/* ---------------------------------------------------------------- Unit 3's displays (both themes) */
+.w-fx-section { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fx-section { width: 100%; max-width: 360px; display: block; }
+.fx-tf { fill: none; stroke: rgba(120, 160, 190, 0.25); stroke-width: 9; }
+.fx-cs { fill: rgba(120, 160, 190, 0.15); stroke: rgba(120, 160, 190, 0.45); }
+.fx-pf { fill: rgba(120, 160, 190, 0.15); stroke: rgba(120, 160, 190, 0.5); }
+.fx-vessel { fill: rgba(0, 0, 0, 0.35); stroke: var(--accent); stroke-width: 1.5; stroke-opacity: 0.55; }
+.fx-target { stroke: var(--muted); stroke-width: 4; stroke-linecap: round; }
+.fx-halo { opacity: 0.6; }
+.fx-body { stroke: rgba(255, 255, 255, 0.85); stroke-width: 1.2; }
+.fx-surface { fill: none; stroke: rgba(255, 255, 255, 0.28); stroke-width: 0.8; }
+.fx-legs { fill: none; stroke: rgba(255, 255, 255, 0.6); stroke-width: 1; stroke-dasharray: 3 2; }
+.fx-strike { fill: #ffd27a; filter: drop-shadow(0 0 4px #ffb547); }
+.fx-empty { fill: var(--muted); font-size: 13px; letter-spacing: 0.3em; }
+.fx-small { fill: var(--muted); font-size: 10px; }
+.fx-small.bad { fill: var(--alarm); }
+.fx-readout { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.fx-mode { color: var(--text); letter-spacing: 0.12em; }
+.fx-mode.h { color: var(--accent); }
+.fx-pf { color: var(--accent); font-weight: 600; }
+.w-fx-section.flash { animation: fx-flash 1.4s ease-out; }
+@keyframes fx-flash { 0% { filter: brightness(3) saturate(0); } 30% { filter: brightness(1.6) hue-rotate(260deg); } 100% { filter: none; } }
+@media (prefers-reduced-motion: reduce) { .w-fx-section.flash { animation: none; } }
+
+.w-fx-envelope { display: flex; flex-direction: column; gap: 8px; }
+.fx-env-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.fx-env { width: 100%; display: block; background: rgba(0, 0, 0, 0.18); }
+.fx-env-title { fill: var(--text); font-size: 11px; letter-spacing: 0.06em; }
+.fx-grid { stroke: var(--trend-grid); stroke-width: 1; }
+.fx-zone.bad { fill: rgba(255, 63, 120, 0.16); }
+.fx-zone.warn { fill: rgba(255, 181, 71, 0.12); }
+.fx-limit { fill: var(--alarm); font-size: 10px; }
+.fx-gw { stroke: var(--alarm); stroke-width: 1.5; }
+.fx-guard { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 4 3; }
+.fx-trail { fill: none; stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 1.2; }
+.fx-dot { fill: var(--accent); stroke: #fff; stroke-width: 1; filter: drop-shadow(0 0 5px var(--accent)); }
+.fx-dot.warn { fill: var(--warn); }
+.fx-dot.bad { fill: var(--alarm); }
+.fx-disrupt { display: grid; grid-template-columns: auto minmax(80px, 1fr) auto auto; align-items: center; gap: 10px; font-size: 13px; }
+.fx-disrupt-label { color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; }
+.fx-disrupt-bar { height: 8px; background: var(--panel-2); position: relative; }
+.fx-disrupt-bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+.fx-disrupt.warn .fx-disrupt-bar i, .fx-disrupt.warn b { background: var(--warn); color: var(--warn); }
+.fx-disrupt.bad .fx-disrupt-bar i, .fx-disrupt.bad b { background: var(--alarm); color: var(--alarm); }
+.fx-disrupt b { font-family: var(--mono); background: none !important; }
+.fx-disrupt-near { color: var(--muted); font-size: 12px; }

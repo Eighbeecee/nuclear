@@ -61,6 +61,11 @@ export type Widget =
   | { kind: 'gridOrders' }
   /** Grid scenarios, the one running, and its result. */
   | { kind: 'gridScenarios' }
+  // Unit 3, the fusion plant (C6)
+  /** The vessel's cross-section with the live plasma: shape, position, glow and the divertor strike points. */
+  | { kind: 'plasmaSection' }
+  /** The operating envelope: βN against q95, density against current with the Greenwald limit, and the disruptivity. */
+  | { kind: 'envelope' }
   // Reactor school (C5)
   /** A part of a chapter: its reading cards, checks, comparison, bridges, or the course overview and bench diagrams. */
   | { kind: 'school'; part: 'overview' | 'cards' | 'checks' | 'compare' | 'bridges' | 'final' | 'certificate' | 'modCurve' | 'rodCurve'; chapter?: string }

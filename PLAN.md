@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0–C5 are complete (what each has done is under its milestone below). C6, a fusion plant, is planned.
+**Progress:** C0–C5 are complete (what each has done is under its milestone below). C6, a fusion plant, is under way: stage 1 is done.
 
 ## Milestones: one combined simulator, crew features, a course, and a fusion plant (C0–C6)
 
@@ -671,6 +671,37 @@ The ramp-down reverses it, ending in a soft landing, because a hard stop is a di
 3. **The plant.** Fuel cycle, blanket and power conversion, the turbine on the shared grid coupling, the power-flow screen, and the start-menu card.
 4. **Content.** Alarms, procedures, tutorials, scenarios, faults, advisor, instructor events, and the end-of-run screen.
 5. **Joining the rest.** A third desk at the grid control centre, the school's chapter 12, and the docs.
+
+**What stage 1 built.**
+- **The plasma model** (`src/plants/fusion/sim`):
+  - `params.ts`: the machine, with each leap stated;
+  - `physics.ts`: Bosch–Hale, IPB98(y,2), Martin, Greenwald, q95, β, bootstrap, radiation;
+  - `plasma.ts`: the state and its step:
+    - power balance, L–H with hysteresis;
+    - fuelling in manual, density and burn modes;
+    - helium ash, neon, the current ramp;
+    - the solenoid flux, vertical control at 5 ms sub-steps;
+    - the limits, the disruptivity predictor, disruptions with mitigation, and the soft landing.
+  - `index.ts`: tags, controls and starting states, settled by running the model.
+- **Tuning against the design point:**
+  - At full power the plasma settles at 2000 MW, Q = 33, 15 keV, 0.80 of the density limit, βN 3.9, 87 % non-inductive, with the solenoid lasting about 110 minutes. At half power it settles at 1000 MW.
+  - To get there, the leaps are a peaking factor of 2.0, H98 = 1.4, and helium pumped out in 3 energy confinement times.
+- **Learned on the way:**
+  - Burn control by density must be slow and guarded: below about 10 keV more density burns less, and a fast loop drives the plasma into radiative collapse.
+  - Density control must follow the current, because the density limit does. The density limit counts only above 1 MA, as the end of a ramp-down cannot pump the plasma out faster than the current falls.
+- **Interface:**
+  - the plant (`fusion`, storage `unit3`) on the opening screen with its own picture, and crew areas for the plasma and the burn;
+  - the Glass theme: `PlantDef.glass`, with **T** switching between Glass and the plain modern HMI;
+  - the Overview, Plasma and Trends screens, with the cross-section and envelope displays;
+  - the end-of-run screen for a wrecked machine.
+- **Tests:**
+  - the physics against the published values;
+  - the design point and half power, and burn control's steps and guard;
+  - start-up from hot standby to burn, the soft landing, the spent solenoid;
+  - every disruption path: a vertical displacement event; the density limit mitigated and unmitigated (wall burn-through); firing by hand; radiative collapse;
+  - save and load.
+
+**Next:** stage 2, the machine: magnets and cryogenics, heating units that can trip, the divertor and its heat load, and protection, with their screens.
 
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).

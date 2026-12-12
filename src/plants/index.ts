@@ -40,6 +40,16 @@ export const PLANTS: PlantInfo[] = [
     load: () => import('./rbmk/ui/def').then((m) => m.RBMK),
   },
   {
+    id: 'fusion',
+    unit: 'Unit 3',
+    name: 'Fusion tokamak',
+    summary: 'A burning-plasma tokamak of about 2060: hold the plasma inside its limits, keep the burn steady, and never let it disrupt.',
+    facts: ['2000 MW of fusion power, Q ≈ 30', 'Deuterium–tritium, 11 MA, 6 T superconducting magnets', 'Disruptions, burn control, a solenoid flux budget'],
+    storage: 'unit3',
+    modelId: 'unit3-fusion',
+    load: () => import('./fusion/ui/def').then((m) => m.FUSION),
+  },
+  {
     id: 'grid',
     unit: 'Grid',
     name: 'Grid control centre',
