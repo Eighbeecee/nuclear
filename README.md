@@ -77,7 +77,7 @@ The procedures are written for these simulators, in the style of real ones; none
 
 ## Unit 3: fusion tokamak
 
-A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](PLAN.md#c6-unit-3-a-fusion-plant)). Stage 1, the plasma, is done. Open it from the opening screen or with `?plant=fusion`.
+A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](PLAN.md#c6-unit-3-a-fusion-plant)). Stages 1 (the plasma) and 2 (the machine) are done. Open it from the opening screen or with `?plant=fusion`.
 
 - **The machine:**
   - 4 m major radius, 6 T superconducting field;
@@ -98,11 +98,33 @@ A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](
   - fuelling in three modes: manual; density control, which stays below 85 % of the density limit; and burn control, which holds a fusion power setpoint by the density;
   - tritium fraction, neon seeding and pumping;
   - vertical control and the mitigation system.
-- **Starting states:** hot standby (no plasma), low power (an L-mode deuterium plasma), half and full power (burning H-mode).
-- **The Glass theme:** blue-black glass panels with corner brackets, cyan, amber and magenta, segmented bars. **T** switches to the plain modern HMI. Its displays:
-  - the vessel's cross-section with the live plasma: shape, glow, vertical position, divertor strike points, a flash on a disruption;
-  - the operating envelope: βN against q95, and density against current under the Greenwald line, with trails and the disruptivity.
-- **Still to come (stages 2–5):** magnets and cryogenics, heating systems that trip, the divertor, the fuel cycle and power conversion to the grid, alarms, procedures, tutorials and scenarios, a grid desk and a school chapter.
+- **The machine:**
+  - **Field coils:** 16 high-temperature superconducting coils at 20 K.
+    - Energising them takes five minutes; with the field below 97 % the plasma must end.
+    - Neutrons heat the coils in proportion to fusion power, unevenly around the ring.
+    - Two refrigerator trains keep them cold: lose one at full power and the coils warm towards their current-sharing temperature in about a quarter of an hour.
+    - A quench is detected and the field dumped into resistors, which ends the plasma through the mitigation system. With quench protection disarmed, the coil burns and the run ends.
+    - After a fast discharge the coils must be switched off and on before energising again.
+  - **Heating:** 8 gyrotrons of 5 MW and 2 neutral beams of 10 MW share their setpoints.
+    - At full rating a unit trips now and then (about every 8 hours for a gyrotron, 12 for a beam), and needs a reset and 30 s to restart.
+    - Each tile on the Heating screen switches its unit.
+  - **Divertor:** the power crossing the plasma edge lands on the targets, less what the seeded neon radiates on the way.
+    - Without seeding the tungsten overheats in seconds and protection ends the plasma.
+    - In H-mode, ELMs spike the surface temperature unless the RMP coils suppress them, at a small cost to confinement. Above 1200 °C the divertor wears.
+  - **Protection** ends the plasma, through the mitigation system, on divertor overheating or a falling field.
+- **Starting states:** cold (magnets not energised), standby (field on, no plasma), low power (an L-mode deuterium plasma), half and full power (burning H-mode).
+- **The Glass theme:** a modern control room, after the ISA-101 high-performance HMI style.
+  - **Look:** matte graphite consoles; grey and white for normal, colour kept for what is abnormal, steel blue for what is running or selected.
+  - **Structure:** each panel a bay with a title bar and a panel code, values in recessed display wells, screen tabs as console keys, guarded danger buttons.
+  - **T** switches to the plain modern HMI.
+  - **Displays:**
+    - a unit status strip;
+    - the vessel's cross-section with the live plasma: shape, colour, vertical position, divertor strike points, a flash on a disruption;
+    - the operating envelope;
+    - the ring of field coils coloured by margin;
+    - the bank of heating units.
+  - **Screens:** Overview, Plasma, Magnets & cryo, Heating & current drive, Divertor & protection, Trends.
+- **Still to come (stages 3–5):** the fuel cycle and power conversion to the grid, alarms, procedures, tutorials and scenarios, a grid desk and a school chapter.
 
 ## Reactor school
 

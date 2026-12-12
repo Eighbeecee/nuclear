@@ -7,19 +7,216 @@ import type { UiContext } from '../../../ui/context';
 import { h, svg } from '../../../ui/dom';
 import type { Widget } from '../../../ui/layout/types';
 import type { Rendered } from '../../../ui/modern/widgets';
-import { A, BETA_N_LIMIT, BETA_N_WARN, DELTA, DENSITY_GUARD, IP_RATED, KAPPA, PFUS_RATED, Q95_LIMIT, Q95_WARN, VDE_LIMIT } from '../sim/params';
+import { A, BETA_N_LIMIT, BETA_N_WARN, DELTA, DENSITY_GUARD, DIV_T_ALARM, DIV_T_DAMAGE, GYROTRONS, IP_RATED, KAPPA, NBI_UNITS, PFUS_RATED, Q95_LIMIT, Q95_WARN, TF_COILS, VDE_LIMIT } from '../sim/params';
 import { greenwald } from '../sim/physics';
 
 export function fusionWidget(w: Widget, ctx: UiContext): Rendered | undefined {
-  if (w.kind === 'plasmaSection') return plasmaSection(ctx);
-  if (w.kind === 'envelope') return envelope(ctx);
-  return undefined;
+  switch (w.kind) {
+    case 'plasmaSection':
+      return plasmaSection(ctx);
+    case 'envelope':
+      return envelope(ctx);
+    case 'unitStatus':
+      return unitStatus(ctx);
+    case 'magnetRing':
+      return magnetRing(ctx);
+    case 'heatingBank':
+      return heatingBank(ctx);
+    default:
+      return undefined;
+  }
 }
 
 export function fusionWidgetRefs(w: Widget): string[] | undefined {
-  if (w.kind === 'plasmaSection') return ['PLASMA.MODE', 'PLASMA.Z', 'FUS.P'];
-  if (w.kind === 'envelope') return ['PLASMA.BETAN', 'PLASMA.Q95', 'PLASMA.NGFRAC', 'DISRUPT.INDEX'];
-  return undefined;
+  switch (w.kind) {
+    case 'plasmaSection':
+      return ['PLASMA.MODE', 'PLASMA.Z', 'FUS.P'];
+    case 'envelope':
+      return ['PLASMA.BETAN', 'PLASMA.Q95', 'PLASMA.NGFRAC', 'DISRUPT.INDEX'];
+    case 'unitStatus':
+      return ['MAG.STATE', 'PLASMA.MODE', 'FUS.P', 'SPI.ARMED', 'QP.ARMED'];
+    case 'magnetRing':
+      return ['MAG.B', 'MAG.T.MAX', 'MAG.MARGIN', ...Array.from({ length: TF_COILS }, (_, i) => `MAG.T.${i + 1}`)];
+    case 'heatingBank':
+      return ['HEAT.ECRH.ACT', 'HEAT.NBI.ACT', ...Array.from({ length: GYROTRONS }, (_, i) => `GYRO.${i + 1}.ON`), ...Array.from({ length: NBI_UNITS }, (_, i) => `NBI.${i + 1}.ON`)];
+    default:
+      return undefined;
+  }
+}
+
+// ---------------------------------------------------------------- unit status strip
+
+type Level = 'off' | 'normal' | 'active' | 'warn' | 'alarm';
+
+function unitStatus(ctx: UiContext): Rendered {
+  const cells: { name: string; read(): [string, Level] }[] = [
+    {
+      name: 'Field',
+      read: () => {
+        const st = String(ctx.value('MAG.STATE') ?? '');
+        return [`${ctx.num('MAG.B').toFixed(2)} T ${st === 'At field' ? '' : st.toLowerCase()}`.trim(), st === 'At field' ? 'normal' : st === 'Quench' || st === 'Fast discharge' ? 'alarm' : st === 'Off' ? 'off' : 'warn'];
+      },
+    },
+    {
+      name: 'Cryoplant',
+      read: () => {
+        const trains = (ctx.input('CRYO.A.RUN') ? 1 : 0) + (ctx.input('CRYO.B.RUN') ? 1 : 0);
+        const margin = ctx.num('MAG.MARGIN');
+        return [`${trains}/2 · ${margin.toFixed(1)} K margin`, margin < 3 ? 'alarm' : margin < 6 || trains < 2 ? 'warn' : 'normal'];
+      },
+    },
+    {
+      name: 'Plasma',
+      read: () => {
+        const on = Boolean(ctx.value('PLASMA.ON'));
+        return on ? [`${String(ctx.value('PLASMA.MODE'))} ${ctx.num('PLASMA.IP').toFixed(1)} MA`, 'active'] : ['None', ctx.value('DISRUPT.RECENT') ? 'alarm' : 'off'];
+      },
+    },
+    {
+      name: 'Burn',
+      read: () => {
+        const p = ctx.num('FUS.P');
+        return p > 10 ? [`${p.toFixed(0)} MW Q ${ctx.num('FUS.Q').toFixed(0)}`, 'active'] : ['No burn', 'off'];
+      },
+    },
+    {
+      name: 'Heating',
+      read: () => {
+        const tripped = ctx.num('HEAT.TRIPPED');
+        const act = ctx.num('HEAT.ECRH.ACT') + ctx.num('HEAT.NBI.ACT');
+        return [`${act.toFixed(0)} MW${tripped ? ` · ${tripped} tripped` : ''}`, tripped ? 'warn' : act > 0 ? 'normal' : 'off'];
+      },
+    },
+    {
+      name: 'Divertor',
+      read: () => {
+        const t = ctx.num('DIV.TPEAK');
+        return [`${t.toFixed(0)} °C${ctx.value('DIV.DETACHED') ? ' · detached' : ''}`, t > DIV_T_DAMAGE ? 'alarm' : t > DIV_T_ALARM ? 'warn' : 'normal'];
+      },
+    },
+    {
+      name: 'Disruptivity',
+      read: () => {
+        const d = ctx.num('DISRUPT.INDEX');
+        return [d.toFixed(2), d > 0.9 ? 'alarm' : d > 0.5 ? 'warn' : 'normal'];
+      },
+    },
+    {
+      name: 'Protection',
+      read: () => {
+        const spi = Boolean(ctx.input('SPI.ARMED'));
+        const qp = Boolean(ctx.input('QP.ARMED'));
+        const vs = Boolean(ctx.input('VS.AUTO'));
+        const off = [!spi && 'mitigation', !qp && 'quench', !vs && 'vertical'].filter(Boolean);
+        return off.length ? [`Off: ${off.join(', ')}`, 'alarm'] : ['Armed', 'normal'];
+      },
+    },
+  ];
+  const els = cells.map((c) => {
+    const value = h('span', { className: 'fx-st-value' });
+    const el = h('div', { className: 'fx-st-cell' }, h('span', { className: 'fx-st-name' }, c.name), value);
+    return { c, el, value };
+  });
+  const el = h('div', { className: 'w-fx-status', role: 'status' }, ...els.map((x) => x.el));
+  return {
+    el,
+    update() {
+      for (const x of els) {
+        const [text, level] = x.c.read();
+        x.value.textContent = text;
+        x.el.className = `fx-st-cell ${level}`;
+      }
+    },
+  };
+}
+
+// ---------------------------------------------------------------- magnet ring
+
+function magnetRing(ctx: UiContext): Rendered {
+  const W = 280;
+  const cx = W / 2;
+  const cy = 140;
+  const root = svg('svg', { viewBox: `0 0 ${W} 280`, class: 'fx-ring', role: 'img', 'aria-label': 'Toroidal field coils' });
+  root.append(svg('circle', { cx, cy, r: 104, class: 'fx-ring-track' }));
+  const coils = Array.from({ length: TF_COILS }, (_, i) => {
+    const a = (2 * Math.PI * i) / TF_COILS - Math.PI / 2;
+    const x = cx + 104 * Math.cos(a);
+    const y = cy + 104 * Math.sin(a);
+    const g = svg('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${((a * 180) / Math.PI + 90).toFixed(1)})` });
+    const body = svg('rect', { x: -9, y: -16, width: 18, height: 32, rx: 3, class: 'fx-coil' });
+    g.append(body);
+    const lx = cx + 132 * Math.cos(a);
+    const ly = cy + 132 * Math.sin(a);
+    const label = svg('text', { x: lx.toFixed(1), y: (ly + 4).toFixed(1), class: 'fx-coil-n', 'text-anchor': 'middle' }, String(i + 1));
+    root.append(g, label);
+    return body;
+  });
+  const bText = svg('text', { x: cx, y: cy - 6, class: 'fx-ring-b', 'text-anchor': 'middle' }, '');
+  const sub = svg('text', { x: cx, y: cy + 14, class: 'fx-ring-sub', 'text-anchor': 'middle' }, '');
+  const sub2 = svg('text', { x: cx, y: cy + 30, class: 'fx-ring-sub', 'text-anchor': 'middle' }, '');
+  root.append(bText, sub, sub2);
+  const legend = h(
+    'div',
+    { className: 'fx-ring-legend' },
+    ...([['normal', 'margin > 6 K'], ['warn', '3–6 K'], ['alarm', '< 3 K'], ['quench', 'quench']] as const).map(([c, t]) => h('span', { className: `fx-key ${c}` }, h('i'), t)),
+  );
+  const el = h('div', { className: 'w-fx-ring' }, root, legend);
+  return {
+    el,
+    update() {
+      const tcs = ctx.num('MAG.TCS');
+      const quench = Boolean(ctx.value('MAG.QUENCH'));
+      const hottest = ctx.num('MAG.T.HOTTEST');
+      coils.forEach((c, i) => {
+        const margin = tcs - ctx.num(`MAG.T.${i + 1}`);
+        const cls = quench && i + 1 === hottest ? 'quench' : margin < 3 ? 'alarm' : margin < 6 ? 'warn' : 'normal';
+        c.setAttribute('class', `fx-coil ${cls}`);
+      });
+      bText.textContent = `${ctx.num('MAG.B').toFixed(2)} T`;
+      sub.textContent = `${ctx.num('MAG.ENERGY').toFixed(1)} GJ · ${String(ctx.value('MAG.STATE') ?? '')}`;
+      sub2.textContent = `hottest #${hottest} ${ctx.num('MAG.T.MAX').toFixed(1)} K / ${tcs.toFixed(1)} K`;
+    },
+  };
+}
+
+// ---------------------------------------------------------------- heating bank
+
+function heatingBank(ctx: UiContext): Rendered {
+  const tile = (id: string, name: string, rating: number) => {
+    const p = h('span', { className: 'fx-unit-p' });
+    const st = h('span', { className: 'fx-unit-st' });
+    const bar = h('i');
+    const el = h('button', { type: 'button', className: 'fx-unit', title: `${name}: click to switch on or off` }, h('span', { className: 'fx-unit-name' }, name), p, h('span', { className: 'fx-unit-bar' }, bar), st);
+    el.onclick = () => ctx.set(`${id}.ON`, !ctx.input(`${id}.ON`));
+    return {
+      el,
+      update() {
+        const state = String(ctx.value(`${id}.STATE`) ?? 'OFF');
+        const power = ctx.num(`${id}.P`);
+        p.textContent = `${power.toFixed(1)} MW`;
+        st.textContent = state;
+        bar.style.width = `${Math.min(100, (100 * power) / rating).toFixed(0)}%`;
+        el.className = `fx-unit ${state.toLowerCase()}`;
+      },
+    };
+  };
+  const gyros = Array.from({ length: GYROTRONS }, (_, i) => tile(`GYRO.${i + 1}`, `Gyrotron ${i + 1}`, 5));
+  const beams = Array.from({ length: NBI_UNITS }, (_, i) => tile(`NBI.${i + 1}`, `Beam ${i + 1}`, 10));
+  const total = h('div', { className: 'fx-bank-total' });
+  const el = h(
+    'div',
+    { className: 'w-fx-bank' },
+    h('div', { className: 'fx-bank-group' }, h('span', { className: 'fx-bank-label' }, 'Electron-cyclotron (170 GHz)'), h('div', { className: 'fx-bank-grid gyro' }, ...gyros.map((t) => t.el))),
+    h('div', { className: 'fx-bank-group' }, h('span', { className: 'fx-bank-label' }, 'Neutral beams (1 MeV)'), h('div', { className: 'fx-bank-grid nbi' }, ...beams.map((t) => t.el))),
+    total,
+  );
+  return {
+    el,
+    update() {
+      for (const t of [...gyros, ...beams]) t.update();
+      total.textContent = `Delivered ${ctx.num('HEAT.ECRH.ACT').toFixed(1)} + ${ctx.num('HEAT.NBI.ACT').toFixed(1)} MW · wall plug ${ctx.num('HEAT.WALLPLUG').toFixed(0)} MW`;
+    },
+  };
 }
 
 // ---------------------------------------------------------------- cross-section

@@ -1,4 +1,4 @@
-/** Unit 3's screens (C6 stage 1): the overview and the plasma. */
+/** Unit 3's screens (C6): overview, plasma, magnets, heating, divertor and protection, trends. Keys 5–6 are kept for the fuel cycle and the blanket (stage 3). */
 import type { Screen } from '../../../ui/layout/types';
 
 export const SCREENS: Screen[] = [
@@ -7,6 +7,7 @@ export const SCREENS: Screen[] = [
     title: 'Overview',
     key: '1',
     panels: [
+      { title: 'Unit status', span: 3, widgets: [{ kind: 'unitStatus' }] },
       { title: 'Plasma', span: 2, widgets: [{ kind: 'plasmaSection' }] },
       {
         title: 'Burn',
@@ -132,9 +133,134 @@ export const SCREENS: Screen[] = [
     ],
   },
   {
+    id: 'magnets',
+    title: 'Magnets & cryo',
+    key: '3',
+    panels: [
+      { title: 'Toroidal field coils', widgets: [{ kind: 'magnetRing' }] },
+      {
+        title: 'Field',
+        widgets: [
+          { kind: 'value', tag: 'MAG.STATE' },
+          { kind: 'value', tag: 'MAG.B', big: true },
+          { kind: 'value', tag: 'MAG.ENERGY' },
+          { kind: 'switch', input: 'TF.ON' },
+          { kind: 'switch', input: 'QP.ARMED' },
+          { kind: 'button', input: 'TF.DUMP', style: 'danger' },
+          { kind: 'lamp', tag: 'MAG.DUMPING', on: 'Fast discharge in progress', off: 'No discharge', bad: true },
+          { kind: 'lamp', tag: 'MAG.QUENCH', on: 'QUENCH', off: 'No quench', bad: true },
+        ],
+      },
+      {
+        title: 'Cryoplant',
+        widgets: [
+          { kind: 'switch', input: 'CRYO.A.RUN' },
+          { kind: 'switch', input: 'CRYO.B.RUN' },
+          { kind: 'bar', tag: 'CRYO.LOAD', min: 0, max: 35, marks: [{ tag: 'CRYO.CAPACITY', label: 'Capacity' }] },
+          { kind: 'value', tag: 'CRYO.CAPACITY' },
+          { kind: 'value', tag: 'CRYO.HE.T', warn: [0, 19] },
+          { kind: 'value', tag: 'MAG.T.MAX', warn: [0, 26], alarm: [0, 29] },
+          { kind: 'value', tag: 'MAG.TCS' },
+          { kind: 'bar', tag: 'MAG.MARGIN', min: 0, max: 15, marks: [{ value: 3, label: 'Alarm' }, { value: 6, label: 'Warn' }] },
+        ],
+      },
+      {
+        title: 'Coil temperatures',
+        span: 3,
+        widgets: [
+          { kind: 'trend', title: 'Coils and helium', pens: [{ tag: 'MAG.T.MAX', label: 'Hottest coil' }, { tag: 'MAG.TCS', label: 'Current sharing' }, { tag: 'CRYO.HE.T', label: 'Helium supply' }], unit: 'K', min: 15, height: 170 },
+          { kind: 'trend', title: 'Field', pens: [{ tag: 'MAG.B' }], unit: 'T', min: 0, max: 6.5, height: 120 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'heating',
+    title: 'Heating & current drive',
+    key: '4',
+    panels: [
+      { title: 'Heating units', span: 2, widgets: [{ kind: 'heatingBank' }] },
+      {
+        title: 'Setpoints',
+        widgets: [
+          { kind: 'slider', input: 'ECRH.P', readback: 'HEAT.ECRH.ACT' },
+          { kind: 'value', tag: 'HEAT.ECRH.AVAIL' },
+          { kind: 'slider', input: 'NBI.P', readback: 'HEAT.NBI.ACT' },
+          { kind: 'value', tag: 'HEAT.NBI.AVAIL' },
+          { kind: 'button', input: 'HEAT.RESET', style: 'primary' },
+          { kind: 'value', tag: 'HEAT.TRIPPED', warn: [0, 0.5] },
+          { kind: 'value', tag: 'HEAT.WALLPLUG' },
+        ],
+      },
+      {
+        title: 'Current drive',
+        widgets: [
+          { kind: 'value', tag: 'PLASMA.IP', big: true },
+          { kind: 'value', tag: 'CD.ICD' },
+          { kind: 'value', tag: 'CD.IBS' },
+          { kind: 'value', tag: 'CD.FNI' },
+          { kind: 'value', tag: 'CD.VLOOP' },
+          { kind: 'bar', tag: 'CS.FLUX', marks: [{ value: 150, label: 'Breakdown' }] },
+          { kind: 'value', tag: 'CS.MINUTES', warn: [20, 1000] },
+        ],
+      },
+      {
+        title: 'Power',
+        span: 2,
+        widgets: [{ kind: 'trend', title: 'Heating', pens: [{ tag: 'HEAT.ECRH.ACT', label: 'ECRH' }, { tag: 'HEAT.NBI.ACT', label: 'Beams' }, { tag: 'FUS.PALPHA', label: 'Alpha ÷ 10', scale: 0.1 }], unit: 'MW', min: 0, height: 170 }],
+      },
+    ],
+  },
+  {
+    id: 'protection',
+    title: 'Divertor & protection',
+    key: '7',
+    panels: [
+      {
+        title: 'Divertor',
+        widgets: [
+          { kind: 'bar', tag: 'DIV.TPEAK', min: 0, max: 2000, marks: [{ value: 1000, label: 'Alarm' }, { value: 1200, label: 'Damage' }, { value: 1500, label: 'Trip' }] },
+          { kind: 'value', tag: 'DIV.T' },
+          { kind: 'value', tag: 'DIV.Q', warn: [0, 10], alarm: [0, 15] },
+          { kind: 'value', tag: 'DIV.FRAD' },
+          { kind: 'lamp', tag: 'DIV.DETACHED', on: 'Detached', off: 'Attached' },
+          { kind: 'slider', input: 'SEED.RATE' },
+          { kind: 'value', tag: 'DIV.LIFE', warn: [90, 101], alarm: [50, 101] },
+        ],
+      },
+      {
+        title: 'ELMs',
+        widgets: [
+          { kind: 'switch', input: 'ELM.RMP' },
+          { kind: 'value', tag: 'ELM.FREQ' },
+          { kind: 'value', tag: 'ELM.SPIKE', warn: [0, 300] },
+          { kind: 'value', tag: 'PLASMA.MODE' },
+        ],
+      },
+      {
+        title: 'Protection',
+        widgets: [
+          { kind: 'switch', input: 'SPI.ARMED' },
+          { kind: 'switch', input: 'QP.ARMED' },
+          { kind: 'switch', input: 'VS.AUTO' },
+          { kind: 'button', input: 'SPI.FIRE', style: 'danger' },
+          { kind: 'value', tag: 'PROT.LAST' },
+          { kind: 'value', tag: 'DISRUPT.LAST' },
+          { kind: 'value', tag: 'DISRUPT.COUNT' },
+          { kind: 'value', tag: 'WALL.LIFE', warn: [80, 101], alarm: [50, 101] },
+        ],
+      },
+      {
+        title: 'Divertor temperature',
+        span: 3,
+        widgets: [{ kind: 'trend', title: 'Target surface', pens: [{ tag: 'DIV.TPEAK', label: 'Peak (with ELMs)' }, { tag: 'DIV.T', label: 'Steady' }], unit: '°C', min: 0, height: 170 }],
+      },
+    ],
+  },
+  {
     id: 'trends',
     title: 'Trends',
-    key: '3',
+    key: '8',
     panels: [
       {
         title: 'Trends',

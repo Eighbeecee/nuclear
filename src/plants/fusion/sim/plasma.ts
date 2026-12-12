@@ -5,8 +5,9 @@
  * for the vertical instability.
  */
 import type { InputValues, StepContext } from '../../../engine/types';
+import { newMachine, type MachineState } from './machine';
 import * as P from './params';
-import { approach, betaN, bootstrap, bremsstrahlung, greenwald, lhThreshold, lineRadiation, q95, sigmaV, storedEnergy, tauE98, temperature } from './physics';
+import { approach, betaN, nextRandom, randomValue, bootstrap, bremsstrahlung, greenwald, lhThreshold, lineRadiation, q95, sigmaV, storedEnergy, tauE98, temperature } from './physics';
 
 export type Mode = 'none' | 'L' | 'H';
 
@@ -47,6 +48,8 @@ export interface FusionState {
   disruptions: number;
   /** The machine is wrecked: the run ends (the end-of-run screen). */
   damaged: string;
+  /** The machine around the plasma: magnets, cryoplant, heating units, divertor, protection. */
+  m: MachineState;
   /** Pseudo-random state for vertical disturbances (deterministic). */
   rng: number;
   notices: Record<string, boolean>;
@@ -83,7 +86,7 @@ const emptyDerived = (): Derived => ({
 export function noPlasma(): FusionState {
   return {
     time: 0, mode: 'none', W: 0, n: 0, ip: 0, fT: 0, fHe: 0, fImp: P.IMP_INTRINSIC, z: 0, flux: P.FLUX_MAX, peakIp: 0,
-    ctl: { fuel: 0, densInt: 0, burnInt: 0 }, disruptivity: 0, collapse: 0, wallUsed: 0, lastDisruption: null, disruptions: 0, damaged: '', rng: 12345, notices: {}, d: emptyDerived(),
+    ctl: { fuel: 0, densInt: 0, burnInt: 0 }, disruptivity: 0, collapse: 0, wallUsed: 0, lastDisruption: null, disruptions: 0, damaged: '', rng: 12345, notices: {}, d: emptyDerived(), m: newMachine(true),
   };
 }
 
@@ -109,17 +112,18 @@ export function stepPlasma(s: FusionState, inputs: Readonly<InputValues>, dt: nu
   };
   if (s.damaged) return;
 
-  const ecrh = num(inputs, 'ECRH.P');
-  const nbi = num(inputs, 'NBI.P');
-  const paux = ecrh + nbi;
+  // What the heating units actually deliver (stage 2: units trip, or are switched off).
+  const ecrh = s.m.heat.ecrh;
+  const paux = ecrh + s.m.heat.nbiP;
+  const fieldReady = s.m.mag.B >= P.FIELD_READY * P.B0;
 
   // ---- No plasma: the solenoid recharges; breakdown when asked and ready.
   if (s.mode === 'none') {
     s.flux = Math.min(P.FLUX_MAX, s.flux + P.FLUX_RECHARGE * dt);
     s.d = emptyDerived();
     if (inputs['PLASMA.BREAKDOWN']) {
-      const ready = ecrh >= P.BREAKDOWN_ECRH && s.flux >= P.BREAKDOWN_FLUX;
-      notice('breakdown', !ready, `Breakdown refused: needs ${P.BREAKDOWN_ECRH} MW of ECRH and ${P.BREAKDOWN_FLUX} Wb of solenoid flux`);
+      const ready = fieldReady && ecrh >= P.BREAKDOWN_ECRH && s.flux >= P.BREAKDOWN_FLUX;
+      notice('breakdown', !ready, `Breakdown refused: needs the toroidal field at ${P.B0} T, ${P.BREAKDOWN_ECRH} MW of ECRH delivered and ${P.BREAKDOWN_FLUX} Wb of solenoid flux`);
       if (ready) {
         Object.assign(s, { mode: 'L' as Mode, ip: 0.5, peakIp: 0.5, n: P.BREAKDOWN_DENSITY, fT: 0, fHe: 0, z: 0, collapse: 0, disruptivity: 0 });
         s.W = storedEnergy(0.3, s.n);
@@ -204,7 +208,8 @@ export function stepPlasma(s: FusionState, inputs: Readonly<InputValues>, dt: nu
     s.mode = 'L';
     say('H–L back-transition: confinement falls back to L-mode');
   }
-  const tauE = tauE98(s.ip, s.n, ploss, M) * (s.mode === 'H' ? P.H_FACTOR_H : P.H_FACTOR_L);
+  const rmp = inputs['ELM.RMP'] ? P.RMP_CONFINEMENT : 1;
+  const tauE = tauE98(s.ip, s.n, ploss, M) * (s.mode === 'H' ? P.H_FACTOR_H * rmp : P.H_FACTOR_L);
   s.W = Math.max(0.01, s.W + (pheat - prad - s.W / tauE) * dt);
   // Helium ash: one per reaction, pumped with the helium confinement time.
   const tauHe = (P.TAU_HE_RATIO * tauE) / pump;
@@ -214,8 +219,8 @@ export function stepPlasma(s: FusionState, inputs: Readonly<InputValues>, dt: nu
   // ---- Vertical position: unstable, held by the position controller (5 ms sub-steps).
   const vsAuto = Boolean(inputs['VS.AUTO']);
   for (let k = 0; k < 10; k++) {
-    s.rng = (s.rng * 1103515245 + 12345) % 2147483648;
-    const kick = ((s.rng / 2147483648 - 0.5) * 0.02 * (s.mode === 'H' ? 2 : 1)) / 10;
+    s.rng = nextRandom(s.rng);
+    const kick = ((randomValue(s.rng) - 0.5) * 0.02 * (s.mode === 'H' ? 2 : 1)) / 10;
     const u = vsAuto ? Math.max(-P.VS_MAX_RATE, Math.min(P.VS_MAX_RATE, -P.VS_GAIN * s.z)) : 0;
     s.z += (P.VS_GROWTH * s.z + u) * (dt / 10) + kick * 0.05;
   }
@@ -243,18 +248,26 @@ export function stepPlasma(s: FusionState, inputs: Readonly<InputValues>, dt: nu
   else if (bN > P.BETA_N_LIMIT) cause = `beta limit (βN ${bN.toFixed(2)})`;
   else if (s.ip > 1 && q < P.Q95_LIMIT) cause = `kink: q95 ${q.toFixed(2)}`;
   else if (s.collapse > 1.5) cause = 'radiative collapse: radiation exceeded the heating';
+  else if (s.m.prot.request) {
+    // The protection system ends the plasma through the mitigation system, if it is armed.
+    s.m.prot.last = `Plasma terminated: ${s.m.prot.request}`;
+    return disrupt(s, ctx, `protection: ${s.m.prot.request}`, armed);
+  }
   const predicted = armed && s.disruptivity > 0.9 && s.ip > 2;
   if (inputs['SPI.FIRE']) return disrupt(s, ctx, 'plasma terminated by shattered-pellet injection', true);
   if (predicted && !cause) return disrupt(s, ctx, 'disruption predicted: shattered-pellet injection fired', true);
   if (cause) return disrupt(s, ctx, cause, armed);
 
   // ---- Soft landing.
-  if (s.peakIp > 2 * P.SOFT_LANDING_IP && s.ip < P.SOFT_LANDING_IP && ipSet < P.SOFT_LANDING_IP) {
+  const landing = s.peakIp > 2 * P.SOFT_LANDING_IP && s.ip < P.SOFT_LANDING_IP && ipSet < P.SOFT_LANDING_IP;
+  // A start-up whose current falls away instead of rising simply fades out.
+  const faded = s.ip < 0.1;
+  if (landing || faded) {
     s.mode = 'none';
     s.W = 0;
     s.n = 0;
     s.ip = 0;
-    say('Soft landing: the plasma has been ramped down and ended cleanly');
+    say(landing ? 'Soft landing: the plasma has been ramped down and ended cleanly' : 'The plasma faded away: its current fell to nothing (raise the current setpoint after breakdown)');
   }
 }
 

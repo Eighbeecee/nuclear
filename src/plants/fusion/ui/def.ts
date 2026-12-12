@@ -17,6 +17,12 @@ export const FUSION: PlantDef = {
   retroWidget: fusionWidget,
   widgetRefs: fusionWidgetRefs,
   glass: true,
-  icLabels: { 'hot-standby': 'Standby: magnets at field, no plasma', 'low-power': 'L-mode deuterium plasma, no burn', 'power-50': 'Burning at 1000 MW', 'power-100': 'Burning at 2000 MW' },
+  icLabels: {
+    'cold-shutdown': 'Cold: magnets not energised',
+    'hot-standby': 'Standby: field on, no plasma',
+    'low-power': 'Low power: L-mode plasma, no burn',
+    'power-50': 'Half power: 1000 MW burn',
+    'power-100': 'Full power: 2000 MW burn',
+  },
   catastrophe: (t) => (t['MACHINE.DAMAGED'] === true ? { title: 'The machine is wrecked', cause: String(t['MACHINE.DAMAGE'] ?? '') } : null),
 };

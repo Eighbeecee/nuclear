@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0–C5 are complete (what each has done is under its milestone below). C6, a fusion plant, is under way: stage 1 is done.
+**Progress:** C0–C5 are complete (what each has done is under its milestone below). C6, a fusion plant, is under way: stages 1 and 2 are done.
 
 ## Milestones: one combined simulator, crew features, a course, and a fusion plant (C0–C6)
 
@@ -701,7 +701,53 @@ The ramp-down reverses it, ending in a soft landing, because a hard stop is a di
   - every disruption path: a vertical displacement event; the density limit mitigated and unmitigated (wall burn-through); firing by hand; radiative collapse;
   - save and load.
 
-**Next:** stage 2, the machine: magnets and cryogenics, heating units that can trip, the divertor and its heat load, and protection, with their screens.
+**What stage 2 built.**
+- **The machine** (`src/plants/fusion/sim/machine.ts`), stepped around the plasma by `stepFusion`.
+  - **Field:**
+    - energise and de-energise at 0.02 T/s, with a fast discharge into the dump resistors (15 s);
+    - after a discharge the field is latched off until switched off and on.
+  - **Coils:**
+    - 16 coil temperatures, with nuclear heating by fusion power shared unevenly around the ring;
+    - a helium loop and two refrigerator trains of 15 kW;
+    - the current-sharing temperature rises as the field falls.
+  - **Quench and protection:**
+    - a coil past its current-sharing temperature quenches;
+    - armed, the field is dumped; disarmed, the coil burns through after 5 s (a wrecked machine).
+  - **Heating units:** 8 gyrotrons and 2 beams.
+    - Each shares its setpoint, can be switched, and trips at random above 90 % of rating (a deterministic mulberry32 sequence).
+    - A tripped unit is reset, then takes 30 s to restart.
+  - **Divertor:**
+    - the edge power, less the fraction radiated by seeding, over 3 m² of target;
+    - a tile temperature with a 5 s lag;
+    - ELMs in H-mode unless the RMP coils are on (−5 % confinement): a surface spike from each ELM's energy, and erosion above 1200 °C.
+  - **Protection:** ends the plasma through the mitigation system on divertor overheating (2 s above 1500 °C) or a field below 97 %.
+- **Changes to the plasma:**
+  - its heating is what the units deliver;
+  - breakdown needs the field;
+  - the RMP coils cost confinement, so H98 is 1.47 base (1.40 with RMP);
+  - the L–H threshold stops falling below 0.4 × 10²⁰ m⁻³;
+  - a start-up whose current falls away fades out instead of lingering.
+- **Starting states:** cold shutdown (field off) added. At-power states start with their seeded neon in.
+- **Interface:**
+  - **Screens:** Magnets & cryo (the coil ring, field, cryoplant), Heating & current drive (the unit bank, setpoints, current drive), and Divertor & protection.
+  - **The unit status strip** across the Overview.
+  - **Glass restyled as a modern control room:**
+    - matte consoles, bays with title bars and panel codes;
+    - recessed display wells, console-key tabs, guarded danger buttons;
+    - colour only where something is abnormal or active.
+- **Found on the way:**
+  - The first random sequence multiplied past the exact integers of floating point, and never produced the rare values that trips need. It was replaced by mulberry32 in 32-bit arithmetic.
+  - A starting state's plasma without its neon overheated the divertor within seconds of starting.
+- **Tests (13 new):**
+  - energising from cold;
+  - the coils at full power, and losing one refrigerator train at full and at half power;
+  - a quench with protection armed and disarmed;
+  - a fast discharge by hand;
+  - heating units sharing, tripping, resetting and riding through trips;
+  - the divertor at full power, without seeding, and without RMP;
+  - saves from before stage 2.
+
+**Next:** stage 3, the plant: the fuel cycle (tritium breeding, inventory and the burn), the blanket and the Brayton cycle on the shared grid coupling, the power-flow display, and recirculating power.
 
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).

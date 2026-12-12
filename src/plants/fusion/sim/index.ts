@@ -1,6 +1,7 @@
 /** Unit 3 (C6): the fusion plant's model — tags, controls, starting states. */
 import type { InitialCondition, InputDef, InputValues, PlantModel, StepContext, TagDef, TagValues } from '../../../engine/types';
-import { FLUX_MAX, IP_RATED, PFUS_RATED } from './params';
+import { B0, ECRH_EFFICIENCY, IMP_INTRINSIC, IMP_SEED_MAX, FLUX_MAX, GYRO_MW, GYROTRONS, NBI_EFFICIENCY, NBI_MW, IP_RATED, NBI_UNITS, PFUS_RATED, TF_COILS } from './params';
+import { coilTcs, fieldEnergy, newMachine, stepMachineAfter, stepMachineBefore } from './machine';
 import { DENS_AUTO, DENS_BURN, DENS_MANUAL, noPlasma, stepPlasma, type FusionState } from './plasma';
 import { storedEnergy } from './physics';
 
@@ -8,6 +9,9 @@ const PL = 'Plasma';
 const FU = 'Fusion';
 const CD = 'Current drive';
 const PR = 'Protection';
+const MG = 'Magnets';
+const HT = 'Heating';
+const DV = 'Divertor';
 
 export const TAGS: TagDef[] = [
   { id: 'PLASMA.ON', label: 'Plasma present', group: PL },
@@ -55,6 +59,45 @@ export const TAGS: TagDef[] = [
   { id: 'WALL.LIFE', label: 'First-wall life left', group: PR, unit: '%', precision: 1, min: 0, max: 100 },
   { id: 'MACHINE.DAMAGED', label: 'Machine damaged', group: PR },
   { id: 'MACHINE.DAMAGE', label: 'Damage', group: PR },
+  { id: 'PROT.LAST', label: 'Last protective action', group: PR },
+  // Magnets and cryoplant (stage 2)
+  { id: 'MAG.B', label: 'Toroidal field', group: MG, unit: 'T', precision: 3, min: 0, max: 6.5 },
+  { id: 'MAG.STATE', label: 'Field', group: MG },
+  { id: 'MAG.ENERGY', label: 'Stored field energy', group: MG, unit: 'GJ', precision: 1, min: 0, max: 45 },
+  { id: 'MAG.DUMPING', label: 'Fast discharge in progress', group: MG },
+  { id: 'MAG.QUENCH', label: 'Quench', group: MG },
+  { id: 'MAG.T.MAX', label: 'Hottest coil', group: MG, unit: 'K', precision: 2, min: 15, max: 40 },
+  { id: 'MAG.T.HOTTEST', label: 'Hottest coil number', group: MG, precision: 0 },
+  { id: 'MAG.TCS', label: 'Current-sharing temperature', group: MG, unit: 'K', precision: 1, min: 15, max: 60 },
+  { id: 'MAG.MARGIN', label: 'Temperature margin', group: MG, unit: 'K', precision: 2, min: 0, max: 15 },
+  ...Array.from({ length: TF_COILS }, (_, i) => ({ id: `MAG.T.${i + 1}`, label: `TF coil ${i + 1} temperature`, group: MG, unit: 'K', precision: 2, min: 15, max: 40 })),
+  { id: 'CRYO.HE.T', label: 'Helium supply', group: MG, unit: 'K', precision: 2, min: 15, max: 30 },
+  { id: 'CRYO.LOAD', label: 'Heat load at 20 K', group: MG, unit: 'kW', precision: 1, min: 0, max: 40 },
+  { id: 'CRYO.CAPACITY', label: 'Cryoplant capacity', group: MG, unit: 'kW', precision: 0, min: 0, max: 30 },
+  // Heating units (stage 2)
+  { id: 'HEAT.ECRH.ACT', label: 'ECRH delivered', group: HT, unit: 'MW', precision: 1, min: 0, max: 40 },
+  { id: 'HEAT.NBI.ACT', label: 'Beams delivered', group: HT, unit: 'MW', precision: 1, min: 0, max: 20 },
+  { id: 'HEAT.ECRH.AVAIL', label: 'ECRH available', group: HT, unit: 'MW', precision: 0, min: 0, max: 40 },
+  { id: 'HEAT.NBI.AVAIL', label: 'Beams available', group: HT, unit: 'MW', precision: 0, min: 0, max: 20 },
+  { id: 'HEAT.WALLPLUG', label: 'Heating wall-plug power', group: HT, unit: 'MW', precision: 0, min: 0, max: 150 },
+  { id: 'HEAT.TRIPPED', label: 'Heating units tripped', group: HT, precision: 0 },
+  ...Array.from({ length: GYROTRONS }, (_, i) => [
+    { id: `GYRO.${i + 1}.P`, label: `Gyrotron ${i + 1} power`, group: HT, unit: 'MW', precision: 2, min: 0, max: 5 },
+    { id: `GYRO.${i + 1}.STATE`, label: `Gyrotron ${i + 1}`, group: HT },
+  ]).flat(),
+  ...Array.from({ length: NBI_UNITS }, (_, i) => [
+    { id: `NBI.${i + 1}.P`, label: `Beam ${i + 1} power`, group: HT, unit: 'MW', precision: 2, min: 0, max: 10 },
+    { id: `NBI.${i + 1}.STATE`, label: `Beam ${i + 1}`, group: HT },
+  ]).flat(),
+  // Divertor (stage 2)
+  { id: 'DIV.Q', label: 'Target heat flux', group: DV, unit: 'MW/m²', precision: 1, min: 0, max: 30 },
+  { id: 'DIV.FRAD', label: 'Radiated before the targets', group: DV, unit: '%', precision: 1, min: 0, max: 100 },
+  { id: 'DIV.DETACHED', label: 'Detached', group: DV },
+  { id: 'DIV.T', label: 'Target temperature', group: DV, unit: '°C', precision: 0, min: 0, max: 2000 },
+  { id: 'DIV.TPEAK', label: 'Target peak (with ELMs)', group: DV, unit: '°C', precision: 0, min: 0, max: 2000 },
+  { id: 'ELM.FREQ', label: 'ELM frequency', group: DV, unit: 'Hz', precision: 1, min: 0, max: 30 },
+  { id: 'ELM.SPIKE', label: 'ELM surface spike', group: DV, unit: 'K', precision: 0, min: 0, max: 1000 },
+  { id: 'DIV.LIFE', label: 'Divertor life left', group: DV, unit: '%', precision: 2, min: 0, max: 100 },
 ];
 
 export const INPUTS: InputDef[] = [
@@ -76,10 +119,21 @@ export const INPUTS: InputDef[] = [
   { id: 'VS.AUTO', label: 'Vertical position control', group: PR, kind: 'switch', default: true },
   { id: 'SPI.ARMED', label: 'Disruption mitigation armed', group: PR, kind: 'switch', default: true },
   { id: 'SPI.FIRE', label: 'Fire shattered pellets', group: PR, kind: 'button', default: false },
+  // Magnets, cryoplant, heating units, divertor (stage 2)
+  { id: 'TF.ON', label: 'Energise the field coils', group: MG, kind: 'switch', default: true },
+  { id: 'TF.DUMP', label: 'TF fast discharge', group: MG, kind: 'button', default: false },
+  { id: 'QP.ARMED', label: 'Quench protection armed', group: MG, kind: 'switch', default: true },
+  { id: 'CRYO.A.RUN', label: 'Refrigerator train A', group: MG, kind: 'switch', default: true },
+  { id: 'CRYO.B.RUN', label: 'Refrigerator train B', group: MG, kind: 'switch', default: true },
+  ...Array.from({ length: GYROTRONS }, (_, i): InputDef => ({ id: `GYRO.${i + 1}.ON`, label: `Gyrotron ${i + 1} on`, group: HT, kind: 'switch', default: true })),
+  ...Array.from({ length: NBI_UNITS }, (_, i): InputDef => ({ id: `NBI.${i + 1}.ON`, label: `Beam ${i + 1} on`, group: HT, kind: 'switch', default: true })),
+  { id: 'HEAT.RESET', label: 'Reset tripped heating', group: HT, kind: 'button', default: false },
+  { id: 'ELM.RMP', label: 'ELM suppression (RMP coils)', group: DV, kind: 'switch', default: true },
 ];
 
 /** Starting states: inputs, and the plasma (settled by running the model) for those with one. */
 const START: Partial<Record<InitialCondition, { inputs: InputValues; plasma?: { ip: number; n: number; T: number; fT: number }; flux: number }>> = {
+  'cold-shutdown': { inputs: { 'TF.ON': false }, flux: FLUX_MAX },
   'hot-standby': { inputs: {}, flux: FLUX_MAX },
   'low-power': { inputs: { 'IP.SP': 6, 'DENS.SP': 0.5, 'ECRH.P': 10 }, plasma: { ip: 6, n: 0.5, T: 2, fT: 0 }, flux: 170 },
   'power-50': {
@@ -94,7 +148,7 @@ const START: Partial<Record<InitialCondition, { inputs: InputValues; plasma?: { 
   },
 };
 
-export const FUSION_INITIAL_CONDITIONS = ['hot-standby', 'low-power', 'power-50', 'power-100'] as const satisfies readonly InitialCondition[];
+export const FUSION_INITIAL_CONDITIONS = ['cold-shutdown', 'hot-standby', 'low-power', 'power-50', 'power-100'] as const satisfies readonly InitialCondition[];
 
 function defaultInputs(ic: InitialCondition): InputValues {
   const base = Object.fromEntries(INPUTS.map((d) => [d.id, d.default]));
@@ -107,17 +161,24 @@ const quiet: StepContext = { simTime: 0, emit: () => {} };
 export function fusionInit(ic: InitialCondition): FusionState {
   const st = START[ic] ?? START['hot-standby']!;
   const s = noPlasma();
+  s.m = newMachine(ic !== 'cold-shutdown');
   if (st.plasma) {
     const p = st.plasma;
-    Object.assign(s, { mode: 'H', ip: p.ip, peakIp: p.ip, n: p.n, fT: p.fT, W: storedEnergy(p.T, p.n) });
+    // Start with the seeded neon already in, as a plasma at power would be.
+    const seed = Number(st.inputs['SEED.RATE'] ?? 0) / 100;
+    Object.assign(s, { mode: 'H', ip: p.ip, peakIp: p.ip, n: p.n, fT: p.fT, W: storedEnergy(p.T, p.n), fImp: IMP_INTRINSIC + IMP_SEED_MAX * seed });
     s.ctl.densInt = 0;
     s.ctl.burnInt = p.n;
     const inputs = defaultInputs(ic);
     for (let t = 0; t < 600; t += 0.05) {
       s.flux = FLUX_MAX;
-      stepPlasma(s, inputs, 0.05, quiet);
+      stepFusion(s, inputs, 0.05, quiet);
       if (s.mode === 'none') throw new Error(`Starting state ${ic} did not settle: the plasma ended`);
     }
+    // Start with every heating unit healthy, whatever happened while settling.
+    const { ecrh, nbiP } = s.m.heat;
+    s.m.heat = { ...newMachine(true).heat, ecrh, nbiP };
+    s.m.prot.last = '';
   }
   s.flux = st.flux;
   s.time = 0;
@@ -175,6 +236,71 @@ export function readFusion(s: FusionState, out: TagValues): void {
   out['WALL.LIFE'] = Math.max(0, 100 - s.wallUsed);
   out['MACHINE.DAMAGED'] = Boolean(s.damaged);
   out['MACHINE.DAMAGE'] = s.damaged;
+  readMachine(s, out);
+}
+
+function readMachine(s: FusionState, out: TagValues): void {
+  const m = s.m ?? newMachine(true);
+  const mag = m.mag;
+  out['PROT.LAST'] = m.prot.last || '—';
+  out['MAG.B'] = mag.B;
+  out['MAG.STATE'] = mag.dumping ? 'Fast discharge' : mag.quench >= 0 ? 'Quench' : mag.B >= 0.999 * B0 ? 'At field' : mag.B < 0.01 ? 'Off' : 'Ramping';
+  out['MAG.ENERGY'] = fieldEnergy(mag.B);
+  out['MAG.DUMPING'] = mag.dumping;
+  out['MAG.QUENCH'] = mag.quench >= 0;
+  const tmax = Math.max(...mag.coilT);
+  out['MAG.T.MAX'] = tmax;
+  out['MAG.T.HOTTEST'] = mag.coilT.indexOf(tmax) + 1;
+  out['MAG.TCS'] = coilTcs(mag.B);
+  out['MAG.MARGIN'] = coilTcs(mag.B) - tmax;
+  mag.coilT.forEach((t, i) => (out[`MAG.T.${i + 1}`] = t));
+  out['CRYO.HE.T'] = mag.heT;
+  out['CRYO.LOAD'] = mag.load;
+  out['CRYO.CAPACITY'] = mag.capacity;
+  const h = m.heat;
+  out['HEAT.ECRH.ACT'] = h.ecrh;
+  out['HEAT.NBI.ACT'] = h.nbiP;
+  out['HEAT.ECRH.AVAIL'] = h.gyro.filter((u) => u.state === 'on').length * GYRO_MW;
+  out['HEAT.NBI.AVAIL'] = h.nbi.filter((u) => u.state === 'on').length * NBI_MW;
+  out['HEAT.WALLPLUG'] = h.ecrh / ECRH_EFFICIENCY + h.nbiP / NBI_EFFICIENCY;
+  out['HEAT.TRIPPED'] = [...h.gyro, ...h.nbi].filter((u) => u.state === 'trip').length;
+  const label = { off: 'OFF', on: 'ON', trip: 'TRIP', restart: 'RESTART' } as const;
+  h.gyro.forEach((u, i) => {
+    out[`GYRO.${i + 1}.P`] = u.p;
+    out[`GYRO.${i + 1}.STATE`] = label[u.state];
+  });
+  h.nbi.forEach((u, i) => {
+    out[`NBI.${i + 1}.P`] = u.p;
+    out[`NBI.${i + 1}.STATE`] = label[u.state];
+  });
+  const d = m.div;
+  out['DIV.Q'] = d.q;
+  out['DIV.FRAD'] = d.frad * 100;
+  out['DIV.DETACHED'] = s.mode !== 'none' && d.frad > 0.97;
+  out['DIV.T'] = d.T;
+  out['DIV.TPEAK'] = d.peak;
+  out['ELM.FREQ'] = d.elmFreq;
+  out['ELM.SPIKE'] = d.elmSpike;
+  out['DIV.LIFE'] = Math.max(0, 100 - d.used);
+}
+
+/** One plant step: the machine ahead of the plasma, the plasma, then the machine's response. */
+export function stepFusion(s: FusionState, inputs: Readonly<InputValues>, dt: number, ctx: StepContext): void {
+  // Saves from before stage 2 have no machine: give them one at field.
+  if (!s.m) s.m = newMachine(true);
+  if (s.damaged) {
+    s.time += dt;
+    return;
+  }
+  stepMachineBefore(s.m, inputs, dt, ctx);
+  stepPlasma(s, inputs, dt, ctx);
+  if (s.damaged) return;
+  const damage = stepMachineAfter(s.m, { on: s.mode !== 'none', hmode: s.mode === 'H', pfus: s.d.pfus, ploss: s.d.ploss, W: s.W, fImp: s.fImp }, inputs, dt, ctx);
+  if (damage) {
+    s.damaged = damage;
+    ctx.emit({ kind: 'message', text: `MACHINE DAMAGED: ${damage}` });
+    ctx.emit({ kind: 'slowdown', reason: 'Machine damaged' });
+  }
 }
 
 export function createFusionModel(): PlantModel<FusionState> {
@@ -188,7 +314,7 @@ export function createFusionModel(): PlantModel<FusionState> {
     defaultInitialCondition: 'hot-standby',
     init: (ic) => fusionInit(ic),
     initInputs: (ic) => defaultInputs(ic),
-    step: stepPlasma,
+    step: stepFusion,
     read: readFusion,
   };
 }

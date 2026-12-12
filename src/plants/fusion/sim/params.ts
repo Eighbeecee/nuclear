@@ -35,8 +35,8 @@ export const PFUS_RATED = 2000;
  * factor (peaked profiles burn more than flat ones).
  */
 export const PEAKING = 2.0;
-/** Confinement multiplier on the IPB98(y,2) scaling in H-mode (an advanced scenario) and in L-mode. */
-export const H_FACTOR_H = 1.4;
+/** Confinement multiplier on the IPB98(y,2) scaling in H-mode (an advanced scenario; 1.40 with the RMP coils on) and in L-mode. */
+export const H_FACTOR_H = 1.47;
 export const H_FACTOR_L = 0.55;
 /** H-mode ends below this fraction of the L–H threshold (hysteresis). */
 export const HL_FRACTION = 0.75;
@@ -103,3 +103,55 @@ export const WALL_DAMAGE_MITIGATED = 0.05;
 export const WALL_DAMAGE_UNMITIGATED = 1.5;
 /** An unmitigated disruption above this current, MA, makes a runaway-electron beam that burns through the wall. */
 export const RUNAWAY_BURN_THROUGH_IP = 8;
+
+// ---------------------------------------------------------------- the machine (stage 2)
+
+/** Toroidal field coils, and the field's ramp rate when energising or de-energising, T/s (leap: minutes, not hours). */
+export const TF_COILS = 16;
+export const TF_RAMP = 0.02;
+/** Stored magnetic energy at full field, GJ, and the dump resistors' discharge time constant, s. */
+export const TF_ENERGY = 40;
+export const TF_DUMP_TAU = 15;
+/** The plasma needs the field within 1 % of full; below 97 % it must end. */
+export const FIELD_READY = 0.99;
+export const FIELD_LOST = 0.97;
+/** Coil operating temperature, the helium supply's floor, and the current-sharing temperature at full field, K (leap: HTS margins). */
+export const COIL_T_NOMINAL = 20;
+export const HE_T_MIN = 18;
+export const COIL_T_CS = 32;
+/** Coil heat capacity (kJ/K), conductance to the helium (kW/K), and the helium loop's heat capacity (kJ/K). */
+export const COIL_C = 37.5;
+export const COIL_H = 0.625;
+export const HE_C = 300;
+/** Heat into the coils: static total (kW) and nuclear, per 100 MW of fusion power (kW), shared unevenly by port shielding. */
+export const COIL_STATIC = 5;
+export const COIL_NUCLEAR_PER_100MW = 1;
+/** Two refrigerator trains, each removing this much at 20 K, kW. */
+export const CRYO_TRAIN = 15;
+/** A coil past its current-sharing temperature quenches; without protection it burns through in this time, s. */
+export const QUENCH_BURN_TIME = 5;
+
+/** Heating: 8 gyrotrons of 5 MW and 2 neutral-beam injectors of 10 MW, with their wall-plug efficiencies. */
+export const GYROTRONS = 8;
+export const GYRO_MW = 5;
+export const NBI_UNITS = 2;
+export const NBI_MW = 10;
+export const ECRH_EFFICIENCY = 0.5;
+export const NBI_EFFICIENCY = 0.35;
+/** Units above 90 % of rating trip now and then (mean hours between trips), and need this long to restart after a reset, s. */
+export const GYRO_MTBT_H = 8;
+export const NBI_MTBT_H = 12;
+export const HEAT_RESTART = 30;
+
+/** Divertor: wetted area (m²), tile temperature with no load (°C), °C per MW/m², time constant (s). */
+export const DIV_AREA = 3;
+export const DIV_T0 = 150;
+export const DIV_T_PER_MWM2 = 80;
+export const DIV_TAU = 5;
+/** Tungsten's limits: alarm, damage (erosion counts), and protection termination after 2 s above, °C. */
+export const DIV_T_ALARM = 1000;
+export const DIV_T_DAMAGE = 1200;
+export const DIV_T_TRIP = 1500;
+/** ELMs: each dumps this fraction of the stored energy; RMP coils suppress them at this cost to confinement. */
+export const ELM_FRACTION = 0.05;
+export const RMP_CONFINEMENT = 0.95;

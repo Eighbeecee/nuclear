@@ -17,6 +17,7 @@ function plant(ic: Parameters<SimEngine<FusionState>['reset']>[0] = 'power-100')
       const r = e.advance(0.05);
       for (const ev of r.events) if (ev.kind === 'message') messages.push(ev.text);
     }
+    for (const id of Object.keys(held)) e.setInput(id, false);
   };
   const set = (id: string, v: number | boolean) => e.setInput(id, v);
   return { e, tag, num, run, set, messages, s: () => e.state as FusionState };
