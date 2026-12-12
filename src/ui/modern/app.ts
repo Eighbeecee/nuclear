@@ -33,6 +33,8 @@ interface Prefs {
   span?: number;
   /** Show advisor hints (default on). */
   advisor?: boolean;
+  /** Pause on a trip or a new priority 1–2 alarm (default on). */
+  autoPause?: boolean;
 }
 /** The screen shown in this window (per window, so each monitor keeps its own). */
 function windowScreen(): string | undefined {
@@ -262,6 +264,34 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   volume.oninput = () => sound.setVolume(Number(volume.value));
   volume.onchange = () => sound.preview('alert');
   const advisorToggle = h('label', { className: 'hdr-check', title: 'Contextual hints when the plant needs attention (H)' }, advisorBox, 'Advisor hints');
+  // Auto-pause: stop the clock when something needs the operator, so a scenario can be followed at 1×.
+  let autoPause = loadPrefs().autoPause ?? true;
+  const autoPauseBox = h('input', { type: 'checkbox', checked: autoPause });
+  autoPauseBox.onchange = () => {
+    autoPause = autoPauseBox.checked;
+    savePrefs({ ...loadPrefs(), autoPause });
+  };
+  const autoPauseToggle = h('label', { className: 'hdr-check', title: 'Pause on a trip, a disruption, the end of a scenario, or a new priority 1 or 2 alarm' }, autoPauseBox, 'Auto-pause');
+  let prevAlerts = -1;
+  let prevTime = 0;
+  let lastAutoPause = -Infinity;
+  /** Pause for the operator (not in a crew session unless this window runs the clock). */
+  const checkAutoPause = (f: Frame) => {
+    const alerts = Number(f.tags['ALARM.ALERT.P1'] ?? 0) + Number(f.tags['ALARM.ALERT.P2'] ?? 0);
+    // A restart (time going back) sets a new baseline: alarms a starting state already has are not news.
+    const newAlarm = prevAlerts >= 0 && f.simTime >= prevTime && alerts > prevAlerts;
+    prevAlerts = alerts;
+    prevTime = f.simTime;
+    if (f.simTime < lastAutoPause) lastAutoPause = -Infinity;
+    if (!autoPause || f.paused || (crew && !crew.supervisor)) return;
+    const slow = f.events.find((e) => e.kind === 'slowdown');
+    // After a pause, give the operator 10 s before alarms pause again: an alarm flood would otherwise stop the clock every frame.
+    const reason = slow?.kind === 'slowdown' ? slow.reason : newAlarm && f.simTime - lastAutoPause > 10 ? 'new alarm' : undefined;
+    if (!reason) return;
+    lastAutoPause = f.simTime;
+    client.setPaused(true);
+    log(`Auto-paused — ${reason}. Resume with Space.`, 'warn', f.simTime);
+  };
   const hornToggle = h(
     'div',
     { className: 'hdr-sound' },
@@ -327,6 +357,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
       switchPlant,
       h('hr'),
       advisorToggle,
+      autoPauseToggle,
       hornToggle,
       button('Keyboard shortcuts (?)', () => help.toggle(true)),
     ),
@@ -620,6 +651,7 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
         log(e.text, kind, f.simTime);
       }
     }
+    checkAutoPause(f);
     catastrophe?.update(f);
     // A minimised or background window skips drawing; sounds still follow the alarms.
     updateSound(f.tags);

@@ -19,6 +19,7 @@ Run a plant alone, or as a crew with people on other computers. The opening scre
 - **Two themes per window:** a modern HMI, or a 1970s analog control board (needle dials, edgewise meters, bat-handle switches, rotary selectors, guarded pushbuttons, backlit annunciators, paper strip charts). Switch with `T` or **Plant → Switch to retro panel**.
 - **Several monitors:** **Plant → ⧉ New window** opens another window on the same running plant (SharedWorker).
 - **Tutorials, scenarios, faults and grid mode**, an **advisor** with contextual hints, **alarm sounds**, quick save and file save.
+- **Auto-pause** (on by default, **Plant ▾**): the clock stops on a trip, a disruption, the end of a scenario, or a new priority 1 or 2 alarm, so a scenario can be followed at any speed. Space resumes; alarms do not pause it again for 10 simulated seconds. In a crew session it acts only in the window that runs the clock.
 - **Shared sessions** for a crew on different networks (below).
 - **The end of a run:** when the core melts (Unit 1: fuel centreline at 2800 °C, or cladding at 1200 °C) or the reactor is destroyed (Unit 2: more channels ruptured than the reactor space can vent), the screen fades to black and states the failure, its cause and the plant time. You can then restart, load the quick save, or look back at the plant.
 
@@ -32,7 +33,7 @@ The site opens on a choice of plant, with **Continue** for the last one used, it
 | `?plant=rbmk&core=1986` | Unit 2 with that core (`1986` or `upgrade`), rebuilt if it has the other |
 | `?join=ABCD-EFGH` | The join screen for a room code |
 | `?join` | The join screen (room code or invitation code) |
-| `?plant=grid&desk=u1` | The grid control centre at a desk (`grid`, `u1`, `u2`) |
+| `?plant=grid&desk=u1` | The grid control centre at a desk (`grid`, `u1`, `u2`, `u3`) |
 | `?plant=…&debug` | The bare developer panel |
 
 **Plant ▾ → ⌂ Switch plant…** returns to the opening screen. Saves, settings and quick saves are kept per plant. Importing a save of the other plant offers to switch to it and loads it there.
