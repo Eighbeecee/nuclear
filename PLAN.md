@@ -2,9 +2,9 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0–C4 are complete; C5 (Reactor school) is under way (what each has done is under its milestone below).
+**Progress:** C0–C5 are complete (what each has done is under its milestone below). C6, a fusion plant, is planned.
 
-## Milestones: one combined simulator, crew features, and a course (C0–C5)
+## Milestones: one combined simulator, crew features, a course, and a fusion plant (C0–C6)
 
 | # | Milestone | Outcome |
 |---|---|---|
@@ -14,6 +14,7 @@ Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their 
 | C3 | Instructor mode | Hidden malfunctions and instrument failures, triggers, backtrack, lesson plans, grading and a debrief timeline |
 | C4 | Grid dispatcher | A grid control centre that balances frequency across both units and other generators, as a crew role |
 | C5 | Reactor school | A course on how reactors work, taught through what the two plants share and where they differ, ending at the controls |
+| C6 | Unit 3: a fusion plant | A futuristic burning-plasma tokamak with a screen-based control room, on the same framework as Units 1 and 2 |
 
 C0 comes first: C1–C3 would otherwise be built twice, and C4 needs both plants in one app.
 
@@ -502,8 +503,183 @@ A fourth entry on the opening screen, **Reactor school**, for someone who has ne
 
 C5 is complete.
 
+### C6: Unit 3, a fusion plant
+
+A third unit, set a few decades ahead: a compact tokamak burning deuterium and tritium and selling electricity to the same grid. It runs on the same engine, shell, alarms, procedures, instructor station, crew sessions, tutorials and scenarios as Units 1 and 2. Its physics is a zero-dimensional plasma with a few profile factors, about as detailed as the other units' point kinetics. Where real fusion physics is unknown or too fast to simulate, the model takes a stated leap (listed below) so that it can be operated, and still behaves like a tokamak for the reasons a tokamak does.
+
+**The machine (fictional, plausible for about 2060).**
+- **Tokamak:** major radius 4 m, aspect ratio 3, elongation 1.8, a single-null divertor at the bottom.
+- **Magnets:** 16 high-temperature superconducting toroidal-field coils at 20 K giving 6 T on axis, a central solenoid, and 6 poloidal-field coils.
+- **Power:**
+  - 2000 MW of fusion power at full burn: 400 MW in alpha particles heating the plasma, 1600 MW in neutrons;
+  - 60 MW of external heating and current drive: 8 gyrotrons and 2 neutral beams;
+  - Q ≈ 30.
+- **Blanket:** lithium–lead, breeding tritium (ratio about 1.1) and multiplying the neutron energy by about 1.15. It is cooled by helium at 8 MPa, 400 °C in and 600 °C out.
+- **Power conversion:** a supercritical-CO₂ Brayton cycle, 2400 MW of heat, about 1000 MWe gross.
+- **Recirculating power:** cryoplant, heating wall-plug, pumps and tritium plant, about 300 MW. That leaves about 700 MWe net, so the unit is the same size on the grid as the other two.
+
+**Model (`src/plants/fusion/sim`).** One `PlantModel` stepping at 0.05 s, with sub-steps where the plasma needs them.
+
+*The plasma:*
+- **State:** ion and electron temperature, density, the deuterium–tritium mix, helium ash, impurity content (Zeff), plasma current, stored energy, the vertical position and its velocity, and the confinement mode (L or H).
+- **Fusion power:** n_D n_T ⟨σv⟩(T) E V, using the Bosch–Hale fit for ⟨σv⟩ and a peaking factor for the profile.
+- **Power balance:**
+  - dW/dt = P_α + P_aux + P_ohm − P_rad − W/τ_E;
+  - radiation is bremsstrahlung, impurity line radiation and synchrotron;
+  - τ_E follows the IPB98(y,2) scaling, times an H-factor of 1 in H-mode and about 0.5 in L-mode.
+- **The L–H transition:** at the Martin threshold power, with hysteresis. H-mode brings ELMs, periodic bursts of heat onto the divertor that pellet pacing or resonant magnetic perturbation (RMP) coils can suppress.
+- **Particles:**
+  - fuelling by gas puffing and pellets, removed by the pumps;
+  - the helium ash is held about five times longer than the energy, and it chokes the burn if not pumped out;
+  - neon or nitrogen seeding radiates power before it reaches the divertor.
+- **Limits, from the operating envelope:**
+  - the Greenwald density limit;
+  - the Troyon beta limit (β_N);
+  - q95 above 3;
+  - a radiation-collapse limit;
+  - the vertical-stability growth rate.
+  
+  Near a limit, a *disruptivity* index rises; past one, the plasma disrupts.
+- **Disruptions:**
+  - a thermal quench (stored energy dumped onto the wall in milliseconds);
+  - a current quench with halo currents and forces on the vessel;
+  - runaway electrons if the quench is unmitigated.
+  
+  Mitigation by shattered-pellet injection (automatic or by hand) spreads the energy and suppresses runaways. Each disruption costs first-wall and divertor life.
+- **Current drive:**
+  - steady-state operation needs the plasma current carried by the bootstrap current (rising with β_p) plus electron-cyclotron and beam current drive;
+  - whatever they don't carry is drawn from the central solenoid's flux budget, in volt-seconds;
+  - when the solenoid's flux runs out, the plasma must be ramped down. This is the fusion equivalent of xenon: a slow budget the crew must manage.
+
+*Plant systems:*
+- **Divertor:** heat flux = power across the separatrix ÷ wetted area. Tile temperatures follow a thermal node; detachment by seeding cuts the flux, and too much seeding collapses the plasma.
+- **Magnets:**
+  - each coil's temperature and margin to quench;
+  - nuclear heating that rises with fusion power;
+  - a cryoplant with a fixed cooling capacity.
+  
+  Quench detection and protection discharge a coil's energy (about 40 GJ in all) into dump resistors, which also ends the plasma.
+- **Heating:** gyrotrons and neutral beams, each of which can trip, with their wall-plug efficiency counting as recirculating power.
+- **Fuel cycle:** tritium bred in the blanket, extracted at some rate, stored in beds and burned in the plasma. The plant's inventory is a budget, and running low limits the burn.
+- **Heat to the grid:**
+  - blanket and divertor helium loops, heat exchangers, and the CO₂ Brayton turbine-generator;
+  - the turbine reuses the shared governor, droop and grid coupling from C4;
+  - a small decay-heat model of the activated structure, using the existing decay-heat machinery.
+- **Automatic control** (each in automatic or manual, like Unit 2's regulators): plasma position and shape, density, burn (fusion power held by the fuel mix and the heating), divertor detachment, and the current profile.
+- **Protection:**
+  - the plasma termination system (fast shutdown by massive injection);
+  - magnet quench protection;
+  - cryoplant and vacuum trips;
+  - blanket coolant leaks into the vessel;
+  - tritium confinement.
+
+*Leaps taken, so the plant can be run:*
+- Millisecond events (the thermal quench, the vertical instability, ELMs) are event models with their own sub-steps, not resolved physics.
+- One temperature profile shape. The current profile is lumped into the bootstrap fraction and the internal inductance.
+- Times are compressed where they would make a shift tedious: magnet energising, pump-down and cool-down take minutes, not days.
+- The disruption triggers are deterministic functions of the limits, with a warning index in front of them, so a careful crew can always avoid them.
+- Material damage is a "life used" budget, not a stress model.
+
+*The worst case.* A fusion plasma cannot run away the way a fission core can: lose control and it goes out in milliseconds. The end-of-run screen (C5's fade to black) is therefore kept for machine-destroying events:
+- an unmitigated disruption at full current whose runaway-electron beam burns through the first wall and floods the vessel;
+- or a magnet quench without protection, damaging a coil.
+
+The school chapter says plainly why fusion's worst case is a broken machine rather than a meltdown, and also where the tritium inventory matters.
+
+**Operation.** The standard starting states map onto the plant:
+
+| Starting state | Fusion plant |
+|---|---|
+| Cold shutdown | Vessel under vacuum, magnets cold and not energised |
+| Hot standby | Magnets at field, heating ready, no plasma |
+| Low power | L-mode plasma on flat-top with heating only, no burn |
+| Half power / full power | A burning H-mode plasma at 1000 or 2000 MW of fusion power |
+
+Labels become per plant: `PlantDef.icLabels` overrides `INITIAL_CONDITION_LABELS`.
+
+A start-up runs through these steps:
+- energise the field coils and precharge the solenoid;
+- prefill the gas, then break the gas down into plasma with gyrotron assist;
+- ramp the current up at a limited rate;
+- heat the plasma through the L–H transition;
+- raise the density and the tritium fraction until alpha heating takes over;
+- hand over to burn control.
+
+The ramp-down reverses it, ending in a soft landing, because a hard stop is a disruption.
+
+**The control room.** Its own theme, *Glass*: still a control room of fixed panels, readouts, switches and alarm tiles, but on screens.
+- **Look:** dark blue-black glass panels with corner brackets and thin vector graphics; tabular numerals; cyan for normal, amber for caution and magenta for alarms; arc and segmented gauges, and sparkline strips under key values.
+- **Built from:** the shared layout, widgets and annunciator, restyled by theme tokens (a `theme-glass` class, like `theme-retro`). The old-style panels stay available with T as the modern theme; a retro look is not planned for Unit 3.
+- **New widgets:**
+  - **Plasma cross-section:** the vessel's poloidal section with the live plasma shape, separatrix and X-point. The plasma glows with its temperature, moves with its vertical position, and lights the divertor strike points with their heat flux.
+  - **Operating envelope:** β_N against q95 and density against the Greenwald limit, with the operating point, the limit lines and the disruptivity shading.
+  - **Power flow:** from wall plug to heating, fusion, blanket, turbine and grid, with the recirculating power.
+  - **Magnet ring:** the 16 field coils with temperature and quench margin.
+  - **Heating bank:** gyrotron and beam tiles with power, state and trip.
+  - **Tritium ledger:** bred, burned, stored and days left.
+  - **Shot sequencer:** the start-up and ramp-down as a timeline, with holds, readiness checks and a countdown.
+  - **Divertor heat strip.**
+- **Screens:**
+  1. Overview
+  2. Plasma
+  3. Magnets & cryo
+  4. Heating & current drive
+  5. Fuel cycle
+  6. Blanket & power conversion
+  7. Protection
+  8. Trends
+  9. Learn & scenarios
+  
+  Then Procedures and Grid, as on the other units.
+
+**Content**, in the same forms as Units 1 and 2:
+- **Alarms:** priorities, and a first-out group for plasma terminations and magnet trips. A disruption floods the alarms like a reactor trip.
+- **Procedures:** start-up, ramp-down, a disruption or plasma termination, a magnet quench, a loss of blanket coolant, and a tritium plant outage.
+- **Tutorials:**
+  1. Vessel and magnets.
+  2. First plasma.
+  3. H-mode.
+  4. Igniting the burn.
+  5. A soft landing.
+- **Scenarios:**
+  - a gyrotron trip at full burn;
+  - a vertical displacement event;
+  - an ELM crash on a hot divertor;
+  - the solenoid's flux running out;
+  - creeping towards the density limit;
+  - a magnet quench;
+  - a blanket coolant leak;
+  - a grid frequency dip;
+  - plus a historical-style "first burn" challenge.
+- **Faults and instructor events**, in the same form as the other units. The advisor gets plasma rules.
+- **Grid:** Unit 3 joins the grid control centre as a third unit desk (a later stage, after C4's composite model takes a third member).
+- **School:** chapter 12, "Fusion: the other reaction". It covers binding energy, why deuterium–tritium, the Lawson criterion and Q, confinement, and why fusion's failure modes differ. Its bench is a 0-D burn: heat a plasma and find ignition.
+
+**Tests:**
+- **Physics checks:**
+  - Bosch–Hale ⟨σv⟩ against its tabulated values;
+  - the power balance settling at the design point (2000 MW, Q ≈ 30);
+  - the ignition curve and the L–H hysteresis;
+  - each limit leading to a disruption, and mitigation preventing runaways;
+  - quench protection dumping the stored energy;
+  - the tritium balance closing over a day.
+- **Content:** playthroughs of every tutorial; the layout's references against the tags; save, load and backtrack; e2e session for Unit 3.
+
+**Stages:**
+1. **The plasma.** The 0-D model, limits, disruptions, current drive, and the first Glass screens: Overview and Plasma, with the cross-section and the envelope.
+2. **The machine.** Magnets and cryo, heating, the divertor, protection, and their screens.
+3. **The plant.** Fuel cycle, blanket and power conversion, the turbine on the shared grid coupling, the power-flow screen, and the start-menu card.
+4. **Content.** Alarms, procedures, tutorials, scenarios, faults, advisor, instructor events, and the end-of-run screen.
+5. **Joining the rest.** A third desk at the grid control centre, the school's chapter 12, and the docs.
+
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).
 2. **Keep the RBMK's git history:** yes, through a subtree merge (done in C0).
 3. **Frequency on the shared grid** (C4): per-unit (decided and built). Each unit shows its own rpm (rated speed × grid frequency per unit), and each scenario chooses 50 or 60 Hz.
 4. **The order of C1–C3:** as listed (the default unless changed). Alarm handling is the smallest and makes procedures and grading better; instructor mode builds on both.
+5. **Unit 3 (C6), still open:**
+   - the machine: a tokamak (planned) or a stellarator;
+   - steady state with a solenoid flux budget (planned) or pulsed operation;
+   - its themes: Glass and modern (planned), or Glass only;
+   - joining the grid control centre (stage 5);
+   - the school chapter (stage 5).
