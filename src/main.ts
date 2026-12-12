@@ -57,7 +57,7 @@ async function usePlant(info: PlantInfo): Promise<void> {
 }
 
 /** The plant interface a desk shows: a unit desk is that unit's own interface. */
-const deskPlant = (desk: Desk): PlantInfo => plantInfo(desk === 'u1' ? 'pwr' : desk === 'u2' ? 'rbmk' : 'grid')!;
+const deskPlant = (desk: Desk): PlantInfo => plantInfo(({ u1: 'pwr', u2: 'rbmk', u3: 'fusion', grid: 'grid' } as const)[desk])!;
 
 /** Rebuild Unit 2 with `core` ('upgrade' or '1986') unless it already has it; it restarts at its present starting state. */
 function applyCore(client: SimClient, core: string): void {
@@ -90,7 +90,7 @@ async function startPlant(info: PlantInfo): Promise<void> {
 }
 
 /**
- * A grid session (C4): both units and the grid in one shared simulation. This
+ * A grid session (C4): the units and the grid in one shared simulation. This
  * window sits at one desk; moving to another keeps the simulation running
  * (the shared worker holds it while any window is open).
  */

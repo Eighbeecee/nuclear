@@ -87,7 +87,7 @@ export function tutorialsDone(storage: string): Set<string> {
   }
 }
 
-export const STORAGE: Record<string, string> = { pwr: 'unit1', rbmk: 'unit2', grid: 'grid' };
+export const STORAGE: Record<string, string> = { pwr: 'unit1', rbmk: 'unit2', fusion: 'unit3', grid: 'grid' };
 
 /** Whether a bridge is done: marked by hand, or its tutorial completed on the plant. */
 export function bridgeDone(c: ChapterProgress, b: Chapter['bridges'][number]): boolean {

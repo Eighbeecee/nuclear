@@ -1,9 +1,9 @@
 /**
- * The grid control centre's simulation (C4): both units and the grid in one
+ * The grid control centre's simulation (C4): the units and the grid in one
  * model, stepped together.
  *
- * - Unit 1 (PWR) and Unit 2 (RBMK) run their full models. Their tags and
- *   controls carry a prefix (`U1.`, `U2.`), their commands too (`u1.`, `u2.`),
+ * - Unit 1 (PWR), Unit 2 (RBMK) and Unit 3 (fusion) run their full models.
+ *   Their tags and controls carry a prefix (`U1.`…), their commands too (`u1.`…),
  *   and each unit's interface reaches them through a desk view that removes
  *   it again, so the unit desks are the plants' own screens.
  * - Every step the grid's frequency goes to the units' turbines (speed and
@@ -11,9 +11,11 @@
  *   real plant tripping.
  * - The dispatcher's orders reach a unit's crew; an automatic crew can follow
  *   them instead (Unit 1 by its turbine load setpoint, Unit 2 by its reactor
- *   power setpoint).
+ *   power setpoint, Unit 3 by its fusion power setpoint).
+ * - Unit 3 came with a flat 800 MW industrial load, so the rest of the area
+ *   balances as it did with two units.
  *
- * Commands: `u1.*` and `u2.*` go to the units; `sys.*` to the grid (see
+ * Commands: `u1.*`, `u2.*` and `u3.*` go to the units; `sys.*` to the grid (see
  * `gridCommand`), plus `sys.scenario.start` { id } and `sys.scenario.stop`.
  */
 import type { InitialCondition, InputDef, InputValues, PlantModel, SimEvent, StepContext, TagDef, TagValues } from '../../../engine/types';
@@ -21,7 +23,7 @@ import { withInstructor } from '../../../sim/instructor/instructor';
 import { currentOrder, dayClock, gridCommand, hourOf, newGrid, renewables, stepGrid } from '../../../sim/grid/grid';
 import { GENS, profileLoad, solarForecast, windForecast } from '../../../sim/grid/fleet';
 import { endScenario, GRID_SCENARIOS, scenarioEvents } from '../../../sim/grid/scenarios';
-import type { GridState, UnitLink } from '../../../sim/grid/types';
+import { GRID_UNITS, type GridState, type GridUnitId, type UnitLink } from '../../../sim/grid/types';
 import { newTutorialRun, stepTutorial, tutorialNavigate, tutorialSummary, type TutorialRun } from '../../../sim/game/tutorial';
 import type { GameDefs } from '../../../sim/game/types';
 import { GRID_TUTORIALS } from './tutorial';
@@ -32,14 +34,23 @@ import { RBMK_INSTRUCTOR } from '../../rbmk/instructor';
 import { setpointForMWe } from '../../rbmk/sim/grid';
 import { createUnit2Model, UNIT2_INITIAL_CONDITIONS } from '../../rbmk/sim/index';
 import type { Unit2State } from '../../rbmk/sim/state';
+import { FUSION_INSTRUCTOR } from '../../fusion/instructor';
+import { FUSION_PER_MWE } from '../../fusion/sim/grid';
+import { createFusionModel, FUSION_INITIAL_CONDITIONS } from '../../fusion/sim/index';
+import type { FusionState } from '../../fusion/sim/plasma';
+import { DENS_BURN } from '../../fusion/sim/plasma';
 
 export const SYSTEM_MODEL_ID = 'grid-system';
 
-export type UnitId = 'u1' | 'u2';
+export type UnitId = GridUnitId;
+
+/** The flat load that came with Unit 3, MW. */
+export const UNIT3_BASE_LOAD = 800;
 
 export interface SystemState {
   u1: Unit1State;
   u2: Unit2State;
+  u3: FusionState;
   sys: GridState;
   /** The dispatcher's tutorial in progress. */
   game?: { tutorial: TutorialRun | null };
@@ -103,9 +114,11 @@ export const SYS_TAGS: TagDef[] = [
   { id: 'SYS.CLOCK', label: 'Time of day', group: 'Grid' },
   { id: 'SYS.U1.MWE', label: 'Unit 1 output', group: 'Grid', unit: 'MW', precision: 0, min: 0, max: 1100 },
   { id: 'SYS.U2.MWE', label: 'Unit 2 output', group: 'Grid', unit: 'MW', precision: 0, min: 0, max: 1100 },
+  { id: 'SYS.U3.MWE', label: 'Unit 3 output', group: 'Grid', unit: 'MW', precision: 0, min: 0, max: 1100 },
   { id: 'SYS.STATE', label: 'Grid state (JSON)', group: 'Grid' },
   { id: 'SYS.ORDER.U1', label: 'Unit 1 order (JSON)', group: 'Grid' },
   { id: 'SYS.ORDER.U2', label: 'Unit 2 order (JSON)', group: 'Grid' },
+  { id: 'SYS.ORDER.U3', label: 'Unit 3 order (JSON)', group: 'Grid' },
   { id: 'TUT.STATE', label: 'Tutorial progress (JSON)', group: 'Tutorial' },
 ];
 
@@ -113,17 +126,19 @@ export const SYS_INPUTS: InputDef[] = [
   { id: 'SYS.AGC', label: 'Automatic generation control', group: 'Dispatch', kind: 'switch', default: true },
   { id: 'SYS.U1.AUTO', label: 'Unit 1 automatic crew', group: 'Dispatch', kind: 'switch', default: true },
   { id: 'SYS.U2.AUTO', label: 'Unit 2 automatic crew', group: 'Dispatch', kind: 'switch', default: true },
+  { id: 'SYS.U3.AUTO', label: 'Unit 3 automatic crew', group: 'Dispatch', kind: 'switch', default: true },
 ];
 
-/** Initial conditions both units offer. */
-const SYSTEM_ICS = UNIT1_INITIAL_CONDITIONS.filter((ic) => (UNIT2_INITIAL_CONDITIONS as readonly string[]).includes(ic)) as InitialCondition[];
+/** Initial conditions every unit offers. */
+const SYSTEM_ICS = UNIT1_INITIAL_CONDITIONS.filter((ic) => (UNIT2_INITIAL_CONDITIONS as readonly string[]).includes(ic) && (FUSION_INITIAL_CONDITIONS as readonly string[]).includes(ic)) as InitialCondition[];
 
-/** Largest time scale with both plants running. */
+/** Largest time scale with all the plants running. */
 export const SYSTEM_MAX_SCALE = 20;
 
 export function createSystemModel(): PlantModel<SystemState> & { units: Record<UnitId, UnitMeta> } {
   const m1 = withInstructor(createUnit1Model(), PWR_INSTRUCTOR);
   const m2 = withInstructor(createUnit2Model(), RBMK_INSTRUCTOR);
+  const m3 = withInstructor(createFusionModel(), FUSION_INSTRUCTOR);
   const u1: UnitAdapter<Unit1State> = {
     id: 'u1',
     label: 'Unit 1',
@@ -152,8 +167,24 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
       inputs['REG.SP'] = setpointForMWe(target);
     },
   };
-  const adapters = [u1, u2] as const;
-  const stateOf = (s: SystemState, a: UnitAdapter<unknown>) => (a.id === 'u1' ? s.u1 : s.u2) as unknown;
+  const u3: UnitAdapter<FusionState> = {
+    id: 'u3',
+    label: 'Unit 3',
+    tagPrefix: 'U3.',
+    cmdPrefix: 'u3.',
+    model: m3,
+    // The Brayton set follows the heat: no governor, so no frequency response (a leap: it rides the grid).
+    turbines: (s) => (s.b ? [s.b.tg] : []),
+    rated: 1058,
+    inertia: 4 * 1100,
+    cost: 6,
+    follow: (inputs, target) => {
+      inputs['DENS.MODE'] = DENS_BURN;
+      inputs['BURN.SP'] = Math.max(0, Math.min(2100, target * FUSION_PER_MWE));
+    },
+  };
+  const adapters = [u1, u2, u3] as const;
+  const stateOf = (s: SystemState, a: UnitAdapter<unknown>) => s[a.id] as unknown;
 
   const prefixed = <T extends TagDef>(defs: readonly T[], a: UnitAdapter<unknown>): T[] => defs.map((d) => ({ ...d, id: a.tagPrefix + d.id, group: `${a.label} · ${d.group}` }));
   const tags: TagDef[] = [...adapters.flatMap((a) => prefixed(a.model.tags, a as UnitAdapter<unknown>)), ...SYS_TAGS];
@@ -176,7 +207,7 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
   const link = (s: SystemState, a: UnitAdapter<unknown>): UnitLink => {
     const ts = a.turbines(stateOf(s, a));
     const on = ts.filter((t) => t.breaker);
-    return { id: a.id, label: a.label, mwe: on.reduce((x, t) => x + Math.max(0, t.mwe), 0), online: on.length > 0, rated: a.rated, inertia: (a.inertia * on.length) / ts.length, cost: a.cost };
+    return { id: a.id, label: a.label, mwe: on.reduce((x, t) => x + Math.max(0, t.mwe), 0), online: on.length > 0, rated: a.rated, inertia: ts.length ? (a.inertia * on.length) / ts.length : 0, cost: a.cost };
   };
   const unitCtx = (ctx: StepContext, a: UnitAdapter<unknown>): StepContext => ({
     simTime: ctx.simTime,
@@ -184,21 +215,20 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
   });
   const sysEmit = (ctx: StepContext) => (text: string) => ctx.emit({ kind: 'message', text, source: 'sys' });
 
-  const build = (ic: { u1: InitialCondition; u2: InitialCondition }, grid: Parameters<typeof newGrid>[0] = {}): { state: SystemState; inputs: InputValues } => {
-    const s1 = m1.init(ic.u1);
-    const s2 = m2.init(ic.u2);
-    const state = { u1: s1, u2: s2, sys: undefined as unknown as GridState };
+  type Ics = { u1: InitialCondition; u2: InitialCondition; u3?: InitialCondition };
+  const build = (ic: Ics, grid: Parameters<typeof newGrid>[0] = {}): { state: SystemState; inputs: InputValues } => {
+    const state = { u1: m1.init(ic.u1), u2: m2.init(ic.u2), u3: m3.init(ic.u3 ?? ic.u1), sys: undefined as unknown as GridState };
     const links = adapters.map((a) => link(state, a as UnitAdapter<unknown>));
-    state.sys = newGrid({ ...grid, units: links.map((l) => ({ mwe: l.online ? l.mwe : 0, rated: l.rated })) });
+    state.sys = newGrid({ baseLoad: UNIT3_BASE_LOAD, ...grid, units: links.map((l) => ({ mwe: l.online ? l.mwe : 0, rated: l.rated })) });
     const inputs: InputValues = {};
     for (const d of inputs_(ic)) inputs[d[0]] = d[1];
     return { state, inputs };
   };
   /** Default controls for a start: every input's default, then each unit's own for its starting state. */
-  const inputs_ = (ic: { u1: InitialCondition; u2: InitialCondition }): [string, number | boolean][] => {
+  const inputs_ = (ic: Ics): [string, number | boolean][] => {
     const out: [string, number | boolean][] = inputs.map((d) => [d.id, d.default]);
     for (const a of adapters) {
-      const own = (a.model.initInputs?.(ic[a.id]) ?? {}) as InputValues;
+      const own = (a.model.initInputs?.(ic[a.id] ?? ic.u1) ?? {}) as InputValues;
       for (const [k, v] of Object.entries(own)) out.push([a.tagPrefix + k, v]);
     }
     return out;
@@ -237,17 +267,16 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
     tags,
     inputs,
     initialConditions: SYSTEM_ICS,
-    // A grid needs its units: both start at full power.
+    // A grid needs its units: all start at full power.
     defaultInitialCondition: 'power-100',
     maxTimeScale: SYSTEM_MAX_SCALE,
     units,
-    init: (ic) => build({ u1: ic, u2: ic }).state,
-    initInputs: (ic) => Object.fromEntries(inputs_({ u1: ic, u2: ic })),
+    init: (ic) => build({ u1: ic, u2: ic, u3: ic }).state,
+    initInputs: (ic) => Object.fromEntries(inputs_({ u1: ic, u2: ic, u3: ic })),
     step(s, all, dt, ctx) {
       const sys = s.sys;
       sys.agc.on = Boolean(all['SYS.AGC']);
-      sys.autoCrew.u1 = Boolean(all['SYS.U1.AUTO']);
-      sys.autoCrew.u2 = Boolean(all['SYS.U2.AUTO']);
+      for (const u of GRID_UNITS) sys.autoCrew[u] = Boolean(all[`SYS.${u.toUpperCase()}.AUTO`]);
       const mutable = all as InputValues;
       for (const a of adapters as readonly UnitAdapter<unknown>[]) {
         const us = stateOf(s, a);
@@ -286,8 +315,7 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
         const r = a.model.command?.(stateOf(s, a), own, name.slice(a.cmdPrefix.length), args, unitCtx(ctx, a));
         if (r?.restart) {
           // A unit's own restart (its scenario or tutorial) replaces that unit only.
-          if (a.id === 'u1') s.u1 = r.restart.state as Unit1State;
-          else s.u2 = r.restart.state as Unit2State;
+          (s as unknown as Record<UnitId, unknown>)[a.id] = r.restart.state;
           for (const k of Object.keys(own)) delete own[k];
           Object.assign(own, r.restart.inputs);
         }
@@ -306,7 +334,7 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
       if (name === 'tutorial.start') {
         const def = GRID_TUTORIALS.find((d) => d.id === (args as { id?: string } | undefined)?.id);
         if (!def) throw new Error(`Unknown tutorial: ${String((args as { id?: string } | undefined)?.id)}`);
-        const { state, inputs: inp } = build({ u1: def.ic, u2: def.ic });
+        const { state, inputs: inp } = build({ u1: def.ic, u2: def.ic, u3: def.ic });
         def.setup?.(state, inp);
         state.game = { tutorial: newTutorialRun(tutorialDefs, def.id) };
         ctx.emit({ kind: 'message', text: `Tutorial started: ${def.title}`, source: 'sys' });
@@ -329,8 +357,7 @@ export function createSystemModel(): PlantModel<SystemState> & { units: Record<U
       // Switches the dispatcher also has on the desk follow the command.
       if (name === 'sys.agc') all['SYS.AGC'] = s.sys.agc.on;
       if (name === 'sys.auto') {
-        all['SYS.U1.AUTO'] = s.sys.autoCrew.u1;
-        all['SYS.U2.AUTO'] = s.sys.autoCrew.u2;
+        for (const u of GRID_UNITS) all[`SYS.${u.toUpperCase()}.AUTO`] = s.sys.autoCrew[u];
       }
     },
     extras: () => ({
@@ -370,9 +397,8 @@ function readSystem(s: SystemState, out: TagValues, links: UnitLink[]): void {
   out['SYS.SHED'] = Math.round(Math.min(1, (sys.load.ufls + sys.load.manual) * 0.1 + (1 - sys.load.connected)) * 100);
   out['SYS.DEAD'] = sys.dead;
   out['SYS.CLOCK'] = dayClock(sys);
-  out['SYS.U1.MWE'] = links[0]!.online ? links[0]!.mwe : 0;
-  out['SYS.U2.MWE'] = links[1]!.online ? links[1]!.mwe : 0;
-  for (const u of ['u1', 'u2'] as const) {
+  for (const l of links) out[`SYS.${l.id.toUpperCase()}.MWE`] = l.online ? l.mwe : 0;
+  for (const u of GRID_UNITS) {
     const o = currentOrder(sys, u);
     out[`SYS.ORDER.${u.toUpperCase()}`] = o ? JSON.stringify({ ...o, byClock: dayClock(sys, o.by), auto: sys.autoCrew[u] }) : '';
   }
@@ -380,7 +406,7 @@ function readSystem(s: SystemState, out: TagValues, links: UnitLink[]): void {
   const h0 = hourOf(sys);
   const forecast = Array.from({ length: 25 }, (_, i) => {
     const h = h0 + i * 0.25;
-    return { h, load: profileLoad(h) * sys.load.scale, wind: windForecast(h) * 700, solar: solarForecast(h) * 450 * (1 - sys.weather.cloud) };
+    return { h, load: profileLoad(h) * sys.load.scale + sys.load.base, wind: windForecast(h) * 700, solar: solarForecast(h) * 450 * (1 - sys.weather.cloud) };
   });
   out['SYS.STATE'] = JSON.stringify({
     t: sys.t,

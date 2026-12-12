@@ -1,5 +1,5 @@
 /**
- * Desks in a grid session (C4). The system model carries both units with
+ * Desks in a grid session (C4). The system model carries the units with
  * prefixed tags and controls; a desk view, applied in the window's client,
  * shows one unit as its own plant (the plant's own screens and widgets work
  * unchanged), or the whole system to the dispatcher.
@@ -12,41 +12,41 @@ import type { ClientView } from '../../engine/client';
 import type { Series } from '../../engine/history';
 import type { Frame, ModelMeta, ToSim } from '../../engine/protocol';
 import type { SimEvent, TagValues } from '../../engine/types';
+import { UNIT_LABEL as LABEL, type GridUnitId } from '../../sim/grid/types';
 import type { UnitMeta } from './sim/system';
 
-export type Desk = 'grid' | 'u1' | 'u2';
+export type Desk = 'grid' | GridUnitId;
 
 export const DESKS: { id: Desk; label: string }[] = [
   { id: 'grid', label: 'Dispatcher' },
   { id: 'u1', label: 'Unit 1 (PWR)' },
   { id: 'u2', label: 'Unit 2 (RBMK)' },
+  { id: 'u3', label: 'Unit 3 (fusion)' },
 ];
 
-const LABEL: Record<'u1' | 'u2', string> = { u1: 'Unit 1', u2: 'Unit 2' };
-
 export function isDesk(v: string | null | undefined): v is Desk {
-  return v === 'grid' || v === 'u1' || v === 'u2';
+  return DESKS.some((d) => d.id === v);
 }
 
 /** The dispatcher sees everything, with each unit's messages labelled. */
 function dispatcherView(): ClientView {
   return {
     meta: (m) => m,
-    frame: (f) => (f.events.length ? { ...f, events: f.events.map((e) => (e.kind === 'message' && (e.source === 'u1' || e.source === 'u2') ? { ...e, text: `${LABEL[e.source]}: ${e.text}` } : e)) } : f),
+    frame: (f) => (f.events.length ? { ...f, events: f.events.map((e) => (e.kind === 'message' && e.source && e.source in LABEL ? { ...e, text: `${LABEL[e.source as GridUnitId]}: ${e.text}` } : e)) } : f),
     out: (msg) => msg,
     history: (s) => s,
   };
 }
 
 /** Grid messages a unit's crew hears: those about it, and the ones that matter to everyone. */
-const forUnit = (e: SimEvent, desk: 'u1' | 'u2') =>
+const forUnit = (e: SimEvent, desk: GridUnitId) =>
   e.kind !== 'message' || e.source === desk || (e.source === 'sys' && (e.text.includes(LABEL[desk]) || /COLLAPSE|island|black|energised|Tie-line/i.test(e.text)));
 
 export function deskView(desk: Desk): ClientView {
   if (desk === 'grid') return dispatcherView();
   let unit: UnitMeta | undefined;
-  const P = desk === 'u1' ? 'U1.' : 'U2.';
-  const C = desk === 'u1' ? 'u1.' : 'u2.';
+  const P = `${desk.toUpperCase()}.`;
+  const C = `${desk}.`;
   const strip = <V>(rec: Record<string, V>): Record<string, V> => {
     const out: Record<string, V> = {};
     for (const [k, v] of Object.entries(rec)) if (k.startsWith(P)) out[k.slice(P.length)] = v;

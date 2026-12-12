@@ -15,6 +15,7 @@
  *
  * All benches step together; the reading view shows the one its chapter uses.
  */
+import { newSchool4, readSchool4, SCHOOL4_INPUTS, SCHOOL4_TAGS, stepSchool4, type School4State } from './benches4';
 import type { InputDef, InputValues, PlantModel, TagDef, TagValues } from '../engine/types';
 import { DEFAULT_KINETICS, inhourOmega, kineticsEquilibrium, stepKinetics, type KineticsParams, type KineticsState } from '../plants/pwr/sim/core/kinetics';
 import { BETA_EFF as RBMK_BETA, BETA_I as RBMK_BETA_I, DELAYED_LAMBDA as RBMK_LAMBDA, LAMBDA_PROMPT as RBMK_GEN_TIME } from '../plants/rbmk/sim/params';
@@ -39,7 +40,7 @@ const kineticsFor = (fuel: number): KineticsParams => (fuel === 1 ? UNIT2_KINETI
 /** Above this relative power the kinetics bench stops: the point of the lesson has been made. */
 const KIN_MAX = 1e6;
 
-export interface SchoolState extends Partial<School2State>, Partial<School3State> {
+export interface SchoolState extends Partial<School2State>, Partial<School3State>, Partial<School4State> {
   /** The controls as of the last step (`read` has no inputs of its own). */
   ctl: { k: number; void: number; rho: number };
   chain: { n: number; gen: number; timer: number; prevReset: boolean };
@@ -114,6 +115,7 @@ function newState(): SchoolState {
     kin: { k: kineticsEquilibrium(1), fuel: 0, delayed: true, runaway: false, prevReset: false },
     ...newSchool2(),
     ...newSchool3(),
+    ...newSchool4(),
   };
 }
 
@@ -122,8 +124,8 @@ export function createSchoolModel(): PlantModel<SchoolState> {
     id: SCHOOL_MODEL_ID,
     name: 'Reactor school',
     dt: 0.05,
-    tags: [...SCHOOL_TAGS, ...SCHOOL2_TAGS, ...SCHOOL3_TAGS],
-    inputs: [...SCHOOL_INPUTS, ...SCHOOL2_INPUTS, ...SCHOOL3_INPUTS],
+    tags: [...SCHOOL_TAGS, ...SCHOOL2_TAGS, ...SCHOOL3_TAGS, ...SCHOOL4_TAGS],
+    inputs: [...SCHOOL_INPUTS, ...SCHOOL2_INPUTS, ...SCHOOL3_INPUTS, ...SCHOOL4_INPUTS],
     initialConditions: ['cold-shutdown'],
     defaultInitialCondition: 'cold-shutdown',
     init: () => newState(),
@@ -136,18 +138,21 @@ export function createSchoolModel(): PlantModel<SchoolState> {
       stepSchool2(s as SchoolState & School2State, inputs, dt);
       if (!s.droop || !s.xenon || !s.decay || !s.ctl3) Object.assign(s, newSchool3());
       stepSchool3(s as SchoolState & School3State, inputs, dt);
+      if (!s.burn || !s.ctl4) Object.assign(s, newSchool4());
+      stepSchool4(s as SchoolState & School4State, inputs, dt);
     },
     read(s, out) {
       readSchool(s, out);
       readSchool2((s.feedback && s.ctl2 ? s : { ...s, ...newSchool2() }) as School2State, out);
       readSchool3((s.droop && s.xenon && s.decay && s.ctl3 ? s : { ...s, ...newSchool3() }) as School3State, out);
+      readSchool4((s.burn && s.ctl4 ? s : { ...s, ...newSchool4() }) as School4State, out);
     },
     command(s, _inputs, name) {
       if (name === 'chain.reset') return void (s.chain = newState().chain);
       if (name === 'kin.reset') return void (s.kin = { ...newState().kin, fuel: s.kin.fuel });
       throw new Error(`Unknown command: ${name}`);
     },
-    extras: () => ({ benches: ['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel', 'droop', 'xenon', 'decay'] }),
+    extras: () => ({ benches: ['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel', 'droop', 'xenon', 'decay', 'burn'] }),
   };
 }
 

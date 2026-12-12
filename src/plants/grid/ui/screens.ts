@@ -43,7 +43,7 @@ export const SCREENS: Screen[] = [
         span: 3,
         widgets: [
           { kind: 'trend', title: 'Area control error and tie-line', pens: [{ tag: 'SYS.ACE' }, { tag: 'SYS.TIE' }, { tag: 'SYS.TIE.SCHED' }], unit: 'MW' },
-          { kind: 'trend', title: 'Units', pens: [{ tag: 'SYS.U1.MWE' }, { tag: 'SYS.U2.MWE' }], unit: 'MW', min: 0, max: 1100 },
+          { kind: 'trend', title: 'Units', pens: [{ tag: 'SYS.U1.MWE' }, { tag: 'SYS.U2.MWE' }, { tag: 'SYS.U3.MWE' }], unit: 'MW', min: 0, max: 1100 },
         ],
       },
     ],

@@ -254,7 +254,7 @@ export function mountHome(root: HTMLElement): void {
         'header',
         { className: 'home-head' },
         h('h1', {}, 'Control room'),
-        h('p', {}, 'Two reactor simulators with the same desk, a grid control centre that both feed, and a course on how reactors work. Run a plant alone, or as a crew with people on other computers.'),
+        h('p', {}, 'Two fission reactors and a fusion plant, a grid control centre that all three feed, and a course on how reactors work. Run a plant alone, or as a crew with people on other computers.'),
         last
           ? null
           : h('p', { className: 'home-new' }, 'New here? ', h('a', { href: '?plant=school' }, 'Start with Reactor school →'), ' It teaches the physics behind both plants, then sends you to the controls.'),

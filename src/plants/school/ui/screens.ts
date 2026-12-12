@@ -127,6 +127,26 @@ const BENCH: Record<string, { title: string; widgets: Widget[] }> = {
       { kind: 'lamp', tag: 'XE.CANSTART', on: 'Restart possible', off: 'Iodine pit: no restart' },
     ],
   },
+  burn: {
+    title: 'Bench: light a burn',
+    widgets: [
+      { kind: 'slider', input: 'FB.HEAT.SET' },
+      { kind: 'slider', input: 'FB.DENS.SET' },
+      { kind: 'slider', input: 'FB.TAU.SET' },
+      { kind: 'button', input: 'FB.RESET' },
+      { kind: 'value', tag: 'FB.T', big: true },
+      { kind: 'value', tag: 'FB.PFUS', big: true },
+      { kind: 'lamp', tag: 'FB.IGNITED', on: 'Ignited', off: 'Not ignited' },
+      { kind: 'value', tag: 'FB.Q' },
+      { kind: 'trend', title: 'Alpha heating against the losses', pens: [{ tag: 'FB.PALPHA', label: 'Alpha heating' }, { tag: 'FB.PCOND', label: 'Conduction' }, { tag: 'FB.PBREM', label: 'X-rays' }], unit: 'MW', min: 0, height: 170, span: 180 },
+      { kind: 'value', tag: 'FB.PALPHA' },
+      { kind: 'value', tag: 'FB.PHEAT' },
+      { kind: 'value', tag: 'FB.PCOND' },
+      { kind: 'value', tag: 'FB.PBREM' },
+      { kind: 'value', tag: 'FB.TAU' },
+      { kind: 'value', tag: 'FB.TRIPLE' },
+    ],
+  },
   decay: {
     title: 'Bench: after the shutdown',
     widgets: [
@@ -148,7 +168,7 @@ function chapterScreen(ch: Chapter, key: string | undefined): Screen {
   const panels: Panel[] = [
     { title: `${ch.number}. ${ch.title}`, span: 2, widgets: [{ kind: 'school', part: 'cards', chapter: ch.id }] },
     ...(bench ? [{ title: bench.title, widgets: bench.widgets }] : []),
-    { title: 'Two answers', widgets: [{ kind: 'school', part: 'compare', chapter: ch.id }] },
+    { title: ch.compare.some((r) => r.fusion) ? 'Three answers' : 'Two answers', widgets: [{ kind: 'school', part: 'compare', chapter: ch.id }] },
     { title: 'Check', span: 2, widgets: [{ kind: 'school', part: 'checks', chapter: ch.id }] },
     { title: ch.final ? 'Your first shift' : 'Try it on the plant', span: 3, widgets: [{ kind: 'school', part: 'bridges', chapter: ch.id }] },
   ];
@@ -169,7 +189,7 @@ function finalScreen(ch: Chapter): Screen {
 
 export const SCREENS: Screen[] = [
   { id: 'course', title: 'Course', key: '0', panels: [{ title: 'Reactor school', span: 3, widgets: [{ kind: 'school', part: 'overview' }] }] },
-  // Keys 1–9 for the first nine chapters; the last two and the final check go by their tabs.
+  // Keys 1–9 for the first nine chapters; the rest and the final check go by their tabs.
   ...CHAPTERS.filter((c) => !c.coming).map((c) => chapterScreen(c, c.number < 10 ? String(c.number) : undefined)),
   ...CHAPTERS.filter((c) => c.final).map(finalScreen),
 ];

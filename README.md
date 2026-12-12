@@ -5,13 +5,13 @@ Two nuclear plants in one browser app, with the same control-room desk, and a gr
 - **[Unit 1 — PWR](docs/pwr.md):** a Western pressurized water reactor (3000 MWt, 1000 MWe). Rod banks and soluble boron, a pressurizer, two steam generators and one turbine. Strongly negative feedback.
 - **[Unit 2 — RBMK-1000](docs/rbmk.md):** a Soviet graphite-moderated channel reactor (3200 MWt, two 500 MWe turbines). 211 rods driven one by one or in groups, boiling in the core, and a positive void effect. Either the 1986 core or the upgraded one, chosen with Unit 2 on the opening screen. The April 1986 test is included.
 
-- **[Unit 3 — fusion tokamak](#unit-3-fusion-tokamak)** (in progress): a burning deuterium–tritium plasma of about 2060, 2000 MW of fusion power at Q ≈ 30, in its own screen-based *Glass* control room.
+- **[Unit 3 — fusion tokamak](#unit-3-fusion-tokamak):** a burning deuterium–tritium plasma of about 2060, 2000 MW of fusion power at Q ≈ 30, in its own screen-based *Glass* control room.
 
-- **[Grid control centre](#grid-control-centre):** both units on one grid with coal, hydro, gas, wind and solar, a tie-line to a neighbour, and a dispatcher's desk.
+- **[Grid control centre](#grid-control-centre):** all three units on one grid with coal, hydro, gas, wind and solar, a tie-line to a neighbour, and a dispatcher's desk.
 
-- **[Reactor school](#reactor-school):** a course on how reactors work, taught through what the two units share and where they differ.
+- **[Reactor school](#reactor-school):** a course on how reactors work, taught through what the two fission units share and where they differ, with a last chapter on fusion.
 
-Run a plant alone, or as a crew with people on other computers. The opening screen chooses the plant; each has its own operator guide ([Unit 1](docs/pwr-operator-guide.md), [Unit 2](docs/rbmk-operator-guide.md)).
+Run a plant alone, or as a crew with people on other computers. The opening screen chooses the plant; each has its own operator guide ([Unit 1](docs/pwr-operator-guide.md), [Unit 2](docs/rbmk-operator-guide.md), [Unit 3](docs/fusion-operator-guide.md)).
 
 ## What both plants have
 
@@ -77,7 +77,7 @@ The procedures are written for these simulators, in the style of real ones; none
 
 ## Unit 3: fusion tokamak
 
-A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](PLAN.md#c6-unit-3-a-fusion-plant)). Stages 1–4 (the plasma, the machine, the plant, and its content) are done. Open it from the opening screen or with `?plant=fusion`.
+A fictional compact tokamak of about 2060, built in five stages (see [PLAN.md](PLAN.md#c6-unit-3-a-fusion-plant)). Open it from the opening screen or with `?plant=fusion`; the [operator guide](docs/fusion-operator-guide.md) covers its limits, protection and procedures.
 
 - **The machine:**
   - 4 m major radius, 6 T superconducting field;
@@ -154,7 +154,7 @@ A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](
   - **Faults:** 10, three of them one-shot. The density interferometer fault fools the readout and density control, but not burn control, which holds the fusion power whatever the density reads.
   - **Instructor:** two lessons (a refrigerator train lost, a circulator trip), six field actions, and solo practice.
   - **Advisor hints;** and **grid mode**, where auto-dispatch drives the burn setpoint because the turbine follows the heat.
-- **Still to come (stage 5):** a desk at the grid control centre, and a school chapter.
+- **At the grid control centre** it is the third unit, with its own desk (below). **Reactor school's chapter 12** explains the physics behind it.
 
 ## Reactor school
 
@@ -167,9 +167,10 @@ A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](
   - *Point kinetics* uses either unit's delayed-neutron data, and the delayed neutrons can be switched off.
   - *Rods and boron*, *three cores, one step* and *one fuel channel* go with chapters 4–6.
   - *Two units, one grid*, *xenon* and *after the shutdown* go with chapters 7–9.
+  - *Light a burn* goes with chapter 12: a D–T plasma in Unit 3's vessel to heat until it ignites.
 - **Checks:** choice, number and bench questions, marked done when right, with as many tries as you like. Only the final check is scored.
-- **Two answers:** the chapter's comparison of the two plants.
-- **Try it on the plant:** opens Unit 1 or Unit 2 in a new window at the right screen, with the instruments highlighted, or starts the matching tutorial. A tutorial counts as done when you complete it there.
+- **Two answers:** the chapter's comparison of the two plants (three in chapter 12).
+- **Try it on the plant:** opens Unit 1, 2 or 3 in a new window at the right screen, with the instruments highlighted, or starts the matching tutorial. A tutorial counts as done when you complete it there.
 
 Progress is kept in your browser. The course:
 1. Fission and the chain reaction.
@@ -183,6 +184,7 @@ Progress is kept in your browser. The course:
 9. Decay heat. Bench: decay heat after a shutdown, in MW for each unit, and what it would do to 250 t of water.
 10. Safety: defence in depth, and 1986. The safety functions, the barriers, the layers of defence, trips and emergency cooling, and the night of 26 April 1986 layer by layer. Its bench is the **1986 replay** on Unit 2 (below).
 11. At the controls. Reading a board, alarms, procedures and placekeeping, three-way communication and a shift, then a guided first shift: every tutorial on both units and the grid, in order.
+12. Fusion: the other reaction. Binding energy, why deuterium and tritium, Lawson's criterion and the gain Q, magnetic confinement, and why a fusion plant fails so differently. Bench: heat a plasma until it ignites. After the final check, and not part of it.
 
 **The 1986 replay** (Unit 2's Learn screen, or chapter 10) is the last minute of Chernobyl Unit 4, replayed on Unit 2 with the 1986 core. The replay works the controls itself: it trips the turbine at 01:23:04 and presses AZ-5 at 01:23:40. In the tutorial panel, a narration with the time of night explains each moment as it is reached: what the operators did, what the plant did, and why it mattered. The plant pauses at each moment; **Continue** lets it run. The core is destroyed about five seconds after AZ-5, as in 1986. A last page lists what changed afterwards.
 
@@ -196,10 +198,10 @@ Each plant's **Learn** screen links every tutorial to the chapters behind it, an
 
 ## Grid control centre
 
-**Grid control centre** on the opening screen runs both units and the grid together: both full plant models, coupled every step.
+**Grid control centre** on the opening screen runs the three units and the grid together: all three full plant models, coupled every step.
 
 - **The grid:**
-  - Frequency follows the swing equation on everything that turns: the generators on line and both units.
+  - Frequency follows the swing equation on everything that turns: the generators on line and the units.
   - Load follows a weekday profile with noise. Coal is slow and cheap; gas turbines are fast, expensive and take ten minutes to start. Hydro is quick, can start a dead grid, and has a day's water. Wind and solar follow the weather, which does not always follow the forecast.
   - A tie-line to a large neighbour carries power by the angle between the two areas. It trips if overloaded, leaving the area as an island.
   - The area control error is the tie flow off schedule plus the frequency bias. Automatic generation control corrects it on the generators ticked for AGC.
@@ -208,11 +210,12 @@ Each plant's **Learn** screen links every tutorial to the chapters behind it, an
   - Each unit's output feeds the grid. Grid frequency sets each turbine's speed and moves its governor through a 5 % droop.
   - A trip is the plant tripping, and the dispatcher sees the frequency fall.
   - Unit 1 is a 60 Hz machine (1800 rpm) and Unit 2 a 50 Hz one (3000 rpm). On the shared grid each turns at its own rated speed times the grid's frequency per unit; each scenario sets 50 or 60 Hz.
-- **Desks.** **Plant ▾ → Desk** moves a window between the *Dispatcher*, *Unit 1* and *Unit 2*, or opens one in a new window (⧉). A unit desk is that plant's own interface, with the grid frequency and the dispatcher's order in its header.
+  - Unit 3's Brayton turbine follows the heat and has no governor: it adds inertia but no droop. An 800 MW industrial load came with it, so the area balances as it did with two units.
+- **Desks.** **Plant ▾ → Desk** moves a window between the *Dispatcher*, *Unit 1*, *Unit 2* and *Unit 3*, or opens one in a new window (⧉). A unit desk is that plant's own interface, with the grid frequency and the dispatcher's order in its header.
 - **Orders.**
   - The dispatcher orders a unit to an output by a time ("Unit 2: 700 MW by 14:30").
   - The unit's crew acknowledges it in the header.
-  - An *automatic crew* can follow the orders instead: Unit 1 by its turbine load setpoint, Unit 2 by its reactor power setpoint.
+  - An *automatic crew* can follow the orders instead: Unit 1 by its turbine load setpoint, Unit 2 by its reactor power setpoint, Unit 3 by its fusion power setpoint in burn control.
 - **Dispatcher screens:**
   - *Dispatch:* a frequency meter and recorder, the area values, every generator with setpoints, starts and AGC, area controls and orders.
   - *One-line:* the area as a diagram. In the retro theme it is a lit wall mimic board.
@@ -226,7 +229,7 @@ Each plant's **Learn** screen links every tutorial to the chapters behind it, an
   - a black start from hydro.
 
   The dispatcher is scored on frequency (±0.2 Hz), reserve (600 MW spinning), energy not served, and cost against the merit order. Units are scored on following their orders.
-- **Crew sessions.** *Dispatcher* is a control area, alongside each unit's own areas (*Unit 1: Reactor and protection*, …). A joiner chooses a desk with `&desk=u1` (or `u2`, `grid`) in the join link, or from the Plant menu.
+- **Crew sessions.** *Dispatcher* is a control area, alongside each unit's own areas (*Unit 1: Reactor and protection*, …). A joiner chooses a desk with `&desk=u1` (or `u2`, `u3`, `grid`) in the join link, or from the Plant menu.
 - **Tutorial:** *The dispatcher's job* (Learn & scenarios) goes through frequency, the area control error, starting a gas turbine, an order to a unit, a tie-line schedule and a lost generator, on the live system.
 - **Speed** is limited to 20×, because both plant models run together.
 

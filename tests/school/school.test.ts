@@ -14,15 +14,20 @@ import { decayFraction, droopSettle, SCHOOL3_TAGS, XE_SPEED } from '../../src/sc
 import { CHAPTERS } from '../../src/school/chapters';
 import { answerRight, finalScore } from '../../src/school/final';
 import { GRID_TUTORIALS } from '../../src/plants/grid/sim/tutorial';
+import { createFusionModel } from '../../src/plants/fusion/sim/index';
+import { TUTORIALS as FUSION_TUTORIALS } from '../../src/plants/fusion/sim/tutorials';
+import { SCREENS as FUSION_SCREENS } from '../../src/plants/fusion/ui/screens';
+import { SCHOOL4_TAGS } from '../../src/school/benches4';
 
 const PLANTS = {
   pwr: { tags: new Set(createUnit1Model().tags.map((t) => t.id)), screens: new Set(PWR_SCREENS.map((s) => s.id)), tutorials: new Set(PWR_TUTORIALS.map((t) => t.id)) },
   rbmk: { tags: new Set(createUnit2Model().tags.map((t) => t.id)), screens: new Set(RBMK_SCREENS.map((s) => s.id)), tutorials: new Set(RBMK_TUTORIALS.map((t) => t.id)) },
+  fusion: { tags: new Set(createFusionModel().tags.map((t) => t.id)), screens: new Set(FUSION_SCREENS.map((s) => s.id)), tutorials: new Set(FUSION_TUTORIALS.map((t) => t.id)) },
 };
 
 describe('the course is sound', () => {
-  it('chapters are numbered 1–11 with unique ids', () => {
-    expect(CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 11 }, (_, i) => i + 1));
+  it('chapters are numbered 1–12 with unique ids', () => {
+    expect(CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
     expect(new Set(CHAPTERS.map((c) => c.id)).size).toBe(CHAPTERS.length);
   });
 
@@ -32,10 +37,10 @@ describe('the course is sound', () => {
       expect(ch.checks.length).toBeGreaterThanOrEqual(2);
       expect(ch.compare.length).toBeGreaterThanOrEqual(2);
       expect(ch.bridges.length).toBeGreaterThanOrEqual(1);
-      // Chapters 1–9 each have a bench; 10 and 11 work on the plants themselves.
-      if (ch.number <= 9) expect(['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel', 'droop', 'xenon', 'decay']).toContain(ch.bench);
+      // Chapters 1–9 and 12 each have a bench; 10 and 11 work on the plants themselves.
+      if (ch.number <= 9 || ch.number === 12) expect(['chain', 'moderation', 'kinetics', 'rods', 'feedback', 'channel', 'droop', 'xenon', 'decay', 'burn']).toContain(ch.bench);
       else expect(ch.bench).toBeUndefined();
-      const benchTags = new Set([...SCHOOL_TAGS, ...SCHOOL2_TAGS, ...SCHOOL3_TAGS].map((t) => t.id));
+      const benchTags = new Set([...SCHOOL_TAGS, ...SCHOOL2_TAGS, ...SCHOOL3_TAGS, ...SCHOOL4_TAGS].map((t) => t.id));
       const ids = new Set<string>();
       for (const q of ch.checks) {
         expect(ids.has(q.id), q.id).toBe(false);
@@ -343,6 +348,37 @@ describe('the stage 3 benches', () => {
     expect(Number(t1['DH.BOILOFF'])).toBeCloseTo(5.2, 0);
     b.run(24);
     expect(evalCond(benchCheck('decay', 'c9-day'), b.tags())).toBe(true);
+  });
+
+  it('burn: cold stays cold, poor confinement gives a finite Q, good confinement ignites (the chapter 12 check)', () => {
+    const b = bench();
+    b.run(20);
+    expect(Number(b.tags()['FB.T'])).toBeLessThan(1.1);
+    expect(Number(b.tags()['FB.PFUS'])).toBeLessThan(1);
+    // A small machine (τE 1 s): heated, it burns at a modest Q, and dies when the heating stops.
+    b.e.setInput('FB.HEAT.SET', 50);
+    b.run(60);
+    const q = Number(b.tags()['FB.Q']);
+    expect(q).toBeGreaterThan(1);
+    expect(q).toBeLessThan(20);
+    expect(b.tags()['FB.IGNITED']).toBe(false);
+    b.e.setInput('FB.HEAT.SET', 0);
+    b.run(60);
+    expect(Number(b.tags()['FB.T'])).toBeLessThan(2);
+    // A bigger one (τE 2 s): it ignites and holds itself with the heating off, near Unit 3's 15–25 keV.
+    b.e.setInput('FB.TAU.SET', 2);
+    b.e.setInput('FB.HEAT.SET', 50);
+    b.run(60);
+    b.e.setInput('FB.HEAT.SET', 0);
+    b.run(60);
+    const t = b.tags();
+    expect(t['FB.IGNITED']).toBe(true);
+    expect(Number(t['FB.T'])).toBeGreaterThan(12);
+    expect(Number(t['FB.T'])).toBeLessThan(40);
+    // Lawson’s 3 × 10²¹ is for flat profiles; Unit 3’s peaking of 2 ignites nearer 2 × 10²¹.
+    expect(Number(t['FB.TRIPLE'])).toBeGreaterThan(15);
+    expect(t['FB.Q']).toBe(Infinity);
+    expect(evalCond(benchCheck('fusion', 'c12-ignite'), t)).toBe(true);
   });
 });
 

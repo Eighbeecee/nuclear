@@ -129,7 +129,7 @@ export const GRID_TUTORIALS: TutorialDef<SystemState>[] = [
       },
       {
         title: 'The unit desks',
-        text: 'Plant ▾ → Desk moves this window to Unit 1 or Unit 2: that plant’s own control room, with your orders in its header. In a crew session each desk can have its own operators. Try the scenarios next: a morning ramp, a unit trip at the peak, a wind collapse, an island, a black start.',
+        text: 'Plant ▾ → Desk moves this window to Unit 1, 2 or 3: that plant’s own control room, with your orders in its header. In a crew session each desk can have its own operators. Try the scenarios next: a morning ramp, a unit trip at the peak, a wind collapse, an island, a black start.',
         screen: 'scenarios',
       },
     ],

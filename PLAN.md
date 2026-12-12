@@ -799,7 +799,22 @@ The ramp-down reverses it, ending in a soft landing, because a hard stop is a di
   - four scenarios solved, plus one failed by doing nothing;
   - grid auto-dispatch following its target.
 
-**Next:** stage 5, a third desk at the grid control centre (the composite model takes a third member), the school's chapter 12, and an operator guide for Unit 3.
+**What stage 5 built.**
+- **Unit 3 at the grid control centre.**
+  - The composite model takes a third member through the same unit adapter: `U3.` tags, `u3.` commands, `SYS.U3.MWE`, `SYS.ORDER.U3`, `SYS.U3.AUTO`.
+  - The unit ids, labels and automatic crews are now one list (`GRID_UNITS`, `UNIT_LABEL` in `src/sim/grid/types.ts`) instead of `u1 | u2` across the grid model, scenarios, desks, session areas and dispatcher widgets.
+  - Unit 3's automatic crew follows an order in burn control at about 1.89 MW of fusion per MWe. The Brayton set follows the heat and has no governor, so Unit 3 adds inertia but no droop (a leap).
+  - **An 800 MW flat industrial load came with Unit 3** (`baseLoad` on the grid), so every scenario's balance, reserve and merit order stay as they were with two units. Unit 3's cost (6 $/MWh) puts it first in the merit order.
+  - A third desk (*Unit 3 (fusion)*), its crew areas, its row in the generation table and the one-line diagram, and a third pen on the units trend.
+- **Reactor school chapter 12, *Fusion: the other reaction*:**
+  - five cards: binding energy, why D–T (and breeding tritium), Lawson and Q, magnetic confinement and its limits, why fusion fails differently;
+  - the **burn bench** (`src/school/benches4.ts`): a 0-D D–T plasma in Unit 3's vessel with its own reactivity, peaking and bremsstrahlung, and a confinement time that falls with heating power (the IPB98 exponent), so an ignited burn settles. Heat it and find ignition: below about 1.5 s of confinement it burns only while heated, above it the alphas hold it alone;
+  - five checks (one on the bench), a three-column comparison (the compare table takes an optional Unit 3 column), and bridges to Unit 3's first-plasma and burn tutorials and its limits.
+  - **Found on the way:** with Unit 3's peaked profile the bench ignites at a triple product near 2 × 10²¹ keV·s/m³, not Lawson's flat-profile 3 × 10²¹. The deeper text says why.
+- **Docs:** the [Unit 3 operator guide](docs/fusion-operator-guide.md); README.
+- **Tests (2 new, 4 extended):** Unit 3 on the grid at full power, following an order, routed commands and its desk view; the burn bench (cold, heated at a finite Q, ignited and self-sustaining, the chapter 12 check); chapter numbering and the content checks across 12 chapters.
+
+**C6 is complete.**
 
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).
@@ -810,5 +825,5 @@ The ramp-down reverses it, ending in a soft landing, because a hard stop is a di
    - the machine: a tokamak (planned) or a stellarator;
    - steady state with a solenoid flux budget (planned) or pulsed operation;
    - its themes: Glass and modern (planned), or Glass only;
-   - joining the grid control centre (stage 5);
-   - the school chapter (stage 5).
+   - joining the grid control centre (decided and built in stage 5: a third unit, with an 800 MW load that came with it);
+   - the school chapter (built in stage 5: chapter 12, after the final check, not part of it).
