@@ -809,7 +809,7 @@ The ramp-down reverses it, ending in a soft landing, because a hard stop is a di
 - **Reactor school chapter 12, *Fusion: the other reaction*:**
   - five cards: binding energy, why D–T (and breeding tritium), Lawson and Q, magnetic confinement and its limits, why fusion fails differently;
   - the **burn bench** (`src/school/benches4.ts`): a 0-D D–T plasma in Unit 3's vessel with its own reactivity, peaking and bremsstrahlung, and a confinement time that falls with heating power (the IPB98 exponent), so an ignited burn settles. Heat it and find ignition: below about 1.5 s of confinement it burns only while heated, above it the alphas hold it alone;
-  - five checks (one on the bench), a three-column comparison (the compare table takes an optional Unit 3 column), and bridges to Unit 3's first-plasma and burn tutorials and its limits.
+  - four checks (one on the bench), a three-column comparison (the compare table takes an optional Unit 3 column), and bridges to Unit 3's first-plasma and burn tutorials and its limits.
   - **Found on the way:** with Unit 3's peaked profile the bench ignites at a triple product near 2 × 10²¹ keV·s/m³, not Lawson's flat-profile 3 × 10²¹. The deeper text says why.
 - **Docs:** the [Unit 3 operator guide](docs/fusion-operator-guide.md); README.
 - **Tests (2 new, 4 extended):** Unit 3 on the grid at full power, following an order, routed commands and its desk view; the burn bench (cold, heated at a finite Q, ignited and self-sustaining, the chapter 12 check); chapter numbering and the content checks across 12 chapters.

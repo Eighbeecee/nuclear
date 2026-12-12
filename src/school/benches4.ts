@@ -38,7 +38,7 @@ export function newSchool4(): School4State {
 export const SCHOOL4_INPUTS: InputDef[] = [
   { id: 'FB.HEAT.SET', label: 'External heating', group: 'Burn bench', kind: 'analog', unit: 'MW', min: 0, max: 150, step: 5, default: 0 },
   { id: 'FB.DENS.SET', label: 'Density', group: 'Burn bench', kind: 'analog', unit: '10²⁰/m³', min: 0.4, max: 1.6, step: 0.05, precision: 2, default: 1 },
-  { id: 'FB.TAU.SET', label: 'Confinement time at 100 MW (the machine)', group: 'Burn bench', kind: 'analog', unit: 's', min: 0.3, max: 3, step: 0.1, precision: 1, default: 1 },
+  { id: 'FB.TAU.SET', label: 'Confinement time (at 100 MW)', group: 'Burn bench', kind: 'analog', unit: 's', min: 0.3, max: 3, step: 0.1, precision: 1, default: 1 },
   { id: 'FB.RESET', label: 'Start again (cold, 1 keV)', group: 'Burn bench', kind: 'button', default: false },
 ];
 

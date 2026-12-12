@@ -895,85 +895,73 @@ Then take the *final check* (its own tab): questions from every chapter, answere
     number: 12,
     title: 'Fusion: the other reaction',
     short: 'Fusion',
-    question: 'How does Unit 3 make power by joining nuclei instead of splitting them, and why does it fail so differently?',
+    question: 'How does Unit 3 make power by joining nuclei, and why does it fail so differently?',
     summary: 'Binding energy, why deuterium and tritium, Lawson’s criterion and the gain Q, magnetic confinement, and why a fusion plant’s bad days look nothing like a fission plant’s.',
     bench: 'burn',
     cards: [
       {
         title: 'Two ways down the same hill',
-        text: `Every nucleus is held together by its *binding energy*. Per nucleon it is highest around iron: about 8.8 MeV. Heavy nuclei hold theirs a little less tightly, and light ones much less.
+        text: `Every nucleus is held together by its *binding energy*, highest per nucleon around iron. Heavy nuclei hold theirs a little less tightly, light ones much less.
 
-So there are two ways to release energy. Split a heavy nucleus into two middling ones (fission: Units 1 and 2), or join two light ones into a heavier one (fusion: Unit 3). Both move towards iron, and both turn a little mass into energy, as E = mc² says.
+So there are two ways to release energy: split a heavy nucleus (fission: Units 1 and 2), or join two light ones (fusion: Unit 3). Both move towards iron, and both turn a little mass into energy.
 
-Fission of uranium-235 gives about 200 MeV, about 0.85 MeV for each nucleon. Fusing deuterium with tritium gives 17.6 MeV from five nucleons: 3.5 MeV each, four times as much per kilogram of fuel.`,
+Fission of uranium-235 gives about 200 MeV, 0.85 MeV per nucleon. Fusing deuterium with tritium gives 17.6 MeV from five nucleons: 3.5 MeV each, four times as much per kilogram.`,
       },
       {
         title: 'Why deuterium and tritium',
-        text: `Nuclei are positively charged and push each other apart. To fuse, they must meet fast enough to get close despite that push, which takes temperatures of a hundred million degrees or more. At that temperature the fuel is a *plasma*: electrons and nuclei apart.
+        text: `Nuclei repel each other. To fuse they must collide fast enough to get close anyway: a hundred million degrees or more, where the fuel is a *plasma* of bare nuclei and electrons.
 
-Of all the possible pairs, deuterium and tritium (two isotopes of hydrogen) fuse most readily, at the lowest temperature. At Unit 3's 15 keV (about 170 million kelvin) the D–T reaction is about a hundred times more likely than D–D.
+Deuterium and tritium fuse most readily. At Unit 3's 15 keV (about 170 million kelvin) they are a hundred times likelier to fuse than two deuterons.
 
-  D + T → helium-4 (3.5 MeV) + neutron (14.1 MeV)
+D + T → helium-4 (3.5 MeV) + neutron (14.1 MeV)
 
-Deuterium comes from water. Tritium is radioactive (half-life 12.3 years) and almost absent in nature, so Unit 3 *breeds* it: the neutron is caught in a lithium blanket around the plasma, and lithium-6 splits into tritium and helium. A breeding ratio above 1 makes more tritium than the burn uses; Unit 3's runs from 0.98 to 1.18 with the lithium-6 enrichment.`,
-        deeper: `Reaction rate per volume = n_D n_T ⟨σv⟩, with ⟨σv⟩ the reactivity averaged over the ions' speeds. The bench and Unit 3 use the Bosch–Hale fit: ⟨σv⟩ ≈ 1.1 × 10⁻²² m³/s at 10 keV, 2.7 × 10⁻²² at 15 keV, peaking near 8.5 × 10⁻²² at about 65 keV. With a 50:50 mix, P_fus = ¼ n² ⟨σv⟩ E_fus V, times Unit 3's profile peaking of 2. 1 keV is 11.6 million kelvin.`,
+Tritium is radioactive and scarce, so Unit 3 *breeds* it: the neutrons split lithium-6 in the blanket into tritium and helium.`,
+        deeper: `Fusion power P = ¼ n² ⟨σv⟩ E V for a 50:50 mix. ⟨σv⟩ (Bosch–Hale) is 1.1 × 10⁻²² m³/s at 10 keV and 2.7 × 10⁻²² at 15 keV. 1 keV is 11.6 million kelvin.`,
       },
       {
         title: 'Keeping it hot: Lawson and Q',
-        text: `The 14 MeV neutron has no charge and leaves the plasma at once: its energy heats the blanket, and makes the steam (in Unit 3, hot helium for a gas turbine). The alpha particle (the helium nucleus) is charged, stays, and heats the plasma: a fifth of the fusion power.
+        text: `The neutron leaves at once and heats the blanket. The charged alpha stays and heats the plasma: a fifth of the fusion power.
 
-The plasma loses heat all the time, by conduction across the field and by X-rays. How long it keeps its heat is the *energy confinement time* τE. In 1955 John Lawson worked out what it takes: a plasma *ignites* (the alphas alone keep it hot) when the product of density, temperature and confinement time, n T τE, reaches about 3 × 10²¹ keV·s/m³.
+The plasma loses heat all the time; the *confinement time* τE says how fast. John Lawson showed in 1955 that it *ignites* (the alphas alone keep it hot) when n T τE reaches about 3 × 10²¹ keV·s/m³.
 
-Short of ignition, heating from outside makes up the rest. The *gain* is Q = fusion power ÷ heating power:
-
-- Q = 1: as much fusion as heating (*breakeven*);
-- Q = 5: the alphas heat as much as the outside does: a *burning plasma*;
-- Q = ∞: ignition.
-
-Unit 3 runs at Q ≈ 33: 2000 MW of fusion from 60 MW of heating. On the bench, find ignition yourself.`,
-        deeper: `Power balance: dW/dt = P_α + P_heat − P_brems − W/τE, with W = 3 n T V and P_α = P_fus / 5. Ignition (P_heat = 0, steady): ¼ n² ⟨σv⟩ E_α = 3 n T / τE (bremsstrahlung aside), so n τE = 12 T / (⟨σv⟩ E_α); multiplying by T, n T τE = 12 T² / (⟨σv⟩ E_α), which is smallest near 14 keV: about 3 × 10²¹ keV·s/m³ for flat profiles. A peaked profile (hotter, denser in the middle) burns better: with Unit 3's peaking of 2 the bench ignites nearer 2 × 10²¹. The bench lets τE fall as the heating rises (τE ∝ P^−0.69, the IPB98 scaling), which is why an ignited burn settles instead of running away.`,
+The *gain* Q is fusion power ÷ heating power: 1 is breakeven, ∞ is ignition. Unit 3 runs at Q ≈ 33: 2000 MW from 60 MW of heating. Find ignition on the bench.`,
+        deeper: `dW/dt = P_α + P_heat − P_brems − W/τE, with W = 3 n T V. The bench lets τE fall as the heating rises (τE ∝ P^−0.69, as in IPB98), so an ignited burn settles. Unit 3's peaked profile ignites nearer 2 × 10²¹.`,
       },
       {
-        title: 'Confinement: a magnetic bottle',
-        text: `No wall can touch a plasma at 170 million kelvin. A *tokamak* holds it in a magnetic field instead: charged particles spiral along field lines and cannot easily cross them.
+        title: 'A magnetic bottle',
+        text: `No wall can touch a plasma at 170 million kelvin. A *tokamak* holds it in a magnetic field: charged particles spiral along the field lines.
 
-- 16 superconducting coils make the *toroidal* field (6 tesla on axis in Unit 3) around the ring.
-- A current of 11 million amperes in the plasma itself, driven at first by the central solenoid like a transformer, makes the *poloidal* field. Together the field lines twist into helices.
-- Above a heating threshold the plasma jumps to *H-mode*, an edge barrier that roughly doubles τE.
+- 16 superconducting coils make the field around the ring (6 tesla in Unit 3).
+- 11 million amperes in the plasma itself twist the field lines into helices.
 
-The field and the current set the limits on the Plasma screen: the *density limit* (the Greenwald density), the *pressure limit* (β, against the field), and the *current limit* (the safety factor q). Cross one and the plasma *disrupts*: it loses its heat in a millisecond and its current in tens of milliseconds.`,
+The field and current set the limits on Unit 3's Plasma screen: density, pressure (β) and current (q). Cross one and the plasma *disrupts*, dumping its heat into the wall in a millisecond.`,
       },
       {
         title: 'Why fusion fails differently',
-        text: `A fission core holds years of fuel and a chain reaction that must be held in check; its fission products keep heating it after shutdown (chapter 9). Unit 3 is different in each of those:
+        text: `- *No chain reaction.* The vessel holds under a gram of fuel. Stop fuelling, or lose the plasma, and the burn ends in seconds.
+- *Little decay heat.* No fission products: only the activated structure, and not for long.
+- *Its own dangers.* 40 GJ in the magnets, to be dumped safely on a quench; disruptions that strike the wall; and about a kilogram of tritium in the plant.
 
-- *No chain reaction.* The vessel holds well under a gram of fuel at any moment. Stop the fuelling, or let the plasma touch the wall, and the burn ends within seconds. There is nothing to run away.
-- *Little decay heat.* No fission products: only the neutron-activated structure, a small fraction of the plant's heat, falling fast.
-- *Its own dangers.* The magnets store 40 GJ, the energy of ten tonnes of TNT, to be dumped safely if a coil quenches. A disruption hits the wall with heat and force, and can make a beam of *runaway electrons*; Unit 3 fires shattered pellets to mitigate it. And the plant holds about a kilogram of tritium, which is radioactive and gets into everything.
-
-So Unit 3's operators protect the *machine* above all: the magnets, the first wall, the divertor. Losing the plasma costs time and money. A plant like Unit 3 cannot melt down.`,
+So Unit 3's operators protect the machine. Losing the plasma costs time and money. A plant like Unit 3 cannot melt down.`,
       },
     ],
     checks: [
       {
         id: 'c12-ignite',
         kind: 'bench',
-        text: 'On the bench, light a burn and then switch the heating off: the plasma must stay ignited for 10 seconds with no heating at all. (Better confinement helps; so does a little patience.)',
+        text: 'On the bench, light a burn, then switch the heating off: it must stay ignited for 10 seconds with no heating. (Raise the confinement time.)',
         check: { all: [{ tag: 'FB.IGNITED', op: '==', value: true }, { tag: 'FB.PHEAT', op: '==', value: 0 }] },
         hold: 10,
-        explain: 'Ignition: the alphas alone balance the losses. With a confinement time of about 2 s at 100 MW and the bench’s density, n T τE passes about 2 × 10²¹ keV·s/m³ and the burn holds itself.',
+        explain: 'Ignition: the alphas alone balance the losses. With about 2 s of confinement the burn holds itself.',
       },
       { id: 'c12-q', kind: 'number', text: 'Unit 3 makes 2000 MW of fusion power with 60 MW of heating. What is its gain Q?', answer: 33, tolerance: 1.5, explain: 'Q = 2000 ÷ 60 ≈ 33.' },
-      { id: 'c12-alpha', kind: 'choice', text: 'Which part of the D–T reaction’s energy stays in the plasma and heats it?', options: ['The neutron’s (14.1 MeV)', 'The alpha particle’s (3.5 MeV)', 'All of it'], answer: 1, explain: 'The charged alpha is held by the field and heats the plasma; the neutron leaves for the blanket.' },
-      { id: 'c12-tritium', kind: 'choice', text: 'Where does Unit 3 get its tritium?', options: ['Mined with the uranium', 'Bred from lithium in the blanket by the fusion neutrons', 'Separated from seawater'], answer: 1, explain: 'Lithium-6 catches a neutron and splits into tritium and helium; a breeding ratio above 1 keeps the store full.' },
-      { id: 'c12-stop', kind: 'choice', text: 'Unit 3’s fuelling stops. What happens?', options: ['The burn runs away', 'The burn dies within seconds, with little heat left behind', 'Decay heat must be removed for days, as in a fission core'], answer: 1, explain: 'There is no chain reaction and almost no fuel in the vessel; only the activated structure stays a little warm.' },
+      { id: 'c12-alpha', kind: 'choice', text: 'Which part of the D–T reaction’s energy heats the plasma?', options: ['The neutron’s', 'The alpha particle’s', 'All of it'], answer: 1, explain: 'The charged alpha is held by the field; the neutron leaves for the blanket.' },
+      { id: 'c12-stop', kind: 'choice', text: 'Unit 3’s fuelling stops. What happens?', options: ['The burn runs away', 'The burn dies within seconds', 'Decay heat must be removed for days'], answer: 1, explain: 'There is no chain reaction and almost no fuel in the vessel.' },
     ],
     compare: [
-      { topic: 'Reaction', pwr: 'Fission of uranium-235 in water-cooled fuel', rbmk: 'Fission of uranium-235 in graphite-moderated channels', fusion: 'Fusion of deuterium and tritium in a magnetically confined plasma' },
-      { topic: 'Fuel in the reactor', pwr: 'About 80 tonnes of uranium: years of energy', rbmk: 'About 190 tonnes of uranium', fusion: 'Under a gram in the plasma; about a kilogram of tritium in the plant' },
-      { topic: 'Energy per reaction', pwr: 'About 200 MeV', rbmk: 'About 200 MeV', fusion: '17.6 MeV (3.5 MeV to the plasma, 14.1 MeV to the blanket)' },
-      { topic: 'What ends the reaction', pwr: 'Rods and boron: shut down by design', rbmk: 'Rods (AZ-5): shut down by design', fusion: 'Almost anything: stop fuelling, lose confinement, touch the wall' },
-      { topic: 'After it stops', pwr: 'Decay heat for days (chapter 9)', rbmk: 'Decay heat for days (chapter 9)', fusion: 'Little decay heat; 40 GJ of magnet energy and the tritium to look after' },
+      { topic: 'Reaction', pwr: 'Fission of U-235', rbmk: 'Fission of U-235', fusion: 'Fusion of D and T' },
+      { topic: 'What ends it', pwr: 'Rods and boron', rbmk: 'Rods (AZ-5)', fusion: 'Almost anything: no fuel, no confinement' },
+      { topic: 'After it stops', pwr: 'Decay heat for days', rbmk: 'Decay heat for days', fusion: 'Little decay heat; magnets and tritium to look after' },
     ],
     bridges: [
       { id: 'b12-plasma', plant: 'fusion', tutorial: 'fx-plasma', label: 'Unit 3: first plasma (tutorial)', text: 'The Unit 3 first-plasma tutorial: break the gas down, ramp the current and heat it, staying inside the limits. Done when the tutorial is complete.' },
