@@ -77,7 +77,7 @@ The procedures are written for these simulators, in the style of real ones; none
 
 ## Unit 3: fusion tokamak
 
-A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](PLAN.md#c6-unit-3-a-fusion-plant)). Stages 1 (the plasma) and 2 (the machine) are done. Open it from the opening screen or with `?plant=fusion`.
+A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](PLAN.md#c6-unit-3-a-fusion-plant)). Stages 1 (the plasma), 2 (the machine) and 3 (the plant) are done. Open it from the opening screen or with `?plant=fusion`.
 
 - **The machine:**
   - 4 m major radius, 6 T superconducting field;
@@ -111,8 +111,20 @@ A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](
   - **Divertor:** the power crossing the plasma edge lands on the targets, less what the seeded neon radiates on the way.
     - Without seeding the tungsten overheats in seconds and protection ends the plasma.
     - In H-mode, ELMs spike the surface temperature unless the RMP coils suppress them, at a small cost to confinement. Above 1200 °C the divertor wears.
-  - **Protection** ends the plasma, through the mitigation system, on divertor overheating or a falling field.
-- **Starting states:** cold (magnets not energised), standby (field on, no plasma), low power (an L-mode deuterium plasma), half and full power (burning H-mode).
+  - **Protection** ends the plasma, through the mitigation system, on divertor overheating, a falling field or an overheating blanket.
+- **The plant:**
+  - **Blanket:** the neutrons' energy, multiplied by 1.15 in the lithium–lead blanket, plus the alpha and heating power reach a helium loop at 400 °C in and 600 °C out, about 2300 MW at full power.
+    - Two circulators each carry half the flow. With one the blanket runs past its alarm; with none it overheats in seconds and protection ends the plasma.
+    - A dump valve holds the outlet temperature when the turbine can't take the heat.
+  - **Turbine-generator:** a supercritical-CO₂ Brayton turbine at about 46 %.
+    - It runs up, synchronises within a 30 rpm window, then carries whatever heat there is, up to its load limit.
+    - It makes about 1060 MWe gross at full power; a trip throws the heat to the dump and the burn carries on.
+  - **House load:** about 260 MWe at full power (heating, cryoplant, circulators, tritium plant, the rest). That leaves about 800 MWe net, an engineering gain of 4.
+  - **Fuel cycle:**
+    - The plasma burns about 12.8 g of tritium an hour (0.31 kg a day at 2000 MW), and the blanket breeds it back at a ratio set by the lithium-6 enrichment (about 1.08 at 60 %).
+    - Fuelling injects far more than burns; the exhaust is processed and returned within the hour, and bred tritium is extracted from the blanket over hours.
+    - Stop the tritium plant and the store drains into processing. Empty the store and the fuel turns to deuterium and the burn dies away.
+- **Starting states:** cold (magnets not energised), standby (field on, no plasma), low power (an L-mode deuterium plasma, importing its house load), half and full power (burning H-mode, the generator on line).
 - **The Glass theme:** a modern control room, after the ISA-101 high-performance HMI style.
   - **Look:** matte graphite consoles; grey and white for normal, colour kept for what is abnormal, steel blue for what is running or selected.
   - **Structure:** each panel a bay with a title bar and a panel code, values in recessed display wells, screen tabs as console keys, guarded danger buttons.
@@ -122,9 +134,11 @@ A fictional compact tokamak of about 2060, being built in stages (see [PLAN.md](
     - the vessel's cross-section with the live plasma: shape, colour, vertical position, divertor strike points, a flash on a disruption;
     - the operating envelope;
     - the ring of field coils coloured by margin;
-    - the bank of heating units.
-  - **Screens:** Overview, Plasma, Magnets & cryo, Heating & current drive, Divertor & protection, Trends.
-- **Still to come (stages 3–5):** the fuel cycle and power conversion to the grid, alarms, procedures, tutorials and scenarios, a grid desk and a school chapter.
+    - the bank of heating units;
+    - the power flow from heating to the grid (bands to scale, the house load returning);
+    - the tritium ledger.
+  - **Screens:** Overview, Plasma, Magnets & cryo, Heating & CD, Fuel cycle, Blanket & power, Divertor & protection, Trends.
+- **Still to come (stages 4–5):** alarms, procedures, tutorials and scenarios; then a grid desk and a school chapter.
 
 ## Reactor school
 

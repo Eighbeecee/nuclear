@@ -5,6 +5,7 @@
  * for the vertical instability.
  */
 import type { InputValues, StepContext } from '../../../engine/types';
+import { newBalance, type BalanceState } from './balance';
 import { newMachine, type MachineState } from './machine';
 import * as P from './params';
 import { approach, betaN, nextRandom, randomValue, bootstrap, bremsstrahlung, greenwald, lhThreshold, lineRadiation, q95, sigmaV, storedEnergy, tauE98, temperature } from './physics';
@@ -50,6 +51,8 @@ export interface FusionState {
   damaged: string;
   /** The machine around the plasma: magnets, cryoplant, heating units, divertor, protection. */
   m: MachineState;
+  /** The balance of plant: fuel cycle, blanket and helium, turbine-generator (stage 3). */
+  b: BalanceState;
   /** Pseudo-random state for vertical disturbances (deterministic). */
   rng: number;
   notices: Record<string, boolean>;
@@ -86,7 +89,7 @@ const emptyDerived = (): Derived => ({
 export function noPlasma(): FusionState {
   return {
     time: 0, mode: 'none', W: 0, n: 0, ip: 0, fT: 0, fHe: 0, fImp: P.IMP_INTRINSIC, z: 0, flux: P.FLUX_MAX, peakIp: 0,
-    ctl: { fuel: 0, densInt: 0, burnInt: 0 }, disruptivity: 0, collapse: 0, wallUsed: 0, lastDisruption: null, disruptions: 0, damaged: '', rng: 12345, notices: {}, d: emptyDerived(), m: newMachine(true),
+    ctl: { fuel: 0, densInt: 0, burnInt: 0 }, disruptivity: 0, collapse: 0, wallUsed: 0, lastDisruption: null, disruptions: 0, damaged: '', rng: 12345, notices: {}, d: emptyDerived(), m: newMachine(true), b: newBalance(false),
   };
 }
 
@@ -100,6 +103,12 @@ const num = (inputs: Readonly<InputValues>, id: string) => Number(inputs[id] ?? 
 
 /** Mean ion mass of the fuel. */
 const ionMass = (fT: number) => 2 + fT;
+
+/** The tritium fraction fed to the plasma: what is asked for, while the store can supply it. */
+export function tritiumFeed(s: FusionState, inputs: Readonly<InputValues>): number {
+  const asked = Math.max(0, Math.min(0.6, num(inputs, 'FUEL.TFRAC') / 100));
+  return !s.b || s.b.fuel.store > P.T_STORE_MIN ? asked : 0;
+}
 
 // ---------------------------------------------------------------- step
 
@@ -185,7 +194,7 @@ export function stepPlasma(s: FusionState, inputs: Readonly<InputValues>, dt: nu
   const dN = (s.ctl.fuel * 1e22 - N / tauP) * dt;
   s.n = Math.max(0.01, (N + dN) / (1e20 * P.VOLUME));
   // Fuel mix follows the injected mix.
-  s.fT += ((Math.max(0, Math.min(0.6, num(inputs, 'FUEL.TFRAC') / 100)) - s.fT) * dt) / Math.max(tauP, 1);
+  s.fT += ((tritiumFeed(s, inputs) - s.fT) * dt) / Math.max(tauP, 1);
   // Seeding.
   const seed = Math.max(0, Math.min(1, num(inputs, 'SEED.RATE') / 100));
   s.fImp += ((P.IMP_INTRINSIC + P.IMP_SEED_MAX * seed - s.fImp) * dt) / P.IMP_TAU;

@@ -1,4 +1,4 @@
-/** Unit 3's screens (C6): overview, plasma, magnets, heating, divertor and protection, trends. Keys 5–6 are kept for the fuel cycle and the blanket (stage 3). */
+/** Unit 3's screens (C6): overview, plasma, magnets, heating, fuel cycle, blanket and power, divertor and protection, trends. */
 import type { Screen } from '../../../ui/layout/types';
 
 export const SCREENS: Screen[] = [
@@ -176,7 +176,7 @@ export const SCREENS: Screen[] = [
   },
   {
     id: 'heating',
-    title: 'Heating & current drive',
+    title: 'Heating & CD',
     key: '4',
     panels: [
       { title: 'Heating units', span: 2, widgets: [{ kind: 'heatingBank' }] },
@@ -208,6 +208,89 @@ export const SCREENS: Screen[] = [
         title: 'Power',
         span: 2,
         widgets: [{ kind: 'trend', title: 'Heating', pens: [{ tag: 'HEAT.ECRH.ACT', label: 'ECRH' }, { tag: 'HEAT.NBI.ACT', label: 'Beams' }, { tag: 'FUS.PALPHA', label: 'Alpha ÷ 10', scale: 0.1 }], unit: 'MW', min: 0, height: 170 }],
+      },
+    ],
+  },
+  {
+    id: 'fuel',
+    title: 'Fuel cycle',
+    key: '5',
+    panels: [
+      { title: 'Tritium ledger', span: 2, widgets: [{ kind: 'tritiumLedger' }] },
+      {
+        title: 'Fuel',
+        widgets: [
+          { kind: 'slider', input: 'FUEL.TFRAC', readback: 'PLASMA.FT' },
+          { kind: 'switch', input: 'TPLANT.RUN' },
+          { kind: 'slider', input: 'LI6.ENRICH' },
+          { kind: 'value', tag: 'FUEL.TBR' },
+          { kind: 'value', tag: 'FUEL.T.GAIN', warn: [0, 1e9] },
+          { kind: 'value', tag: 'FUEL.T.DAYS' },
+          { kind: 'lamp', tag: 'FUEL.T.SHORT', on: 'Tritium short: deuterium only', off: 'Tritium available', bad: true },
+          { kind: 'value', tag: 'PLASMA.FHE' },
+        ],
+      },
+      {
+        title: 'Inventories',
+        span: 3,
+        widgets: [
+          { kind: 'trend', title: 'Tritium in store', pens: [{ tag: 'FUEL.T.STORE' }], unit: 'g', height: 150 },
+          { kind: 'trend', title: 'In processing and in the blanket', pens: [{ tag: 'FUEL.T.PROCESS', label: 'Processing' }, { tag: 'FUEL.T.BLANKET', label: 'Blanket' }], unit: 'g', min: 0, height: 150 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'plant',
+    title: 'Blanket & power',
+    key: '6',
+    panels: [
+      { title: 'Power flow', span: 3, widgets: [{ kind: 'powerFlow' }] },
+      {
+        title: 'Blanket and helium',
+        widgets: [
+          { kind: 'switch', input: 'CIRC.1.RUN' },
+          { kind: 'switch', input: 'CIRC.2.RUN' },
+          { kind: 'value', tag: 'HE.FLOW' },
+          { kind: 'bar', tag: 'BLK.T', min: 250, max: 800, marks: [{ value: 680, label: 'Alarm' }, { value: 720, label: 'Trip' }] },
+          { kind: 'value', tag: 'HE.T.OUT', warn: [560, 630] },
+          { kind: 'value', tag: 'HE.T.IN' },
+          { kind: 'value', tag: 'BLK.Q' },
+          { kind: 'value', tag: 'BLK.DECAY' },
+        ],
+      },
+      {
+        title: 'Turbine-generator',
+        widgets: [
+          { kind: 'switch', input: 'TG.RUN' },
+          { kind: 'switch', input: 'GEN.SYNC' },
+          { kind: 'slider', input: 'TG.LOAD', readback: 'GEN.MWE' },
+          { kind: 'bar', tag: 'TG.RPM', min: 0, max: 3300, marks: [{ value: 3000, label: 'Sync' }] },
+          { kind: 'lamp', tag: 'TG.BREAKER', on: 'Breaker closed', off: 'Breaker open' },
+          { kind: 'lamp', tag: 'TG.TRIPPED', on: 'TRIPPED', off: 'Not tripped', bad: true },
+          { kind: 'value', tag: 'TG.EFF' },
+          { kind: 'button', input: 'TG.TRIP', style: 'danger' },
+        ],
+      },
+      {
+        title: 'Heat rejection and output',
+        widgets: [
+          { kind: 'switch', input: 'DUMP.AUTO' },
+          { kind: 'slider', input: 'DUMP.POS', readback: 'DUMP.POS.ACT' },
+          { kind: 'value', tag: 'DUMP.Q' },
+          { kind: 'value', tag: 'GEN.MWE' },
+          { kind: 'value', tag: 'PLANT.HOUSE' },
+          { kind: 'value', tag: 'PLANT.NET', big: true },
+          { kind: 'value', tag: 'PLANT.QENG' },
+        ],
+      },
+      {
+        title: 'Trends',
+        span: 3,
+        widgets: [
+          { kind: 'trend', title: 'Output', pens: [{ tag: 'GEN.MWE', label: 'Gross' }, { tag: 'PLANT.NET', label: 'Net' }, { tag: 'PLANT.HOUSE', label: 'House load' }], unit: 'MWe', height: 160 },
+          { kind: 'trend', title: 'Temperatures', pens: [{ tag: 'BLK.T', label: 'Blanket structure' }, { tag: 'HE.T.OUT', label: 'Helium out' }, { tag: 'HE.T.IN', label: 'Helium in' }], unit: '°C', height: 160 },
+        ],
       },
     ],
   },

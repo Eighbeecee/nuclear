@@ -155,3 +155,58 @@ export const DIV_T_TRIP = 1500;
 /** ELMs: each dumps this fraction of the stored energy; RMP coils suppress them at this cost to confinement. */
 export const ELM_FRACTION = 0.05;
 export const RMP_CONFINEMENT = 0.95;
+
+// ---------------------------------------------------------------- the plant (stage 3)
+
+/** Neutron energy multiplication in the lithium–lead blanket. */
+export const BLANKET_MULT = 1.15;
+/** Helium: rated outlet and inlet temperatures, °C; outlet setpoint held by the dump valve. */
+export const HE_T_OUT = 600;
+export const HE_T_IN = 400;
+/** Helium loop and blanket structure heat capacities, MJ/K, and the structure–helium conductance at full flow, MW/K. */
+export const HE_LOOP_C = 1200;
+export const BLANKET_C = 300;
+export const BLANKET_UA = 46;
+/** Helium flow × heat capacity at full flow, MW/K (about 2200 kg/s; a 200 K rise at 2300 MW). */
+export const HE_MCP = 11.5;
+/** Leap: a heated standby keeps the loop at no less than this, °C. */
+export const HE_T_FLOOR = 300;
+/** Blanket structure (EUROFER-like steel) alarm and protection-trip temperatures, °C. */
+export const BLANKET_T_ALARM = 680;
+export const BLANKET_T_TRIP = 720;
+/** Two helium circulators, each 50 % of the flow, drawing this much electricity at full flow, MW. */
+export const CIRCULATOR_MW = 35;
+/** Heat rejection (dump) capacity, MW. */
+export const DUMP_MW = 2600;
+/** Decay heat of the activated structure: fraction of the neutron power, and its fall time, s. */
+export const ACTIVATION_FRACTION = 0.015;
+export const ACTIVATION_TAU = 3600;
+
+/** Supercritical-CO₂ Brayton turbine-generator: efficiency at the rated outlet temperature, maximum output, ramp rate (MW/s). */
+export const BRAYTON_EFF = 0.46;
+export const GEN_MAX = 1100;
+export const GEN_RAMP = 1.0;
+/** Shaft speed (rpm, 50 Hz grid), run-up rate (rpm/s) and the sync window (rpm). */
+export const TG_RPM = 3000;
+export const TG_RUNUP = 50;
+export const TG_SYNC_WINDOW = 30;
+
+/** House loads, MW: each refrigerator train, the tritium plant, and everything else (vacuum, magnet supplies, buildings). */
+export const CRYO_TRAIN_MWE = 10;
+export const TRITIUM_PLANT_MWE = 8;
+export const OTHER_MWE = 25;
+
+/** Tritium: atomic mass (kg), decay constant (1/s, 12.3-year half-life). */
+export const T_MASS = 3.016 * 1.6605e-27;
+export const T_DECAY = Math.LN2 / (12.32 * 365.25 * 86400);
+/**
+ * Fuel cycle time constants, s. Leap: hours rather than the days of a real
+ * plant, so that a shift sees the cycle move.
+ */
+export const T_PROCESS_TAU = 3600;
+export const T_EXTRACT_TAU = 4 * 3600;
+/** Breeding ratio with the lithium-6 enrichment at 30 % and at 90 %. */
+export const TBR_MIN = 0.98;
+export const TBR_MAX = 1.18;
+/** Below this, the store cannot supply tritium for fuelling, kg. */
+export const T_STORE_MIN = 0.05;

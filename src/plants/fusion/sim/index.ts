@@ -1,8 +1,9 @@
 /** Unit 3 (C6): the fusion plant's model — tags, controls, starting states. */
 import type { InitialCondition, InputDef, InputValues, PlantModel, StepContext, TagDef, TagValues } from '../../../engine/types';
-import { B0, ECRH_EFFICIENCY, IMP_INTRINSIC, IMP_SEED_MAX, FLUX_MAX, GYRO_MW, GYROTRONS, NBI_EFFICIENCY, NBI_MW, IP_RATED, NBI_UNITS, PFUS_RATED, TF_COILS } from './params';
+import { B0, E_FUSION, HE_MCP, T_EXTRACT_TAU, T_PROCESS_TAU, T_STORE_MIN, ECRH_EFFICIENCY, IMP_INTRINSIC, IMP_SEED_MAX, FLUX_MAX, GYRO_MW, GYROTRONS, NBI_EFFICIENCY, NBI_MW, IP_RATED, NBI_UNITS, PFUS_RATED, TF_COILS } from './params';
+import { breedingRatio, newBalance, stepBalance } from './balance';
 import { coilTcs, fieldEnergy, newMachine, stepMachineAfter, stepMachineBefore } from './machine';
-import { DENS_AUTO, DENS_BURN, DENS_MANUAL, noPlasma, stepPlasma, type FusionState } from './plasma';
+import { DENS_AUTO, DENS_BURN, DENS_MANUAL, noPlasma, stepPlasma, tritiumFeed, type FusionState } from './plasma';
 import { storedEnergy } from './physics';
 
 const PL = 'Plasma';
@@ -12,6 +13,9 @@ const PR = 'Protection';
 const MG = 'Magnets';
 const HT = 'Heating';
 const DV = 'Divertor';
+const FC = 'Fuel cycle';
+const BL = 'Blanket';
+const TG = 'Turbine';
 
 export const TAGS: TagDef[] = [
   { id: 'PLASMA.ON', label: 'Plasma present', group: PL },
@@ -98,6 +102,36 @@ export const TAGS: TagDef[] = [
   { id: 'ELM.FREQ', label: 'ELM frequency', group: DV, unit: 'Hz', precision: 1, min: 0, max: 30 },
   { id: 'ELM.SPIKE', label: 'ELM surface spike', group: DV, unit: 'K', precision: 0, min: 0, max: 1000 },
   { id: 'DIV.LIFE', label: 'Divertor life left', group: DV, unit: '%', precision: 2, min: 0, max: 100 },
+  // Fuel cycle (stage 3)
+  { id: 'FUEL.T.STORE', label: 'Tritium in store', group: FC, unit: 'g', precision: 0, min: 0, max: 2000 },
+  { id: 'FUEL.T.PROCESS', label: 'Tritium in processing', group: FC, unit: 'g', precision: 1, min: 0, max: 200 },
+  { id: 'FUEL.T.BLANKET', label: 'Tritium in the blanket', group: FC, unit: 'g', precision: 1, min: 0, max: 200 },
+  { id: 'FUEL.T.BURN', label: 'Tritium burned', group: FC, unit: 'g/h', precision: 1, min: 0, max: 20 },
+  { id: 'FUEL.T.BRED', label: 'Tritium bred', group: FC, unit: 'g/h', precision: 1, min: 0, max: 20 },
+  { id: 'FUEL.T.INJECT', label: 'Tritium fuelled', group: FC, unit: 'g/h', precision: 0, min: 0, max: 200 },
+  { id: 'FUEL.T.GAIN', label: 'Net breeding gain', group: FC, unit: 'g/day', precision: 1, min: -50, max: 50 },
+  { id: 'FUEL.TBR', label: 'Breeding ratio', group: FC, precision: 3, min: 0.9, max: 1.2 },
+  { id: 'FUEL.T.DAYS', label: 'Store would last (no breeding)', group: FC, unit: 'days', precision: 1, min: 0, max: 99 },
+  { id: 'FUEL.T.SHORT', label: 'Tritium short: fuelling with deuterium only', group: FC },
+  // Blanket and helium (stage 3)
+  { id: 'BLK.Q', label: 'Heat into the blanket', group: BL, unit: 'MW', precision: 0, min: 0, max: 2800 },
+  { id: 'BLK.DECAY', label: 'Activation decay heat', group: BL, unit: 'MW', precision: 1, min: 0, max: 40 },
+  { id: 'BLK.T', label: 'Blanket structure', group: BL, unit: '°C', precision: 0, min: 250, max: 800 },
+  { id: 'HE.T.OUT', label: 'Helium outlet', group: BL, unit: '°C', precision: 0, min: 250, max: 750 },
+  { id: 'HE.T.IN', label: 'Helium inlet', group: BL, unit: '°C', precision: 0, min: 200, max: 700 },
+  { id: 'HE.FLOW', label: 'Helium flow', group: BL, unit: '%', precision: 0, min: 0, max: 100 },
+  { id: 'HE.Q', label: 'Heat to the helium', group: BL, unit: 'MW', precision: 0, min: 0, max: 2800 },
+  { id: 'DUMP.POS.ACT', label: 'Dump valve', group: BL, unit: '%', precision: 0, min: 0, max: 100 },
+  { id: 'DUMP.Q', label: 'Dumped past the turbine', group: BL, unit: 'MW', precision: 0, min: 0, max: 2800 },
+  // Turbine-generator and house load (stage 3)
+  { id: 'TG.RPM', label: 'Turbine speed', group: TG, unit: 'rpm', precision: 0, min: 0, max: 3300 },
+  { id: 'TG.BREAKER', label: 'Generator breaker closed', group: TG },
+  { id: 'TG.TRIPPED', label: 'Turbine tripped', group: TG },
+  { id: 'TG.EFF', label: 'Cycle efficiency', group: TG, unit: '%', precision: 1, min: 0, max: 50 },
+  { id: 'GEN.MWE', label: 'Gross output', group: TG, unit: 'MWe', precision: 0, min: 0, max: 1150 },
+  { id: 'PLANT.HOUSE', label: 'House load', group: TG, unit: 'MWe', precision: 0, min: 0, max: 400 },
+  { id: 'PLANT.NET', label: 'Net output', group: TG, unit: 'MWe', precision: 0, min: -400, max: 1000 },
+  { id: 'PLANT.QENG', label: 'Engineering gain', group: TG, precision: 2, min: 0, max: 6 },
 ];
 
 export const INPUTS: InputDef[] = [
@@ -129,6 +163,17 @@ export const INPUTS: InputDef[] = [
   ...Array.from({ length: NBI_UNITS }, (_, i): InputDef => ({ id: `NBI.${i + 1}.ON`, label: `Beam ${i + 1} on`, group: HT, kind: 'switch', default: true })),
   { id: 'HEAT.RESET', label: 'Reset tripped heating', group: HT, kind: 'button', default: false },
   { id: 'ELM.RMP', label: 'ELM suppression (RMP coils)', group: DV, kind: 'switch', default: true },
+  // Fuel cycle, blanket, turbine (stage 3)
+  { id: 'TPLANT.RUN', label: 'Tritium plant running', group: FC, kind: 'switch', default: true },
+  { id: 'LI6.ENRICH', label: 'Lithium-6 enrichment', group: FC, kind: 'analog', unit: '%', min: 30, max: 90, step: 1, default: 60, precision: 0 },
+  { id: 'CIRC.1.RUN', label: 'Helium circulator 1', group: BL, kind: 'switch', default: true },
+  { id: 'CIRC.2.RUN', label: 'Helium circulator 2', group: BL, kind: 'switch', default: true },
+  { id: 'DUMP.AUTO', label: 'Dump valve in automatic', group: BL, kind: 'switch', default: true },
+  { id: 'DUMP.POS', label: 'Dump valve (manual)', group: BL, kind: 'analog', unit: '%', min: 0, max: 100, step: 1, default: 0, precision: 0 },
+  { id: 'TG.RUN', label: 'Turbine run', group: TG, kind: 'switch', default: false },
+  { id: 'GEN.SYNC', label: 'Synchronise the generator', group: TG, kind: 'switch', default: false },
+  { id: 'TG.LOAD', label: 'Load limit', group: TG, kind: 'analog', unit: 'MWe', min: 0, max: 1100, step: 10, default: 1100, precision: 0 },
+  { id: 'TG.TRIP', label: 'Trip the turbine', group: TG, kind: 'button', default: false },
 ];
 
 /** Starting states: inputs, and the plasma (settled by running the model) for those with one. */
@@ -137,12 +182,12 @@ const START: Partial<Record<InitialCondition, { inputs: InputValues; plasma?: { 
   'hot-standby': { inputs: {}, flux: FLUX_MAX },
   'low-power': { inputs: { 'IP.SP': 6, 'DENS.SP': 0.5, 'ECRH.P': 10 }, plasma: { ip: 6, n: 0.5, T: 2, fT: 0 }, flux: 170 },
   'power-50': {
-    inputs: { 'IP.SP': IP_RATED, 'DENS.MODE': DENS_BURN, 'BURN.SP': PFUS_RATED / 2, 'DENS.SP': 1.4, 'FUEL.TFRAC': 50, 'SEED.RATE': 20, 'ECRH.P': 40, 'NBI.P': 20 },
+    inputs: { 'TG.RUN': true, 'GEN.SYNC': true, 'IP.SP': IP_RATED, 'DENS.MODE': DENS_BURN, 'BURN.SP': PFUS_RATED / 2, 'DENS.SP': 1.4, 'FUEL.TFRAC': 50, 'SEED.RATE': 20, 'ECRH.P': 40, 'NBI.P': 20 },
     plasma: { ip: IP_RATED, n: 1.2, T: 13, fT: 0.5 },
     flux: 120,
   },
   'power-100': {
-    inputs: { 'IP.SP': IP_RATED, 'DENS.MODE': DENS_BURN, 'BURN.SP': PFUS_RATED, 'DENS.SP': 1.6, 'FUEL.TFRAC': 50, 'SEED.RATE': 20, 'ECRH.P': 40, 'NBI.P': 20 },
+    inputs: { 'TG.RUN': true, 'GEN.SYNC': true, 'IP.SP': IP_RATED, 'DENS.MODE': DENS_BURN, 'BURN.SP': PFUS_RATED, 'DENS.SP': 1.6, 'FUEL.TFRAC': 50, 'SEED.RATE': 20, 'ECRH.P': 40, 'NBI.P': 20 },
     plasma: { ip: IP_RATED, n: 1.6, T: 15, fT: 0.5 },
     flux: 120,
   },
@@ -169,6 +214,8 @@ export function fusionInit(ic: InitialCondition): FusionState {
     Object.assign(s, { mode: 'H', ip: p.ip, peakIp: p.ip, n: p.n, fT: p.fT, W: storedEnergy(p.T, p.n), fImp: IMP_INTRINSIC + IMP_SEED_MAX * seed });
     s.ctl.densInt = 0;
     s.ctl.burnInt = p.n;
+    // The plant at its rough output, so ten minutes settle it (the generator ramps at 1 MW/s).
+    s.b = newBalance(ic === 'power-50' || ic === 'power-100', ic === 'power-100' ? 1050 : ic === 'power-50' ? 520 : 0);
     const inputs = defaultInputs(ic);
     for (let t = 0; t < 600; t += 0.05) {
       s.flux = FLUX_MAX;
@@ -179,6 +226,9 @@ export function fusionInit(ic: InitialCondition): FusionState {
     const { ecrh, nbiP } = s.m.heat;
     s.m.heat = { ...newMachine(true).heat, ecrh, nbiP };
     s.m.prot.last = '';
+    // Fuel-cycle inventories as in steady operation, with a store of one kilogram.
+    const f = s.b.fuel;
+    Object.assign(f, { store: 1.0, process: Math.max(0, f.injected - f.burn) * T_PROCESS_TAU, blanket: f.bred * T_EXTRACT_TAU });
   }
   s.flux = st.flux;
   s.time = 0;
@@ -282,6 +332,42 @@ function readMachine(s: FusionState, out: TagValues): void {
   out['ELM.FREQ'] = d.elmFreq;
   out['ELM.SPIKE'] = d.elmSpike;
   out['DIV.LIFE'] = Math.max(0, 100 - d.used);
+  readBalance(s, out);
+}
+
+function readBalance(s: FusionState, out: TagValues): void {
+  const b = s.b ?? newBalance(false);
+  const f = b.fuel;
+  const perHour = 3600 * 1000;
+  out['FUEL.T.STORE'] = f.store * 1000;
+  out['FUEL.T.PROCESS'] = f.process * 1000;
+  out['FUEL.T.BLANKET'] = f.blanket * 1000;
+  out['FUEL.T.BURN'] = f.burn * perHour;
+  out['FUEL.T.BRED'] = f.bred * perHour;
+  out['FUEL.T.INJECT'] = f.injected * perHour;
+  out['FUEL.T.GAIN'] = (f.bred - f.burn) * 86400 * 1000;
+  out['FUEL.TBR'] = f.burn > 0 ? f.bred / f.burn : breedingRatio(60);
+  out['FUEL.T.DAYS'] = f.burn > 0 ? Math.min(99, f.store / (f.burn * 86400)) : 99;
+  out['FUEL.T.SHORT'] = f.store <= T_STORE_MIN;
+  const h = b.he;
+  out['BLK.Q'] = h.qBlanket;
+  out['BLK.DECAY'] = h.decay;
+  out['BLK.T'] = h.tStruct;
+  out['HE.T.OUT'] = h.tOut;
+  out['HE.T.IN'] = h.flow > 0 ? h.tOut - Math.max(0, h.qToHelium) / (HE_MCP * h.flow) : h.tOut;
+  out['HE.FLOW'] = h.flow * 100;
+  out['HE.Q'] = h.qToHelium;
+  out['DUMP.POS.ACT'] = h.dump * 100;
+  out['DUMP.Q'] = h.qDumped;
+  const tg = b.tg;
+  out['TG.RPM'] = tg.rpm;
+  out['TG.BREAKER'] = tg.breaker;
+  out['TG.TRIPPED'] = tg.tripped;
+  out['TG.EFF'] = tg.eff * 100;
+  out['GEN.MWE'] = tg.mwe;
+  out['PLANT.HOUSE'] = b.house;
+  out['PLANT.NET'] = b.net;
+  out['PLANT.QENG'] = b.house > 0 ? tg.mwe / b.house : 0;
 }
 
 /** One plant step: the machine ahead of the plasma, the plasma, then the machine's response. */
@@ -296,6 +382,27 @@ export function stepFusion(s: FusionState, inputs: Readonly<InputValues>, dt: nu
   stepPlasma(s, inputs, dt, ctx);
   if (s.damaged) return;
   const damage = stepMachineAfter(s.m, { on: s.mode !== 'none', hmode: s.mode === 'H', pfus: s.d.pfus, ploss: s.d.ploss, W: s.W, fImp: s.fImp }, inputs, dt, ctx);
+  // Saves from before stage 3 have no balance of plant: give them one, running if there is a burn.
+  if (!s.b) s.b = newBalance(s.d.pfus > 100, 0);
+  const trains = (inputs['CRYO.A.RUN'] ? 1 : 0) + (inputs['CRYO.B.RUN'] ? 1 : 0);
+  const wallplug = s.m.heat.ecrh / ECRH_EFFICIENCY + s.m.heat.nbiP / NBI_EFFICIENCY;
+  const request = stepBalance(
+    s.b,
+    {
+      pfus: s.d.pfus,
+      pneut: s.d.pfus - s.d.palpha,
+      palpha: s.d.palpha,
+      paux: s.d.paux,
+      reactions: (s.d.pfus * 1e6) / E_FUSION,
+      tFuelling: s.mode === 'none' ? 0 : s.ctl.fuel * 1e22 * tritiumFeed(s, inputs),
+      cryoTrains: trains,
+      heatingWallplug: wallplug,
+    },
+    inputs,
+    dt,
+    ctx,
+  );
+  if (request && s.mode !== 'none' && !s.m.prot.request) s.m.prot.request = request;
   if (damage) {
     s.damaged = damage;
     ctx.emit({ kind: 'message', text: `MACHINE DAMAGED: ${damage}` });

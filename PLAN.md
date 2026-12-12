@@ -2,7 +2,7 @@
 
 Unit 1 (PWR) and Unit 2 (RBMK) were built separately and are now one app. Their own plans, with every milestone and design decision up to the merge, are in [docs/pwr-plan.md](docs/pwr-plan.md) (M0–M13) and [docs/rbmk-plan.md](docs/rbmk-plan.md) (R0–R12). This plan covers the combined app.
 
-**Progress:** C0–C5 are complete (what each has done is under its milestone below). C6, a fusion plant, is under way: stages 1 and 2 are done.
+**Progress:** C0–C5 are complete (what each has done is under its milestone below). C6, a fusion plant, is under way: stages 1–3 are done.
 
 ## Milestones: one combined simulator, crew features, a course, and a fusion plant (C0–C6)
 
@@ -747,7 +747,34 @@ The ramp-down reverses it, ending in a soft landing, because a hard stop is a di
   - the divertor at full power, without seeding, and without RMP;
   - saves from before stage 2.
 
-**Next:** stage 3, the plant: the fuel cycle (tritium breeding, inventory and the burn), the blanket and the Brayton cycle on the shared grid coupling, the power-flow display, and recirculating power.
+**What stage 3 built.**
+- **The balance of plant** (`src/plants/fusion/sim/balance.ts`), stepped after the machine.
+  - **Fuel cycle:**
+    - tritium burned (one per reaction) and bred at the breeding ratio, which follows the lithium-6 enrichment from 0.98 at 30 % to 1.18 at 90 %;
+    - the exhaust returned by the tritium plant (1 h) and the bred tritium extracted from the blanket (4 h); both times are leaps from days;
+    - the store with its decay. Below 50 g the fuel is deuterium only.
+  - **Blanket and helium:** a structure node and a helium node.
+    - Heat in: neutrons × 1.15, plus alpha, heating and the activation decay heat.
+    - Two circulators set the conductance between them. The dump valve holds 600 °C in automatic, or opens by hand.
+  - **Turbine-generator** (Brayton, 46 % at 600 °C, falling as the helium cools):
+    - run up at 50 rpm/s and synchronise within 30 rpm;
+    - follow the heat up to the load limit, ramping at 1 MW/s;
+    - a trip latches until the turbine is switched off.
+  - **House load:** the cryoplant (10 MWe a train), the heating wall plug, the circulators (35 MWe each), the tritium plant (8 MWe) and the rest (25 MWe). Net = gross − house.
+  - **Protection:** the blanket structure above 720 °C for 2 s.
+- **Design point:** 2304 MW of heat, 1058 MWe gross, 260 MWe house load, 798 MWe net (engineering gain 4.1). At half power, 279 MWe net.
+- **Interface:**
+  - **Screens:** Fuel cycle (the tritium ledger, fuel controls, inventories) and Blanket & power (the power flow, blanket and helium, the turbine-generator, heat rejection and output).
+  - **Additions:** a net-output cell on the status strip and a Net chip in the header. The header's βN and disruptivity chips moved to the screens to keep the header on one line.
+  - **Starting states:** the at-power states start with the generator on line and the fuel-cycle inventories at their steady values.
+- **Tests (12 new):**
+  - the plant at full and half power and with no burn;
+  - a turbine trip, then the run-up, synchronisation and loading;
+  - the load limit;
+  - one circulator and none;
+  - the tritium burn rate, the breeding ratio, a stopped tritium plant, an empty store.
+
+**Next:** stage 4, content: alarms with priorities and first-out, procedures, the five tutorials, the scenarios, faults and instructor events, advisor rules, and the end-of-run screen.
 
 ### Decisions
 1. **Combined repository:** `Eighbeecee/nuclear` (decided).

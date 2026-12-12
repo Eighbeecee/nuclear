@@ -72,6 +72,10 @@ export type Widget =
   | { kind: 'magnetRing' }
   /** The gyrotrons and beams as a bank of tiles: power and state; click to switch a unit. */
   | { kind: 'heatingBank' }
+  /** Where the power goes: heating, fusion, blanket, the turbine, the house load and the grid, band widths in proportion. */
+  | { kind: 'powerFlow' }
+  /** The tritium ledger: the store, processing and the blanket, and the flows between them. */
+  | { kind: 'tritiumLedger' }
   // Reactor school (C5)
   /** A part of a chapter: its reading cards, checks, comparison, bridges, or the course overview and bench diagrams. */
   | { kind: 'school'; part: 'overview' | 'cards' | 'checks' | 'compare' | 'bridges' | 'final' | 'certificate' | 'modCurve' | 'rodCurve'; chapter?: string }

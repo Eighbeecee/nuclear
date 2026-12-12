@@ -22,6 +22,10 @@ export function fusionWidget(w: Widget, ctx: UiContext): Rendered | undefined {
       return magnetRing(ctx);
     case 'heatingBank':
       return heatingBank(ctx);
+    case 'powerFlow':
+      return powerFlow(ctx);
+    case 'tritiumLedger':
+      return tritiumLedger(ctx);
     default:
       return undefined;
   }
@@ -37,6 +41,10 @@ export function fusionWidgetRefs(w: Widget): string[] | undefined {
       return ['MAG.STATE', 'PLASMA.MODE', 'FUS.P', 'SPI.ARMED', 'QP.ARMED'];
     case 'magnetRing':
       return ['MAG.B', 'MAG.T.MAX', 'MAG.MARGIN', ...Array.from({ length: TF_COILS }, (_, i) => `MAG.T.${i + 1}`)];
+    case 'powerFlow':
+      return ['FUS.P', 'BLK.Q', 'GEN.MWE', 'PLANT.HOUSE', 'PLANT.NET', 'DUMP.Q'];
+    case 'tritiumLedger':
+      return ['FUEL.T.STORE', 'FUEL.T.PROCESS', 'FUEL.T.BLANKET', 'FUEL.T.BURN', 'FUEL.T.BRED', 'FUEL.T.GAIN'];
     case 'heatingBank':
       return ['HEAT.ECRH.ACT', 'HEAT.NBI.ACT', ...Array.from({ length: GYROTRONS }, (_, i) => `GYRO.${i + 1}.ON`), ...Array.from({ length: NBI_UNITS }, (_, i) => `NBI.${i + 1}.ON`)];
     default:
@@ -77,6 +85,13 @@ function unitStatus(ctx: UiContext): Rendered {
       read: () => {
         const p = ctx.num('FUS.P');
         return p > 10 ? [`${p.toFixed(0)} MW Q ${ctx.num('FUS.Q').toFixed(0)}`, 'active'] : ['No burn', 'off'];
+      },
+    },
+    {
+      name: 'Output',
+      read: () => {
+        const net = ctx.num('PLANT.NET');
+        return [`${net.toFixed(0)} MWe net`, ctx.value('TG.TRIPPED') ? 'alarm' : ctx.value('TG.BREAKER') ? 'active' : 'off'];
       },
     },
     {
@@ -126,6 +141,155 @@ function unitStatus(ctx: UiContext): Rendered {
         x.value.textContent = text;
         x.el.className = `fx-st-cell ${level}`;
       }
+    },
+  };
+}
+
+// ---------------------------------------------------------------- power flow
+
+function powerFlow(ctx: UiContext): Rendered {
+  const W = 820;
+  const H = 300;
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fx-flow', role: 'img', 'aria-label': 'Power flow' });
+  const node = (x: number, y: number, w: number, h: number, title: string) => {
+    const g = svg('g', {});
+    const value = svg('text', { x: x + w / 2, y: y + h / 2 + 14, class: 'fx-flow-v', 'text-anchor': 'middle' }, '');
+    g.append(svg('rect', { x, y, width: w, height: h, rx: 2, class: 'fx-flow-node' }), svg('text', { x: x + w / 2, y: y + h / 2 - 4, class: 'fx-flow-t', 'text-anchor': 'middle' }, title), value);
+    root.append(g);
+    return { x, y, w, h, value };
+  };
+  type N = ReturnType<typeof node>;
+  const bands: { path: SVGPathElement; label: SVGTextElement }[] = [];
+  // Band labels sit above the bands and the boxes.
+  const labels: SVGTextElement[] = [];
+  const band = (a: N, b: N, ay: number, by: number, cls = '') => {
+    const x0 = a.x + a.w;
+    const y0 = a.y + a.h * ay;
+    const x1 = b.x;
+    const y1 = b.y + b.h * by;
+    const mx = (x0 + x1) / 2;
+    const path = svg('path', { d: `M ${x0} ${y0} C ${mx} ${y0}, ${mx} ${y1}, ${x1} ${y1}`, class: `fx-band ${cls}` });
+    const label = svg('text', { x: mx, y: (y0 + y1) / 2 + 4, class: 'fx-band-l', 'text-anchor': 'middle' }, '');
+    labels.push(label);
+    root.insertBefore(path, root.firstChild);
+    const b2 = { path, label };
+    bands.push(b2);
+    return b2;
+  };
+  const heat = node(10, 120, 100, 54, 'Heating');
+  const plasma = node(160, 110, 110, 74, 'Plasma');
+  const blanket = node(330, 40, 120, 60, 'Blanket');
+  const wall = node(330, 196, 120, 60, 'Wall & divertor');
+  const helium = node(510, 110, 100, 74, 'Helium loop');
+  const turbine = node(670, 40, 140, 60, 'Turbine-generator');
+  const reject = node(670, 196, 140, 60, 'Heat rejected');
+  const bHeat = band(heat, plasma, 0.5, 0.5);
+  const bNeut = band(plasma, blanket, 0.3, 0.5, 'neutron');
+  const bAlpha = band(plasma, wall, 0.7, 0.5);
+  const bBlk = band(blanket, helium, 0.5, 0.3);
+  const bWall = band(wall, helium, 0.5, 0.7);
+  const bTurb = band(helium, turbine, 0.3, 0.5);
+  const bDump = band(helium, reject, 0.7, 0.4);
+  // The turbine's losses and the house load: losses go to the heat rejected, the house load back to the heating (dashed).
+  const loss = svg('path', { class: 'fx-band loss' });
+  const house = svg('path', { class: 'fx-band house' });
+  const houseL = svg('text', { x: 420, y: 290, class: 'fx-band-l', 'text-anchor': 'middle' }, '');
+  const grid = svg('text', { x: 740, y: 22, class: 'fx-flow-grid', 'text-anchor': 'middle' }, '');
+  root.insertBefore(loss, root.firstChild);
+  root.insertBefore(house, root.firstChild);
+  root.append(houseL, grid, ...labels, svg('text', { x: 10, y: 22, class: 'fx-band-l' }, 'Bands to scale · neutrons in violet · house load dashed'));
+  const k = 0.03; // px per MW
+  const w = (mw: number) => Math.max(1, Math.min(80, Math.abs(mw) * k));
+  const el = h('div', { className: 'w-fx-flow' }, root);
+  return {
+    el,
+    update() {
+      const pf = ctx.num('FUS.P');
+      const palpha = ctx.num('FUS.PALPHA');
+      const paux = ctx.num('HEAT.PAUX');
+      const pn = ctx.num('FUS.PNEUT');
+      const blk = pn * 1.15 + ctx.num('BLK.DECAY');
+      const wallQ = palpha + paux;
+      const toHe = ctx.num('HE.Q');
+      const gross = ctx.num('GEN.MWE');
+      const eff = ctx.num('TG.EFF') / 100;
+      const turbHeat = eff > 0.01 ? gross / eff : 0;
+      const dump = ctx.num('DUMP.Q');
+      const houseMw = ctx.num('PLANT.HOUSE');
+      const net = ctx.num('PLANT.NET');
+      const set = (b: { path: SVGPathElement; label: SVGTextElement }, mw: number, text = `${mw.toFixed(0)} MW`) => {
+        b.path.style.strokeWidth = String(w(mw));
+        b.path.style.opacity = mw > 0.5 ? '1' : '0.25';
+        b.label.textContent = mw > 0.5 ? text : '';
+      };
+      set(bHeat, paux);
+      set(bNeut, pn);
+      set(bAlpha, wallQ);
+      set(bBlk, blk);
+      set(bWall, wallQ);
+      set(bTurb, turbHeat);
+      set(bDump, dump);
+      heat.value.textContent = `${paux.toFixed(0)} MW`;
+      plasma.value.textContent = `${pf.toFixed(0)} MW fusion`;
+      blanket.value.textContent = `${blk.toFixed(0)} MW`;
+      wall.value.textContent = `${wallQ.toFixed(0)} MW`;
+      helium.value.textContent = `${toHe.toFixed(0)} MW`;
+      turbine.value.textContent = `${gross.toFixed(0)} MWe gross`;
+      reject.value.textContent = `${(dump + Math.max(0, turbHeat - gross)).toFixed(0)} MW`;
+      // Cycle losses: turbine to heat rejected.
+      loss.setAttribute('d', `M ${turbine.x + 30} ${turbine.y + turbine.h} L ${reject.x + 30} ${reject.y}`);
+      loss.style.strokeWidth = String(w(Math.max(0, turbHeat - gross)));
+      loss.style.opacity = turbHeat > 1 ? '1' : '0.2';
+      // House load: from the turbine (or the grid) back to the heating and the machine.
+      house.setAttribute('d', `M ${turbine.x + turbine.w - 20} ${turbine.y + turbine.h} C ${turbine.x + turbine.w - 20} ${H - 4}, ${heat.x + 50} ${H - 4}, ${heat.x + 50} ${heat.y + heat.h}`);
+      house.style.strokeWidth = String(w(houseMw));
+      houseL.textContent = `House load ${houseMw.toFixed(0)} MW (heating, cryoplant, circulators, tritium plant, other)`;
+      grid.textContent = net >= 0 ? `To the grid ${net.toFixed(0)} MWe` : `From the grid ${(-net).toFixed(0)} MWe`;
+      grid.setAttribute('class', `fx-flow-grid ${net >= 0 ? 'out' : 'in'}`);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- tritium ledger
+
+function tritiumLedger(ctx: UiContext): Rendered {
+  const inv = (label: string, tag: string, max: number) => {
+    const bar = h('i');
+    const v = h('b');
+    const el = h('div', { className: 'fx-inv' }, h('span', {}, label), h('span', { className: 'fx-inv-bar' }, bar), v);
+    return { el, update: () => {
+      const g = ctx.num(tag);
+      v.textContent = `${g.toFixed(g < 100 ? 1 : 0)} g`;
+      bar.style.width = `${Math.min(100, (100 * g) / max).toFixed(0)}%`;
+    } };
+  };
+  const store = inv('Storage beds', 'FUEL.T.STORE', 2000);
+  const proc = inv('Exhaust processing', 'FUEL.T.PROCESS', 200);
+  const blk = inv('Blanket (not yet extracted)', 'FUEL.T.BLANKET', 200);
+  const flows = h('div', { className: 'fx-flows' });
+  const verdict = h('div', { className: 'fx-ledger-verdict' });
+  const el = h('div', { className: 'w-fx-ledger' }, h('div', { className: 'fx-invs' }, store.el, proc.el, blk.el), flows, verdict);
+  return {
+    el,
+    update() {
+      for (const x of [store, proc, blk]) x.update();
+      const row = (a: string, b: string) => h('div', { className: 'fx-flow-row' }, h('span', {}, a), h('b', {}, b));
+      flows.replaceChildren(
+        row('Fuelled into the plasma', `${ctx.num('FUEL.T.INJECT').toFixed(0)} g/h`),
+        row('Burned', `${ctx.num('FUEL.T.BURN').toFixed(1)} g/h`),
+        row('Returned from processing', ctx.input('TPLANT.RUN') ? 'running' : 'STOPPED'),
+        row('Bred in the blanket', `${ctx.num('FUEL.T.BRED').toFixed(1)} g/h (ratio ${ctx.num('FUEL.TBR').toFixed(3)})`),
+      );
+      const gain = ctx.num('FUEL.T.GAIN');
+      const burning = ctx.num('FUEL.T.BURN') > 0.01;
+      verdict.className = `fx-ledger-verdict ${ctx.value('FUEL.T.SHORT') ? 'alarm' : gain < 0 ? 'warn' : ''}`;
+      verdict.textContent = ctx.value('FUEL.T.SHORT')
+        ? 'Store empty: fuelling with deuterium only'
+        : !burning
+          ? 'No burn'
+          : gain >= 0
+            ? `Gaining ${gain.toFixed(1)} g a day · the store alone would last ${ctx.num('FUEL.T.DAYS').toFixed(0)} days`
+            : `Losing ${(-gain).toFixed(1)} g a day · the store lasts about ${ctx.num('FUEL.T.DAYS').toFixed(0)} days`;
     },
   };
 }
