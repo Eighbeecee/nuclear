@@ -10,7 +10,7 @@ import type {
   TagValues,
 } from './types';
 
-export const TIME_SCALES = [1, 5, 20, 100] as const;
+export const TIME_SCALES = [0.25, 0.5, 1, 5, 20, 100] as const;
 
 export interface EngineOptions {
   /** Cap on fixed steps per `advance` call; protects the UI if the host stalls. */

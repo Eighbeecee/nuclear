@@ -96,6 +96,14 @@ describe('SimEngine', () => {
     expect(e.state.lastButton).toEqual([true, false]);
   });
 
+  it('runs slower than real time at a fractional scale, and a slowdown leaves it slow', () => {
+    const e = new SimEngine(countModel(), 'power-50');
+    e.setTimeScale(0.25);
+    for (let i = 0; i < 40; i++) e.advance(0.1);
+    expect(e.simTime).toBeCloseTo(1.0, 6);
+    expect(e.timeScale).toBe(0.25);
+  });
+
   it('round-trips snapshots, independent of later mutation', () => {
     const e = new SimEngine(countModel(), 'power-50');
     e.setTimeScale(5);

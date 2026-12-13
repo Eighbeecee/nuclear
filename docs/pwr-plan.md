@@ -279,7 +279,7 @@ Outside the tutorials, an advisor gives contextual hints. Each rule (`src/sim/un
   - **Modern HMI:** flat dark panels, digital readouts, a colour-coded animated mimic and canvas trends.
   - **Retro analog:** a sea-foam control board with engraved label plates. Readings with a range become needle dials (warning and alarm arcs from the layout) and bars become edgewise meters; switches are bat-handle toggles, selectors rotary switches, commands pushbuttons, setpoints −/+ stations with a typed value. Annunciators are backlit tiles and trends are paper strip charts. Widgets with no analog form (mimic, rods, scenario and grid panels) reuse the modern widgets, restyled.
   - The theme is chosen from the header, per window (session storage), with the last choice remembered for new windows. Switching remounts the UI without touching the simulation.
-- **Time controls** are always visible: pause, 1×, 5×, 20× and 100×. The simulation drops to 1× automatically on a reactor trip, safety injection or scenario end.
+- **Time controls** are always visible: pause, ¼×, ½×, 1×, 5×, 20× and 100×. The simulation drops to 1× automatically on a reactor trip, safety injection or scenario end.
 - **Keyboard:**
 
   | Key | Action |

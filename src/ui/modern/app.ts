@@ -140,7 +140,8 @@ export function mountApp(root: HTMLElement, client: SimClient, meta: ModelMeta, 
   const pauseBtn = h('button', { type: 'button', className: 'hdr-btn', title: 'Pause / resume (Space)' });
   pauseBtn.onclick = () => client.setPaused(!frame.paused);
   const speedBtns = TIME_SCALES.map((s) => {
-    const b = h('button', { type: 'button', className: 'hdr-btn', title: `${s}× speed` }, `${s}×`);
+    const label = s === 0.25 ? '¼' : s === 0.5 ? '½' : String(s);
+    const b = h('button', { type: 'button', className: 'hdr-btn', title: s < 1 ? `${label}× speed (slow motion)` : `${s}× speed` }, `${label}×`);
     b.onclick = () => client.setTimeScale(s);
     return b;
   });
